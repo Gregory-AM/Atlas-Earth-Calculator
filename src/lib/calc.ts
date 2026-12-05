@@ -445,6 +445,11 @@ export function computeEarnings(base: Atto, boost: BoostModel, preferences: Rent
   const eventOn = boost.enabled && event.enabled;
   const boosted: Factor = eventOn ? { num: multiplierMilli(event.multiplier), den: 1000n } : boostedFactor(boost);
   const average = averageFactor(boost);
+  const modelled = eventOn ? eventPeriodAmounts(base, event, average, preferences) : periodAmounts(base, average, preferences);
+  // Second, minute and hour show the rate while the boost is running, matching the game's
+  // rent counter. Averaging the boost over the day only makes sense from a day upwards.
+  const running: Factor = eventOn && eventSeconds(event) > 0 ? boosted : boostedFactor(boost);
+  for (const [id, seconds] of LIVE_PERIODS) modelled[id] = earnSeconds(base, seconds, running);
   return {
     basePerSecond: base,
     multiplier: eventOn ? effectiveMultiplier(event.multiplier) : boost.enabled ? effectiveMultiplier(boost.multiplier) : 1,
@@ -452,9 +457,16 @@ export function computeEarnings(base: Atto, boost: BoostModel, preferences: Rent
     boostedPerSecond: applyFactor(base, boosted),
     base: periodAmounts(base, UNIT_FACTOR, preferences),
     boosted: periodAmounts(base, boosted, preferences),
-    modelled: eventOn ? eventPeriodAmounts(base, event, average, preferences) : periodAmounts(base, average, preferences),
+    modelled,
   };
 }
+
+/** Periods short enough to show the live (while-boosted) rate rather than a daily average. */
+export const LIVE_PERIODS: [PeriodId, number][] = [
+  ["second", 1],
+  ["minute", DURATIONS.minute],
+  ["hour", DURATIONS.hour],
+];
 
 /* ----------------------------------------------------------- projections */
 

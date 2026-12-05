@@ -197,13 +197,15 @@ function RentCard() {
         </tbody>
       </table>
       {eventOn ? (
-        <p className="border-t border-line px-5 py-3 text-[10.5px] text-subtle">
-          Each period starts with the {formatMultiplier(boost.eventMultiplier)} event: periods of {formatCount(boost.eventHours)} h or less are fully boosted at{" "}
-          {formatMultiplier(boost.eventMultiplier)}; longer periods count {formatCount(boost.eventHours)} h at {formatMultiplier(boost.eventMultiplier)} and the rest at your regular boost.
+        <p className="border-t border-line px-5 py-3 text-[10.5px] leading-relaxed text-subtle">
+          Per second, minute and hour show the {formatMultiplier(boost.eventMultiplier)} rate while the event runs. Longer periods count the{" "}
+          {formatCount(boost.eventHours)} h left at {formatMultiplier(boost.eventMultiplier)}, then your regular boost for the rest
+          {boost.hoursPerDay < 24 ? `, averaged over ${formatCount(boost.hoursPerDay)} boosted hours a day` : ""}.
         </p>
       ) : boostOn && state.boost.hoursPerDay < 24 ? (
-        <p className="border-t border-line px-5 py-3 text-[10.5px] text-subtle">
-          While the boost is running you earn {formatPrecise(earnings.boostedPerSecond)} per second. The table averages boosted and unboosted hours over the day.
+        <p className="border-t border-line px-5 py-3 text-[10.5px] leading-relaxed text-subtle">
+          Per second, minute and hour show what you earn while your boost is running, like the game's rent counter. Per day and longer count{" "}
+          {formatCount(boost.hoursPerDay)} boosted hours a day and the rest at base rent.
         </p>
       ) : null}
     </Card>

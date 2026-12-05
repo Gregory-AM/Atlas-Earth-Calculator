@@ -87,6 +87,17 @@ const six = { enabled: true, multiplier: 30, hoursPerDay: 6 };
 const f = averageFactor(six);
 check("average factor 6h@30×", Number(f.num) / Number(f.den), 8.25);
 check("modelled / day 6h@30×", usd(computeEarnings(summary.basePerSecond, six, prefs).modelled.day), "0.0384912");
+{
+  // Second/minute/hour are the live rate while boosted (what the game's counter shows); day and up stay averaged.
+  const live = computeEarnings(summary.basePerSecond, six, prefs);
+  check("6h@30× / sec is live 30×", usd(live.modelled.second), "0.00000162");
+  check("6h@30× / hour is live 30×", usd(live.modelled.hour), "0.005832");
+  check("6h@30× / week = 7 × day", live.modelled.week, live.modelled.day * 7n);
+  check("boost off / sec = base", computeEarnings(summary.basePerSecond, { ...six, enabled: false }, prefs).modelled.second, summary.basePerSecond);
+  const srbLive = computeEarnings(summary.basePerSecond, six, prefs, { enabled: true, multiplier: 50, hours: 0.5 });
+  check("SRB 30 min left / hour still live 50×", usd(srbLive.modelled.hour), "0.00972");
+  check("SRB 0 h / sec = regular 30×", usd(computeEarnings(summary.basePerSecond, six, prefs, { enabled: true, multiplier: 50, hours: 0 }).modelled.second), "0.00000162");
+}
 check("fractional multiplier 2.5×", usd(earnSeconds(summary.basePerSecond, 1, { num: 2500n, den: 1000n })), "0.000000135");
 check("projection 365d = year", projectDays(summary.basePerSecond, six, 365), computeEarnings(summary.basePerSecond, six, prefs).modelled.year);
 check("projection 7d", usd(projectDays(summary.basePerSecond, { enabled: false, multiplier: 1, hoursPerDay: 0 }, 7)), "0.0326592");
