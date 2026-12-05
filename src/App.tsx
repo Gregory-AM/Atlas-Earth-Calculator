@@ -53,54 +53,8 @@ function AccountCard() {
           </div>
           {boost.enabled ? (
             <div className="grid grid-cols-2 gap-3">
-              <div className="col-span-2 grid grid-cols-2 gap-2">
-                {[
-                  { value: 30, label: "30× boost", note: "Regular ad boost", event: false },
-                  { value: 50, label: "50× boost", note: "Super Rent Boost event", event: true },
-                ].map((option) => {
-                  const active = option.event ? boost.eventEnabled : !boost.eventEnabled && boost.multiplier === option.value;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() =>
-                        patchBoost((p) =>
-                          option.event
-                            ? { ...p, eventEnabled: true, eventMultiplier: option.value, multiplier: p.multiplier <= 1 || p.multiplier === 50 ? 30 : p.multiplier }
-                            : { ...p, eventEnabled: false, multiplier: option.value },
-                        )
-                      }
-                      className={cx(
-                        "rounded-lg border px-3 py-2 text-left transition-colors",
-                        active ? "border-accent bg-accent-soft" : "border-line hover:border-line-strong",
-                      )}
-                    >
-                      <span className={cx("block font-mono text-[14px]", active ? "text-accent" : "text-fg")}>{option.label}</span>
-                      <span className="block text-[10.5px] text-muted">{option.note}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              {boost.eventEnabled ? (
-                <div className="col-span-2 space-y-1.5 rounded-lg border border-accent/40 bg-accent-soft/40 p-3">
-                  <NumberField
-                    label={`${formatMultiplier(boost.eventMultiplier)} boost lasts`}
-                    value={boost.eventHours}
-                    onChange={(eventHours) => patchBoost({ eventHours })}
-                    min={0}
-                    max={EVENT_MAX_HOURS}
-                    decimals={1}
-                    suffix="h"
-                    steppers
-                  />
-                  <p className="text-[10.5px] leading-relaxed text-muted">
-                    Usually about 32 hours. Type how long yours runs. After it ends, rent drops back to your regular boost below.
-                  </p>
-                </div>
-              ) : null}
               <NumberField
-                label={boost.eventEnabled ? "Boost after event" : "Or type another boost"}
+                label="Your boost"
                 value={boost.multiplier}
                 onChange={(multiplier) => patchBoost({ multiplier })}
                 min={1}
@@ -120,9 +74,49 @@ function AccountCard() {
                 steppers
               />
               <p className="col-span-2 text-[10.5px] leading-relaxed text-subtle">
-                Pick 30× normally, or 50× during a Super Rent Boost event. If the game's Boost button shows a different number, type it. 24 h means you never let it run out.
-                {boost.eventEnabled ? " Boosted hours apply after the event." : ""} Daily average{boost.eventEnabled ? " after the event" : ""}: {formatMultiplier(earnings.averageMultiplier)}.
+                Type the number on the game's Boost button. It depends on how many parcels you own. 24 h means you never let it run out.
+                {boost.eventEnabled ? " These apply after the event." : ""} Daily average{boost.eventEnabled ? " after the event" : ""}: {formatMultiplier(earnings.averageMultiplier)}.
               </p>
+              <button
+                type="button"
+                aria-pressed={boost.eventEnabled}
+                onClick={() => patchBoost((p) => ({ ...p, eventEnabled: !p.eventEnabled, eventMultiplier: 50 }))}
+                className={cx(
+                  "col-span-2 flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left transition-colors",
+                  boost.eventEnabled ? "border-accent bg-accent-soft" : "border-line hover:border-line-strong",
+                )}
+              >
+                <span>
+                  <span className={cx("block font-mono text-[14px]", boost.eventEnabled ? "text-accent" : "text-fg")}>50× boost</span>
+                  <span className="block text-[10.5px] text-muted">Super Rent Boost event · {boost.eventEnabled ? "on, tap to turn off" : "tap to include"}</span>
+                </span>
+                <span
+                  aria-hidden
+                  className={cx(
+                    "flex size-4 shrink-0 items-center justify-center rounded border text-[10px]",
+                    boost.eventEnabled ? "border-accent bg-accent text-canvas" : "border-line-strong",
+                  )}
+                >
+                  {boost.eventEnabled ? "✓" : ""}
+                </span>
+              </button>
+              {boost.eventEnabled ? (
+                <div className="col-span-2 space-y-1.5 rounded-lg border border-accent/40 bg-accent-soft/40 p-3">
+                  <NumberField
+                    label={`${formatMultiplier(boost.eventMultiplier)} boost lasts`}
+                    value={boost.eventHours}
+                    onChange={(eventHours) => patchBoost({ eventHours })}
+                    min={0}
+                    max={EVENT_MAX_HOURS}
+                    decimals={1}
+                    suffix="h"
+                    steppers
+                  />
+                  <p className="text-[10.5px] leading-relaxed text-muted">
+                    Usually about 32 hours. Type how long yours runs. After it ends, rent drops back to your boost above.
+                  </p>
+                </div>
+              ) : null}
             </div>
           ) : null}
         </div>
