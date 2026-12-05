@@ -56,12 +56,52 @@ export interface EventBoost {
   multiplier: number;
   /** How long the event lasts, in hours. */
   hours: number;
+  /** How many events a year to count in week, month and year totals (0 leaves them out). */
+  perYear?: number;
+}
+
+export const SRB_MAX_PER_YEAR = 365;
+
+/**
+ * Regular ad boost by total parcels owned (US). The game lowers the boost as
+ * you own more parcels. Not published officially; this is the table players
+ * and fan guides agree on, so users can still type their own number.
+ */
+export const BOOST_TIERS: { minParcels: number; multiplier: number }[] = [
+  { minParcels: 0, multiplier: 30 },
+  { minParcels: 151, multiplier: 20 },
+  { minParcels: 221, multiplier: 15 },
+  { minParcels: 291, multiplier: 12 },
+  { minParcels: 366, multiplier: 10 },
+  { minParcels: 436, multiplier: 8 },
+  { minParcels: 546, multiplier: 7 },
+  { minParcels: 626, multiplier: 6 },
+  { minParcels: 731, multiplier: 5 },
+  { minParcels: 876, multiplier: 4 },
+  { minParcels: 1101, multiplier: 3 },
+  { minParcels: 1501, multiplier: 2 },
+];
+
+export interface BoostTier {
+  multiplier: number;
+  /** First and last parcel count of the tier; `to` is null for the top tier. */
+  from: number;
+  to: number | null;
+}
+
+/** The regular boost tier for a parcel count (0 parcels counts as the first tier). */
+export function boostTier(totalParcels: number): BoostTier {
+  const total = Math.max(0, Math.floor(Number.isFinite(totalParcels) ? totalParcels : 0));
+  let index = 0;
+  for (let i = 0; i < BOOST_TIERS.length; i++) if (total >= BOOST_TIERS[i].minParcels) index = i;
+  const next = BOOST_TIERS[index + 1];
+  return { multiplier: BOOST_TIERS[index].multiplier, from: Math.max(1, BOOST_TIERS[index].minParcels), to: next ? next.minParcels - 1 : null };
 }
 
 export const EVENT_MAX_HOURS = 24 * 366;
 /** The Super Rent Boost is always exactly 50×. It replaces the regular boost while it runs; the two are never combined. */
 export const SRB_MULTIPLIER = 50;
-export const NO_EVENT: EventBoost = { enabled: false, multiplier: SRB_MULTIPLIER, hours: 32 };
+export const NO_EVENT: EventBoost = { enabled: false, multiplier: SRB_MULTIPLIER, hours: 32, perYear: 0 };
 
 export const emptyCounts = (): Counts => ({ common: 0, rare: 0, epic: 0, legendary: 0 });
 
@@ -411,21 +451,6 @@ export function eventSeconds(event: EventBoost): number {
   return Math.round(clampNumber(event.hours, 0, EVENT_MAX_HOURS) * 3600);
 }
 
-/**
- * Each period starts with the event: min(event, period) seconds at the event
- * multiplier, then the rest at the regular boost's daily average.
- */
-export function eventPeriodAmounts(ratePerSecond: Atto, event: EventBoost, after: Factor, preferences: RentPreferences): PeriodAmounts {
-  const eventFactor: Factor = { num: multiplierMilli(event.multiplier), den: 1000n };
-  const covered = eventSeconds(event);
-  const result = {} as PeriodAmounts;
-  for (const period of periods(preferences)) {
-    const during = Math.min(covered, period.seconds);
-    result[period.id] = earnSeconds(ratePerSecond, during, eventFactor) + earnSeconds(ratePerSecond, period.seconds - during, after);
-  }
-  return result;
-}
-
 export interface Earnings {
   basePerSecond: Atto;
   /** Multiplier applied while boosted (1 when boost is off). */
@@ -443,13 +468,34 @@ export interface Earnings {
 
 export function computeEarnings(base: Atto, boost: BoostModel, preferences: RentPreferences, event: EventBoost = NO_EVENT): Earnings {
   const eventOn = boost.enabled && event.enabled;
-  const boosted: Factor = eventOn ? { num: multiplierMilli(event.multiplier), den: 1000n } : boostedFactor(boost);
+  const srbFactor: Factor = { num: multiplierMilli(event.multiplier), den: 1000n };
+  const boosted: Factor = eventOn ? srbFactor : boostedFactor(boost);
   const average = averageFactor(boost);
-  const modelled = eventOn ? eventPeriodAmounts(base, event, average, preferences) : periodAmounts(base, average, preferences);
-  // Second, minute and hour show the rate while the boost is running, matching the game's
-  // rent counter. Averaging the boost over the day only makes sense from a day upwards.
-  const running: Factor = eventOn && eventSeconds(event) > 0 ? boosted : boostedFactor(boost);
+  const covered = eventSeconds(event);
+  const list = periods(preferences);
+  const yearSeconds = BigInt(list.find((period) => period.id === "year")!.seconds);
+
+  // Week, month and year: the regular boost all period, plus the expected share of the
+  // SRB events a year (each one swaps `covered` seconds of regular boost for 50×).
+  const modelled = periodAmounts(base, average, preferences);
+  const perYearMilli = boost.enabled ? BigInt(Math.round(clampNumber(event.perYear ?? 0, 0, SRB_MAX_PER_YEAR) * 1000)) : 0n;
+  const extraPerEvent = earnSeconds(base, covered, srbFactor) - earnSeconds(base, covered, average);
+  for (const period of list) {
+    if (!LONG_PERIODS.has(period.id) || extraPerEvent <= 0n) continue;
+    // An expected share of events is an estimate, so it is rounded to a millionth of a dollar.
+    const share = (extraPerEvent * perYearMilli * BigInt(period.seconds)) / (1000n * yearSeconds);
+    modelled[period.id] += ((share + MICRO_USD / 2n) / MICRO_USD) * MICRO_USD;
+  }
+
+  // Second, minute and hour: the rate while the boost (or a running SRB) is on, like the game's
+  // rent counter. Day: the regular daily average, or the SRB day while an event is running.
+  const running: Factor = eventOn && covered > 0 ? srbFactor : boostedFactor(boost);
   for (const [id, seconds] of LIVE_PERIODS) modelled[id] = earnSeconds(base, seconds, running);
+  if (eventOn) {
+    const during = Math.min(covered, DURATIONS.day);
+    modelled.day = earnSeconds(base, during, srbFactor) + earnSeconds(base, DURATIONS.day - during, average);
+  }
+
   return {
     basePerSecond: base,
     multiplier: eventOn ? effectiveMultiplier(event.multiplier) : boost.enabled ? effectiveMultiplier(boost.multiplier) : 1,
@@ -460,6 +506,12 @@ export function computeEarnings(base: Atto, boost: BoostModel, preferences: Rent
     modelled,
   };
 }
+
+/** A millionth of a dollar, in attodollars. */
+const MICRO_USD = 1_000_000_000_000n;
+
+/** Periods that count expected SRB events a year instead of one running event. */
+export const LONG_PERIODS = new Set<PeriodId>(["week", "month", "year"]);
 
 /** Periods short enough to show the live (while-boosted) rate rather than a daily average. */
 export const LIVE_PERIODS: [PeriodId, number][] = [

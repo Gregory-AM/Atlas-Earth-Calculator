@@ -22,6 +22,7 @@ import {
   calendarPreferences,
   periods,
   combinedMultiplier,
+  boostTier,
   passportEarnings,
   passportStatus,
   DEFAULT_BONUS,
@@ -263,13 +264,14 @@ check("bad rate → default", sanitizeState({ portfolio: { rates: { rare: "x" } 
   const e = computeEarnings(summary.basePerSecond, reg, dec, ev(32));
   check("event / hour fully 50×", usd(e.modelled.hour), "0.00972");
   check("event / day fully 50×", usd(e.modelled.day), "0.23328");
-  check("event / week 32h@50× + rest@30×", usd(e.modelled.week), "1.104192");
-  check("event / 31-day month", usd(e.modelled.month), "4.463424");
+  // Week and up ignore the running event and count SRB events a year instead (0 here).
+  check("event / week = regular 30× with 0 events a year", e.modelled.week, computeEarnings(summary.basePerSecond, reg, dec).modelled.week);
+  check("event / 31-day month = regular 30×", usd(e.modelled.month), "4.339008");
   check("event multiplier shown", e.multiplier, 50);
   check("event off ignores hours", usd(computeEarnings(summary.basePerSecond, reg, dec, { ...ev(32), enabled: false }).modelled.month), "4.339008");
   check("event 0 h = regular", computeEarnings(summary.basePerSecond, reg, dec, ev(0)).modelled.month, computeEarnings(summary.basePerSecond, reg, dec).modelled.month);
   check("boost off ignores event", computeEarnings(summary.basePerSecond, { ...reg, enabled: false }, dec, ev(32)).modelled.day, computeEarnings(summary.basePerSecond, { ...reg, enabled: false }, dec).modelled.day);
-  check("event 48 h / week", usd(computeEarnings(summary.basePerSecond, reg, dec, ev(48)).modelled.week), "1.1664");
+  check("event 12 h / day = 12 h@50× + 12 h@30×", usd(computeEarnings(summary.basePerSecond, reg, dec, ev(12)).modelled.day), "0.186624");
   const legacy = sanitizeState({ boost: { enabled: true, multiplier: 50 } }).boost;
   check("old 50× save → event on", legacy.eventEnabled, true);
   check("old 50× save → regular 30×", legacy.multiplier, 30);
@@ -324,5 +326,34 @@ check("csv rows", back.length, 3);
 check("csv exact amount", back[2].amountAtto, "0.000000001");
 check("csv quoted note", back[1].notes, 'x, "quoted"');
 
+// Regular boost from parcel count
+check("0 parcels → 30×", boostTier(0).multiplier, 30);
+check("150 parcels → 30×", boostTier(150).multiplier, 30);
+check("151 parcels → 20×", boostTier(151).multiplier, 20);
+check("500 parcels → 8×", boostTier(500).multiplier, 8);
+check("500 parcels tier range", `${boostTier(500).from}-${boostTier(500).to}`, "436-545");
+check("1,500 parcels → 3×", boostTier(1500).multiplier, 3);
+check("5,000 parcels → 2×, open-ended", `${boostTier(5000).multiplier} ${boostTier(5000).to}`, "2 null");
+check("new state auto boost", createDefaultState().boost.autoMultiplier, true);
+check("old save at 30× → auto", sanitizeState({ boost: { enabled: true, multiplier: 30 } }).boost.autoMultiplier, true);
+check("old save typed 25× → kept", sanitizeState({ boost: { enabled: true, multiplier: 25 } }).boost.autoMultiplier, false);
+check("auto off round-trip", sanitizeState({ boost: { multiplier: 30, autoMultiplier: false } }).boost.autoMultiplier, false);
+// SRB events a year, checked against a real account (15,000 parcels, +25% badges, 2× regular)
+{
+  const big = summarize({ common: 7415, rare: 4574, epic: 2274, legendary: 737 }, rates, pp(101));
+  const two = { enabled: true, multiplier: 2, hoursPerDay: 24 };
+  const srb = (perYear: number, enabled = false) => ({ enabled, multiplier: 50, hours: 32, perYear });
+  const y2026 = calendarPreferences(new Date(2026, 11, 5));
+  check("big account / sec no boost", usd(big.basePerSecond), "0.000029650625");
+  check("2× all year, 0 SRBs", usd(computeEarnings(big.basePerSecond, two, y2026, srb(0)).modelled.year), "1870.12422");
+  check("2× + 10 SRBs a year", usd(computeEarnings(big.basePerSecond, two, y2026, srb(10)).modelled.year), "3509.68518");
+  check("2× + 12 SRBs a year", usd(computeEarnings(big.basePerSecond, two, y2026, srb(12)).modelled.year), "3837.597372");
+  check("SRB running / day = 62.5×", usd(computeEarnings(big.basePerSecond, two, y2026, srb(12, true)).modelled.day), "128.0907");
+  check("SRB running doesn't change the year", computeEarnings(big.basePerSecond, two, y2026, srb(12, true)).modelled.year, computeEarnings(big.basePerSecond, two, y2026, srb(12)).modelled.year);
+  check("boost off ignores SRB events", computeEarnings(big.basePerSecond, { ...two, enabled: false }, y2026, srb(12)).modelled.year, computeEarnings(big.basePerSecond, { ...two, enabled: false }, y2026).modelled.year);
+  check("default 12 SRBs a year", createDefaultState().boost.eventsPerYear, 12);
+}
+
 console.log(`${passes} passed, ${failures} failed`);
 if (failures) (globalThis as unknown as { process: { exit(code: number): void } }).process.exit(1);
+

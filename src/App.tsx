@@ -1,7 +1,7 @@
 import { Moon, Sun, Zap } from "lucide-react";
 import { formatPrecise } from "./components/money";
 import { Button, Card, CardHeader, NumberField, Toggle, cx } from "./components/ui";
-import { EVENT_MAX_HOURS, SRB_MULTIPLIER, bonusFactor, combinedMultiplier, factorToNumber, periods } from "./lib/calc";
+import { EVENT_MAX_HOURS, SRB_MAX_PER_YEAR, SRB_MULTIPLIER, bonusFactor, combinedMultiplier, factorToNumber, periods } from "./lib/calc";
 import { AdsCard } from "./components/ads";
 import { BadgeField } from "./components/passport";
 import { PARCELS } from "./lib/config";
@@ -11,8 +11,9 @@ import { AppProvider, useApp } from "./lib/store";
 /* ------------------------------------------------------------- inputs */
 
 function AccountCard() {
-  const { state, summary, setCount, patchBoost, earnings } = useApp();
+  const { state, summary, setCount, patchBoost, earnings, boostModel, boostTier } = useApp();
   const { boost } = state;
+  const tierRange = boostTier.to === null ? `${formatCount(boostTier.from)}+ parcels` : `${formatCount(boostTier.from)}–${formatCount(boostTier.to)} parcels`;
 
   return (
     <Card>
@@ -53,9 +54,9 @@ function AccountCard() {
           </div>
           {boost.enabled ? (
             <div className="grid grid-cols-2 gap-3">
-              <div role="radiogroup" aria-label="Active boost" className="col-span-2 grid grid-cols-2 gap-1 rounded-lg border border-line bg-elevated/50 p-1">
+              <div role="radiogroup" aria-label="Boost running now" className="col-span-2 grid grid-cols-2 gap-1 rounded-lg border border-line bg-elevated/50 p-1">
                 {[
-                  { srb: false, label: "Regular Boost", value: boost.multiplier },
+                  { srb: false, label: "Regular Boost", value: boostModel.multiplier },
                   { srb: true, label: "Super Rent Boost", value: SRB_MULTIPLIER },
                 ].map((option) => {
                   const active = boost.eventEnabled === option.srb;
@@ -80,27 +81,15 @@ function AccountCard() {
                 })}
               </div>
               {boost.eventEnabled ? (
-                <div className="col-span-2 space-y-1.5 rounded-lg border border-accent/40 bg-accent-soft/40 p-3">
-                  <NumberField
-                    label="SRB time left"
-                    value={boost.eventHours}
-                    onChange={(eventHours) => patchBoost({ eventHours })}
-                    min={0}
-                    max={EVENT_MAX_HOURS}
-                    decimals={1}
-                    suffix="h"
-                    steppers
-                  />
-                  <p className="text-[10.5px] leading-relaxed text-muted">
-                    Pick this only while an SRB event is running in the game. Events usually last about 32 hours, so type how many are left. Rent uses{" "}
-                    {formatMultiplier(SRB_MULTIPLIER)} until then, then your regular boost below. The two are never combined.
-                  </p>
-                </div>
+                <p className="col-span-2 -mt-1 rounded-lg border border-accent/40 bg-accent-soft/40 px-3 py-2 text-[10.5px] leading-relaxed text-muted">
+                  Pick this only while an SRB event is running. Per second up to per day show {formatMultiplier(SRB_MULTIPLIER)}, which replaces your regular boost
+                  (never added to it). Week, month and year count your SRB events a year below.
+                </p>
               ) : null}
               <NumberField
-                label={boost.eventEnabled ? "Regular boost (after SRB)" : "Your regular boost"}
-                value={boost.multiplier}
-                onChange={(multiplier) => patchBoost({ multiplier })}
+                label="Your regular boost"
+                value={boostModel.multiplier}
+                onChange={(multiplier) => patchBoost({ multiplier, autoMultiplier: false })}
                 min={1}
                 max={10_000}
                 decimals={2}
@@ -117,10 +106,52 @@ function AccountCard() {
                 suffix="h"
                 steppers
               />
-              <p className="col-span-2 text-[10.5px] leading-relaxed text-subtle">
-                Type the number on the game's Boost button. It depends on how many parcels you own. Each boost lasts up to 6 hours, so rewatch an ad about every 5 hours to keep
-                it running. 24 h means you never let it run out. Daily average{boost.eventEnabled ? " after the SRB" : ""}: {formatMultiplier(earnings.averageMultiplier)}.
+              <p className="col-span-2 -mt-1 text-[10.5px] leading-relaxed text-muted">
+                {boost.autoMultiplier ? (
+                  <>
+                    Set from your parcel count: {tierRange} get {formatMultiplier(boostTier.multiplier)}. If the game's Boost button shows another number, type it.
+                  </>
+                ) : (
+                  <>
+                    Using the boost you typed.{" "}
+                    <button
+                      type="button"
+                      onClick={() => patchBoost({ autoMultiplier: true })}
+                      className="text-accent underline-offset-2 hover:underline"
+                    >
+                      Use {formatMultiplier(boostTier.multiplier)} for {tierRange}
+                    </button>
+                  </>
+                )}
               </p>
+              <p className="col-span-2 text-[10.5px] leading-relaxed text-subtle">
+                Each boost lasts up to 6 hours, so rewatch an ad about every 5 hours to keep it running. 24 h means you never let it run out. Daily average: {formatMultiplier(earnings.averageMultiplier)}.
+              </p>
+              <div className="col-span-2 grid grid-cols-2 gap-3 border-t border-line pt-3">
+                <NumberField
+                  label="SRB events a year"
+                  value={boost.eventsPerYear}
+                  onChange={(eventsPerYear) => patchBoost({ eventsPerYear })}
+                  min={0}
+                  max={SRB_MAX_PER_YEAR}
+                  decimals={0}
+                  steppers
+                />
+                <NumberField
+                  label="Hours per SRB"
+                  value={boost.eventHours}
+                  onChange={(eventHours) => patchBoost({ eventHours })}
+                  min={0}
+                  max={EVENT_MAX_HOURS}
+                  decimals={1}
+                  suffix="h"
+                  steppers
+                />
+                <p className="col-span-2 text-[10.5px] leading-relaxed text-subtle">
+                  Week, month and year add these {formatMultiplier(SRB_MULTIPLIER)} Super Rent Boost events to your regular boost. They usually run about 32 hours,
+                  around once or twice a month. Set 0 to leave them out.
+                </p>
+              </div>
             </div>
           ) : null}
         </div>
@@ -143,13 +174,21 @@ function RentCard() {
   const round = (value: number) => formatMultiplier(Number(value.toFixed(4)));
   const passportFactor = factorToNumber(bonusFactor(state.portfolio.bonus));
   // Only one boost is ever active: the SRB replaces the regular boost, never adds to or multiplies it.
-  const activeBoost = !boostOn ? 1 : eventOn ? boost.eventMultiplier : boost.multiplier;
-  const regular = `${formatMultiplier(boost.multiplier)} for ${formatCount(boost.hoursPerDay)} h a day`;
+  const activeBoost = !boostOn ? 1 : eventOn ? boost.eventMultiplier : boostModel.multiplier;
+  const regular = `${formatMultiplier(boostModel.multiplier)} for ${formatCount(boost.hoursPerDay)} h a day`;
+  const events = boost.eventsPerYear > 0 && boost.eventHours > 0;
+  const eventsText = `${formatCount(boost.eventsPerYear)} SRB event${boost.eventsPerYear === 1 ? "" : "s"} a year (${formatCount(boost.eventHours)} h each at ${formatMultiplier(boost.eventMultiplier)})`;
   const subtitle = !boostOn
     ? `No boost${summary.bonusPercent ? `, +${summary.bonusPercent}% passport (${round(effective)})` : ""}. Turn the boost on to include it.`
     : eventOn
-      ? `${formatMultiplier(boost.eventMultiplier)} for the first ${formatCount(boost.eventHours)} h${passport} (${round(boost.eventMultiplier * passportFactor)} effective), then your regular ${regular}.`
-      : `${formatMultiplier(boost.multiplier)} boost for ${formatCount(boost.hoursPerDay)} h a day${passport} = ${round(effective)} effective${boost.hoursPerDay < 24 ? " (daily average)" : ""}.`;
+      ? `SRB running: ${formatMultiplier(boost.eventMultiplier)}${passport} (${round(boost.eventMultiplier * passportFactor)} effective) replaces your regular ${regular}.`
+      : `${formatMultiplier(boostModel.multiplier)} boost for ${formatCount(boost.hoursPerDay)} h a day${passport} = ${round(effective)} effective${boost.hoursPerDay < 24 ? " (daily average)" : ""}.`;
+  const liveNote = eventOn
+    ? `Per second up to per day show the ${formatMultiplier(boost.eventMultiplier)} rate while the SRB runs.`
+    : boost.hoursPerDay < 24
+      ? `Per second, minute and hour show what you earn while your boost is running, like the game's rent counter. Per day counts ${formatCount(boost.hoursPerDay)} boosted hours and the rest at base rent.`
+      : "";
+  const longNote = `Week, month and year count your regular ${regular}${events ? `, plus ${eventsText}` : ""}.`;
 
   return (
     <Card>
@@ -196,16 +235,9 @@ function RentCard() {
           ))}
         </tbody>
       </table>
-      {eventOn ? (
+      {boostOn ? (
         <p className="border-t border-line px-5 py-3 text-[10.5px] leading-relaxed text-subtle">
-          Per second, minute and hour show the {formatMultiplier(boost.eventMultiplier)} rate while the event runs. Longer periods count the{" "}
-          {formatCount(boost.eventHours)} h left at {formatMultiplier(boost.eventMultiplier)}, then your regular boost for the rest
-          {boost.hoursPerDay < 24 ? `, averaged over ${formatCount(boost.hoursPerDay)} boosted hours a day` : ""}.
-        </p>
-      ) : boostOn && state.boost.hoursPerDay < 24 ? (
-        <p className="border-t border-line px-5 py-3 text-[10.5px] leading-relaxed text-subtle">
-          Per second, minute and hour show what you earn while your boost is running, like the game's rent counter. Per day and longer count{" "}
-          {formatCount(boost.hoursPerDay)} boosted hours a day and the rest at base rent.
+          {liveNote} {longNote}
         </p>
       ) : null}
     </Card>

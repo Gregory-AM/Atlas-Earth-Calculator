@@ -7,6 +7,9 @@ import {
   DEFAULT_AD_REWARDS,
   EVENT_MAX_HOURS,
   SRB_MULTIPLIER,
+  SRB_MAX_PER_YEAR,
+  boostTier,
+  type BoostTier,
   computeEarnings,
   normalizeTiers,
   emptyCounts,
@@ -50,6 +53,8 @@ export interface BoostState {
   /** Explicit opt-in: nothing assumes a boost is running. */
   enabled: boolean;
   multiplier: number;
+  /** Use the boost for the parcel count (BOOST_TIERS) instead of the typed multiplier. */
+  autoMultiplier: boolean;
   /** Modelled hours per day spent boosted. */
   hoursPerDay: number;
   durationHours: number;
@@ -62,6 +67,8 @@ export interface BoostState {
   eventEnabled: boolean;
   eventMultiplier: number;
   eventHours: number;
+  /** SRB events a year counted in week, month and year totals. */
+  eventsPerYear: number;
 }
 
 export interface RentState {
@@ -143,6 +150,7 @@ export function createDefaultState(): AppState {
     boost: {
       enabled: false,
       multiplier: 1,
+      autoMultiplier: true,
       hoursPerDay: 24,
       durationHours: BOOST_MAX_HOURS,
       refreshThresholdHours: 5,
@@ -151,6 +159,7 @@ export function createDefaultState(): AppState {
       eventEnabled: false,
       eventMultiplier: 50,
       eventHours: 32,
+      eventsPerYear: 12,
     },
     rent: { balance: "", balanceAt: null, lastCollectedAt: null, target: "1", accrualMode: "none" },
     collections: [],
@@ -303,6 +312,7 @@ export function sanitizeState(raw: unknown): AppState {
     eventEnabled: legacyEvent || asBoolean(boostRaw.eventEnabled, false),
     eventMultiplier: SRB_MULTIPLIER,
     eventHours: asNumber(boostRaw.eventHours, defaults.boost.eventHours, 0, EVENT_MAX_HOURS),
+    eventsPerYear: asNumber(boostRaw.eventsPerYear, defaults.boost.eventsPerYear, 0, SRB_MAX_PER_YEAR),
   };
   const durationHours = asNumber(boostRaw.durationHours, defaults.boost.durationHours, 0.25, 48);
   const presetsRaw = Array.isArray(settingsRaw.boostPresets) ? settingsRaw.boostPresets : defaults.settings.boostPresets;
@@ -326,6 +336,8 @@ export function sanitizeState(raw: unknown): AppState {
     boost: {
       enabled: asBoolean(boostRaw.enabled, false),
       multiplier: legacyEvent ? 30 : asNumber(boostRaw.multiplier, defaults.boost.multiplier, 1, 10_000),
+      // Older saves had no auto setting: anything left at the old 30× default follows the parcel tier.
+      autoMultiplier: asBoolean(boostRaw.autoMultiplier, legacyEvent || !("multiplier" in boostRaw) || boostRaw.multiplier === 30 || boostRaw.multiplier === 1),
       hoursPerDay: asNumber(boostRaw.hoursPerDay, defaults.boost.hoursPerDay, 0, 24),
       durationHours,
       refreshThresholdHours: asNumber(boostRaw.refreshThresholdHours, defaults.boost.refreshThresholdHours, 0, durationHours),
@@ -403,6 +415,8 @@ export interface AppContextValue {
   /** Month and year lengths in effect (calendar or fixed). */
   prefs: RentPreferences;
   boostModel: BoostModel;
+  /** Regular boost tier for the current parcel count. */
+  boostTier: BoostTier;
   lifetime: Atto;
   storageError: string | null;
   setCount: (id: ParcelId, value: number) => void;
@@ -480,9 +494,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () => summarize(state.portfolio.counts, rates, state.portfolio.bonus),
     [state.portfolio.counts, rates, state.portfolio.bonus],
   );
+  const tier = useMemo(() => boostTier(summary.totalParcels), [summary.totalParcels]);
   const boostModel = useMemo<BoostModel>(
-    () => ({ enabled: state.boost.enabled, multiplier: state.boost.multiplier, hoursPerDay: state.boost.hoursPerDay }),
-    [state.boost.enabled, state.boost.multiplier, state.boost.hoursPerDay],
+    () => ({
+      enabled: state.boost.enabled,
+      multiplier: state.boost.autoMultiplier ? tier.multiplier : state.boost.multiplier,
+      hoursPerDay: state.boost.hoursPerDay,
+    }),
+    [state.boost.enabled, state.boost.autoMultiplier, state.boost.multiplier, state.boost.hoursPerDay, tier],
   );
   // Re-check the calendar every minute so a new month is picked up while the page is open.
   const now = useNow(60_000);
@@ -493,10 +512,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // calendarKey changes only when the month or year changes.
     [calendarMonths, monthDays, yearDays, calendarKey],
   );
-  const { eventEnabled, eventMultiplier, eventHours } = state.boost;
+  const { eventEnabled, eventMultiplier, eventHours, eventsPerYear } = state.boost;
   const eventModel = useMemo<EventBoost>(
-    () => ({ enabled: eventEnabled, multiplier: eventMultiplier, hours: eventHours }),
-    [eventEnabled, eventMultiplier, eventHours],
+    () => ({ enabled: eventEnabled, multiplier: eventMultiplier, hours: eventHours, perYear: eventsPerYear }),
+    [eventEnabled, eventMultiplier, eventHours, eventsPerYear],
   );
   const earnings = useMemo(
     () => computeEarnings(summary.basePerSecond, boostModel, prefs, eventModel),
@@ -573,6 +592,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       earnings,
       prefs,
       boostModel,
+      boostTier: tier,
       lifetime,
       storageError,
       setCount,
@@ -594,7 +614,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       resetAll,
     }),
     [
-      state, rates, summary, earnings, prefs, boostModel, lifetime, storageError, setCount, setCounts, setRate, patchBonus, patchBoost,
+      state, rates, summary, earnings, prefs, boostModel, tier, lifetime, storageError, setCount, setCounts, setRate, patchBonus, patchBoost,
       patchRent, patchAtlasBucks, patchAds, patchSettings, patchCurrency, addCollection, updateCollection, removeCollection,
       importCollections, setScenarios, replaceState, resetAll,
     ],
