@@ -775,3 +775,60 @@ export function affordableParcels(balance: number, pricePerParcel: number): numb
   if (pricePerParcel <= 0) return 0;
   return Math.floor(Math.max(0, balance) / pricePerParcel);
 }
+
+/* ------------------------------------------------------ free ad rewards */
+
+export type AdCountry = "US" | "OTHER";
+
+export interface AdRewardConfig {
+  country: AdCountry;
+  /** Atlas Bucks per ad in the United States. */
+  rewardUs: number;
+  /** Atlas Bucks per ad in every other supported country. */
+  rewardOther: number;
+  cooldownMinutes: number;
+}
+
+export const DEFAULT_AD_REWARDS: AdRewardConfig = { country: "US", rewardUs: 2, rewardOther: 1, cooldownMinutes: 20 };
+
+export function rewardPerAd(config: AdRewardConfig): number {
+  return Math.max(0, config.country === "US" ? config.rewardUs : config.rewardOther);
+}
+
+/** Available ads = available minutes / cooldown, whole ads only. */
+export function adsInMinutes(minutes: number, cooldownMinutes: number): number {
+  if (!(cooldownMinutes > 0)) return 0;
+  return Math.floor(Math.max(0, minutes) / cooldownMinutes + 1e-9);
+}
+
+export interface AdProjection {
+  adsPerDay: number;
+  perDay: number;
+  perWeek: number;
+  /** 30-day month. */
+  perMonth: number;
+  perYear: number;
+}
+
+export function projectAds(adsPerDay: number, reward: number, yearDays: number): AdProjection {
+  const perDay = Math.max(0, adsPerDay) * Math.max(0, reward);
+  return { adsPerDay: Math.max(0, adsPerDay), perDay, perWeek: perDay * 7, perMonth: perDay * 30, perYear: perDay * yearDays };
+}
+
+export interface AdMaximum extends AdProjection {
+  reward: number;
+  adsPerHour: number;
+  perHour: number;
+}
+
+/** Theoretical maximum: an ad every cooldown, around the clock (72 a day at 20 minutes). */
+export function adMaximum(config: AdRewardConfig, yearDays: number): AdMaximum {
+  const reward = rewardPerAd(config);
+  const adsPerHour = adsInMinutes(60, config.cooldownMinutes);
+  return {
+    ...projectAds(adsInMinutes(24 * 60, config.cooldownMinutes), reward, yearDays),
+    reward,
+    adsPerHour,
+    perHour: adsPerHour * reward,
+  };
+}

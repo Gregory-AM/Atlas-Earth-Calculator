@@ -26,6 +26,11 @@ import {
   passportStatus,
   DEFAULT_BONUS,
   DEFAULT_TIERS,
+  DEFAULT_AD_REWARDS,
+  adMaximum,
+  adsInMinutes,
+  projectAds,
+  rewardPerAd,
   type CollectionRecord,
 } from "../src/lib/calc";
 import { DEFAULT_RATES } from "../src/lib/config";
@@ -260,6 +265,34 @@ check("bad rate → default", sanitizeState({ portfolio: { rates: { rare: "x" } 
   check("old save event 32 h", legacy.eventHours, 32);
   check("event hours round-trip", sanitizeState({ boost: { eventEnabled: true, eventHours: 30, multiplier: 50 } }).boost.eventHours, 30);
   check("explicit 50× regular kept", sanitizeState({ boost: { eventEnabled: false, multiplier: 50 } }).boost.multiplier, 50);
+}
+
+// Free Atlas Bucks from ads
+{
+  const us = adMaximum(DEFAULT_AD_REWARDS, 365);
+  check("ads: US per ad", us.reward, 2);
+  check("ads: per hour", us.adsPerHour, 3);
+  check("ads: 72 a day", us.adsPerDay, 72);
+  check("ads: US AB/hour", us.perHour, 6);
+  check("ads: US AB/day", us.perDay, 144);
+  check("ads: US AB/week", us.perWeek, 1008);
+  check("ads: US AB/30-day month", us.perMonth, 4320);
+  check("ads: US AB/year", us.perYear, 52560);
+  const other = adMaximum({ ...DEFAULT_AD_REWARDS, country: "OTHER" }, 366);
+  check("ads: other per ad", other.reward, 1);
+  check("ads: other AB/day", other.perDay, 72);
+  check("ads: other leap year", other.perYear, 26352);
+  check("ads: custom reward", rewardPerAd({ ...DEFAULT_AD_REWARDS, rewardUs: 3 }), 3);
+  check("ads: 100 min → 5", adsInMinutes(100, 20), 5);
+  check("ads: 19 min → 0", adsInMinutes(19, 20), 0);
+  check("ads: pace 10/day month", projectAds(10, 2, 365).perMonth, 600);
+
+  check("ads round-trip country", sanitizeState({ ads: { country: "OTHER" } }).ads.country, "OTHER");
+  const junk = sanitizeState({ ads: { country: "XX", cooldownMinutes: 0 } }).ads;
+  check("ads junk country → US", junk.country, "US");
+  check("ads cooldown min 1", junk.cooldownMinutes, 1);
+  check("ads saved without extras", JSON.stringify(Object.keys(createDefaultState().ads).sort()), '["cooldownMinutes","country","rewardOther","rewardUs"]');
+  check("ads default cooldown", createDefaultState().ads.cooldownMinutes, 20);
 }
 
 // CSV round-trip

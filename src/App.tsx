@@ -2,6 +2,7 @@ import { Moon, Sun, Zap } from "lucide-react";
 import { formatPrecise } from "./components/money";
 import { Button, Card, CardHeader, NumberField, Toggle, cx } from "./components/ui";
 import { EVENT_MAX_HOURS, bonusFactor, combinedMultiplier, factorToNumber, periods } from "./lib/calc";
+import { AdsCard } from "./components/ads";
 import { BadgeField } from "./components/passport";
 import { PARCELS } from "./lib/config";
 import { formatCount, formatMultiplier, formatReadable } from "./lib/money";
@@ -225,6 +226,10 @@ function Page() {
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
           <AccountCard />
           <RentCard />
+        </div>
+
+        <div className="mt-4">
+          <AdsCard />
         </div>
 
         <footer className="mt-8 border-t border-line pt-5">

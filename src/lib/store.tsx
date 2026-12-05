@@ -4,6 +4,7 @@ import {
   DEFAULT_BONUS,
   DEFAULT_TIERS,
   calendarPreferences,
+  DEFAULT_AD_REWARDS,
   EVENT_MAX_HOURS,
   computeEarnings,
   normalizeTiers,
@@ -13,6 +14,7 @@ import {
   sanitizeCount,
   summarize,
   type AccrualMode,
+  type AdRewardConfig,
   type BoostModel,
   type CollectionRecord,
   type Counts,
@@ -105,6 +107,8 @@ export interface PortfolioState {
   bonus: RentBonus;
 }
 
+export type AdsState = AdRewardConfig;
+
 export interface AppState {
   version: number;
   portfolio: PortfolioState;
@@ -112,6 +116,7 @@ export interface AppState {
   rent: RentState;
   collections: CollectionRecord[];
   atlasBucks: AtlasBucksState;
+  ads: AdsState;
   scenarios: Scenario[];
   settings: Settings;
 }
@@ -149,6 +154,7 @@ export function createDefaultState(): AppState {
     rent: { balance: "", balanceAt: null, lastCollectedAt: null, target: "1", accrualMode: "none" },
     collections: [],
     atlasBucks: { balance: 0, pricePerParcel: 100, targetParcels: 0, ledger: [] },
+    ads: { ...DEFAULT_AD_REWARDS },
     scenarios: defaultScenarios(),
     settings: {
       theme: "dark",
@@ -340,6 +346,7 @@ export function sanitizeState(raw: unknown): AppState {
       targetParcels: sanitizeCount(asNumber(bucksRaw.targetParcels, 0, 0, 10_000_000)),
       ledger: sanitizeLedger(bucksRaw.ledger),
     },
+    ads: sanitizeAds(raw.ads),
     scenarios: sanitizeScenarios(raw.scenarios),
     settings: {
       theme: theme === "light" || theme === "system" ? theme : "dark",
@@ -357,6 +364,17 @@ export function sanitizeState(raw: unknown): AppState {
       tickMs: Math.round(asNumber(settingsRaw.tickMs, 1000, 250, 10_000)),
       boostPresets,
     },
+  };
+}
+
+function sanitizeAds(raw: unknown): AdsState {
+  const defaults = createDefaultState().ads;
+  const ads = isRecord(raw) ? raw : {};
+  return {
+    country: ads.country === "OTHER" ? "OTHER" : ads.country === "US" ? "US" : defaults.country,
+    rewardUs: asNumber(ads.rewardUs, defaults.rewardUs, 0, 1000),
+    rewardOther: asNumber(ads.rewardOther, defaults.rewardOther, 0, 1000),
+    cooldownMinutes: asNumber(ads.cooldownMinutes, defaults.cooldownMinutes, 1, 1440),
   };
 }
 
@@ -393,6 +411,7 @@ export interface AppContextValue {
   patchBoost: (patch: Updater<BoostState>) => void;
   patchRent: (patch: Partial<RentState>) => void;
   patchAtlasBucks: (patch: Updater<AtlasBucksState>) => void;
+  patchAds: (patch: Partial<AdsState>) => void;
   patchSettings: (patch: Partial<Settings>) => void;
   patchCurrency: (patch: Partial<CurrencyDisplay>) => void;
   addCollection: (input: Omit<CollectionRecord, "id">) => void;
@@ -505,6 +524,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const patchAtlasBucks = useCallback((patch: Updater<AtlasBucksState>) => {
     setState((p) => ({ ...p, atlasBucks: applyUpdater(p.atlasBucks, patch) }));
   }, []);
+  const patchAds = useCallback((patch: Partial<AdsState>) => {
+    setState((p) => ({ ...p, ads: { ...p.ads, ...patch } }));
+  }, []);
   const patchSettings = useCallback((patch: Partial<Settings>) => {
     setState((p) => ({ ...p, settings: { ...p.settings, ...patch } }));
   }, []);
@@ -559,6 +581,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       patchBoost,
       patchRent,
       patchAtlasBucks,
+      patchAds,
       patchSettings,
       patchCurrency,
       addCollection,
@@ -571,7 +594,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }),
     [
       state, rates, summary, earnings, prefs, boostModel, lifetime, storageError, setCount, setCounts, setRate, patchBonus, patchBoost,
-      patchRent, patchAtlasBucks, patchSettings, patchCurrency, addCollection, updateCollection, removeCollection,
+      patchRent, patchAtlasBucks, patchAds, patchSettings, patchCurrency, addCollection, updateCollection, removeCollection,
       importCollections, setScenarios, replaceState, resetAll,
     ],
   );
