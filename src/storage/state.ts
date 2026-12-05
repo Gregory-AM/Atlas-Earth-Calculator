@@ -1,0 +1,89 @@
+/**
+ * Saved state: defaults, and reading anything loaded from the browser. Saves from earlier versions
+ * (v1, the first calculator, and v2, the multi-page dashboard) keep what the player entered.
+ */
+import { APP_VERSION, DEFAULTS, MAX_PARCELS, PARCEL_IDS } from "../config/game";
+import { emptyCounts } from "../engine/rent";
+import type { AppState, Counts } from "../models/types";
+
+type Raw = Record<string, unknown>;
+
+const obj = (value: unknown): Raw => (value && typeof value === "object" && !Array.isArray(value) ? (value as Raw) : {});
+const num = (value: unknown, fallback: number, min = -Infinity, max = Infinity): number => {
+  const n = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
+  return typeof n === "number" && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+};
+const bool = (value: unknown, fallback: boolean): boolean => (typeof value === "boolean" ? value : fallback);
+
+export function createDefaultState(): AppState {
+  return {
+    version: APP_VERSION,
+    counts: emptyCounts(),
+    badges: 0,
+    boostEnabled: true,
+    boostedHoursPerDay: DEFAULTS.boostedHoursPerDay,
+    srbEventsPerYear: DEFAULTS.srbEventsPerYear,
+    theme: "dark",
+  };
+}
+
+function readCounts(value: unknown): Counts {
+  const raw = obj(value);
+  const counts = emptyCounts();
+  for (const id of PARCEL_IDS) counts[id] = Math.floor(num(raw[id], 0, 0, MAX_PARCELS));
+  return counts;
+}
+
+const readBadges = (value: unknown) => Math.floor(num(value, 0, 0, 1_000_000));
+const readHours = (value: unknown, fallback: number) => num(value, fallback, 0, 24);
+const readEvents = (value: unknown) => num(value, DEFAULTS.srbEventsPerYear, 0, 365);
+const readTheme = (value: unknown): AppState["theme"] => (value === "light" ? "light" : "dark");
+
+/** Turns whatever was saved into a valid state. Unreadable values fall back to defaults. */
+export function sanitizeState(input: unknown): AppState {
+  const raw = obj(input);
+  const version = num(raw.version, 0);
+  if (version === 1) return fromV1(raw);
+  if (version === 2) return fromV2(raw);
+  const base = createDefaultState();
+  if (version !== 3) return base;
+  return {
+    version: APP_VERSION,
+    counts: readCounts(raw.counts),
+    badges: readBadges(raw.badges),
+    boostEnabled: bool(raw.boostEnabled, base.boostEnabled),
+    boostedHoursPerDay: readHours(raw.boostedHoursPerDay, base.boostedHoursPerDay),
+    srbEventsPerYear: readEvents(raw.srbEventsPerYear),
+    theme: readTheme(raw.theme),
+  };
+}
+
+/** Any boost typed in v1 or v2 is dropped: the boost now always follows the parcel count. */
+function fromV1(raw: Raw): AppState {
+  const portfolio = obj(raw.portfolio);
+  const boost = obj(raw.boost);
+  return {
+    version: APP_VERSION,
+    counts: readCounts(portfolio.counts),
+    badges: readBadges(obj(portfolio.bonus).badges),
+    boostEnabled: bool(boost.enabled, false),
+    boostedHoursPerDay: readHours(boost.hoursPerDay, 24),
+    srbEventsPerYear: readEvents(boost.eventsPerYear),
+    theme: readTheme(obj(raw.settings).theme),
+  };
+}
+
+function fromV2(raw: Raw): AppState {
+  const portfolio = obj(raw.portfolio);
+  const boost = obj(raw.boost);
+  const srb = obj(raw.srb);
+  return {
+    version: APP_VERSION,
+    counts: readCounts(portfolio.counts),
+    badges: readBadges(portfolio.badges),
+    boostEnabled: num(boost.boostedHoursPerDay, DEFAULTS.boostedHoursPerDay) > 0,
+    boostedHoursPerDay: readHours(boost.boostedHoursPerDay, DEFAULTS.boostedHoursPerDay) || DEFAULTS.boostedHoursPerDay,
+    srbEventsPerYear: bool(srb.enabled, true) ? readEvents(srb.eventsPerYear) : 0,
+    theme: readTheme(obj(raw.settings).theme),
+  };
+}
