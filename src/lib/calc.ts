@@ -365,9 +365,16 @@ export interface Period {
   seconds: number;
 }
 
+/** Month and year lengths in whole days, as every period table uses them. */
+export function periodDays(preferences: RentPreferences): { monthDays: number; yearDays: number } {
+  return {
+    monthDays: Math.round(clampNumber(preferences.monthDays, 1, 31)),
+    yearDays: Math.round(clampNumber(preferences.yearDays, 1, 366)),
+  };
+}
+
 export function periods(preferences: RentPreferences): Period[] {
-  const monthDays = Math.round(clampNumber(preferences.monthDays, 1, 31));
-  const yearDays = Math.round(clampNumber(preferences.yearDays, 1, 366));
+  const { monthDays, yearDays } = periodDays(preferences);
   return [
     { id: "second", label: "Per second", seconds: 1 },
     { id: "minute", label: "Per minute", seconds: DURATIONS.minute },
@@ -805,14 +812,15 @@ export interface AdProjection {
   adsPerDay: number;
   perDay: number;
   perWeek: number;
-  /** 30-day month. */
+  /** The month in effect (calendar length, e.g. 31 days in December). */
   perMonth: number;
   perYear: number;
 }
 
-export function projectAds(adsPerDay: number, reward: number, yearDays: number): AdProjection {
+export function projectAds(adsPerDay: number, reward: number, preferences: RentPreferences): AdProjection {
   const perDay = Math.max(0, adsPerDay) * Math.max(0, reward);
-  return { adsPerDay: Math.max(0, adsPerDay), perDay, perWeek: perDay * 7, perMonth: perDay * 30, perYear: perDay * yearDays };
+  const { monthDays, yearDays } = periodDays(preferences);
+  return { adsPerDay: Math.max(0, adsPerDay), perDay, perWeek: perDay * 7, perMonth: perDay * monthDays, perYear: perDay * yearDays };
 }
 
 export interface AdMaximum extends AdProjection {
@@ -822,11 +830,11 @@ export interface AdMaximum extends AdProjection {
 }
 
 /** Theoretical maximum: an ad every cooldown, around the clock (72 a day at 20 minutes). */
-export function adMaximum(config: AdRewardConfig, yearDays: number): AdMaximum {
+export function adMaximum(config: AdRewardConfig, preferences: RentPreferences): AdMaximum {
   const reward = rewardPerAd(config);
   const adsPerHour = adsInMinutes(60, config.cooldownMinutes);
   return {
-    ...projectAds(adsInMinutes(24 * 60, config.cooldownMinutes), reward, yearDays),
+    ...projectAds(adsInMinutes(24 * 60, config.cooldownMinutes), reward, preferences),
     reward,
     adsPerHour,
     perHour: adsPerHour * reward,

@@ -269,7 +269,8 @@ check("bad rate → default", sanitizeState({ portfolio: { rates: { rare: "x" } 
 
 // Free Atlas Bucks from ads
 {
-  const us = adMaximum(DEFAULT_AD_REWARDS, 365);
+  const days30 = { monthDays: 30, yearDays: 365 };
+  const us = adMaximum(DEFAULT_AD_REWARDS, days30);
   check("ads: US per ad", us.reward, 2);
   check("ads: per hour", us.adsPerHour, 3);
   check("ads: 72 a day", us.adsPerDay, 72);
@@ -278,14 +279,18 @@ check("bad rate → default", sanitizeState({ portfolio: { rates: { rare: "x" } 
   check("ads: US AB/week", us.perWeek, 1008);
   check("ads: US AB/30-day month", us.perMonth, 4320);
   check("ads: US AB/year", us.perYear, 52560);
-  const other = adMaximum({ ...DEFAULT_AD_REWARDS, country: "OTHER" }, 366);
+  const other = adMaximum({ ...DEFAULT_AD_REWARDS, country: "OTHER" }, { monthDays: 30, yearDays: 366 });
   check("ads: other per ad", other.reward, 1);
   check("ads: other AB/day", other.perDay, 72);
   check("ads: other leap year", other.perYear, 26352);
   check("ads: custom reward", rewardPerAd({ ...DEFAULT_AD_REWARDS, rewardUs: 3 }), 3);
   check("ads: 100 min → 5", adsInMinutes(100, 20), 5);
   check("ads: 19 min → 0", adsInMinutes(19, 20), 0);
-  check("ads: pace 10/day month", projectAds(10, 2, 365).perMonth, 600);
+  check("ads: pace 10/day month", projectAds(10, 2, days30).perMonth, 600);
+  check("ads: December 31 days", adMaximum(DEFAULT_AD_REWARDS, calendarPreferences(new Date(2026, 11, 4))).perMonth, 4464);
+  check("ads: November 30 days", adMaximum(DEFAULT_AD_REWARDS, calendarPreferences(new Date(2026, 10, 4))).perMonth, 4320);
+  check("ads: February 28 days", adMaximum(DEFAULT_AD_REWARDS, calendarPreferences(new Date(2027, 1, 4))).perMonth, 4032);
+  check("ads: leap February 29 days", adMaximum(DEFAULT_AD_REWARDS, calendarPreferences(new Date(2028, 1, 4))).perMonth, 4176);
 
   check("ads round-trip country", sanitizeState({ ads: { country: "OTHER" } }).ads.country, "OTHER");
   const junk = sanitizeState({ ads: { country: "XX", cooldownMinutes: 0 } }).ads;

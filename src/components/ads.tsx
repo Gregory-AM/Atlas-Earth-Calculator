@@ -1,5 +1,5 @@
 import { Coins } from "lucide-react";
-import { adMaximum } from "../lib/calc";
+import { adMaximum, periods } from "../lib/calc";
 import { formatCount } from "../lib/money";
 import { useApp } from "../lib/store";
 import { Card, CardHeader, Select } from "./ui";
@@ -8,6 +8,12 @@ const COUNTRIES = [
   { value: "US", label: "United States" },
   { value: "OTHER", label: "Another supported country" },
 ];
+
+/** A parcel always costs 100 Atlas Bucks. */
+const PARCEL_PRICE = 100;
+
+/** Whole parcels only: you can't buy part of one. */
+const parcels = (bucks: number) => formatCount(Math.floor(bucks / PARCEL_PRICE));
 
 const ab = (value: number) => `${formatCount(Math.round(value * 100) / 100)} AB`;
 
@@ -20,15 +26,17 @@ const duration = (hours: number) =>
 export function AdsCard() {
   const { state, prefs, patchAds } = useApp();
   const { ads } = state;
-  const max = adMaximum(ads, prefs.yearDays);
+  const max = adMaximum(ads, prefs);
+  // Same month and year labels and lengths as the rent table, e.g. "Per month (December, 31 days)".
+  const lengths = Object.fromEntries(periods(prefs).map((period) => [period.id, period]));
 
   const rows = [
     { label: "Per ad", max: max.reward, hours: ads.cooldownMinutes / 60 },
     { label: "Per hour", max: max.perHour, hours: 1 },
     { label: "Per day", max: max.perDay, hours: 24 },
     { label: "Per week", max: max.perWeek, hours: 24 * 7 },
-    { label: "Per 30-day month", max: max.perMonth, hours: 24 * 30 },
-    { label: `Per ${prefs.yearDays}-day year`, max: max.perYear, hours: 24 * prefs.yearDays },
+    { label: lengths.month.label, max: max.perMonth, hours: lengths.month.seconds / 3600 },
+    { label: lengths.year.label, max: max.perYear, hours: lengths.year.seconds / 3600 },
   ];
 
   return (
@@ -51,16 +59,23 @@ export function AdsCard() {
         <thead>
           <tr className="border-y border-line">
             <th className="table-head px-5 py-2 text-left font-normal">Period</th>
-            <th className="table-head px-5 py-2 text-right font-normal">Maximum (time to collect)</th>
+            <th className="table-head px-3 py-2 text-right font-normal">
+              Maximum <span className="whitespace-nowrap">(time to collect)</span>
+            </th>
+            <th className="table-head px-5 py-2 text-right font-normal">
+              Parcels <span className="whitespace-nowrap">({PARCEL_PRICE} AB each)</span>
+            </th>
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.label} className="border-b border-line last:border-0">
               <td className="px-5 py-2.5 text-[12px] text-muted">{row.label}</td>
-              <td className="px-5 py-2.5 text-right font-mono text-[12.5px] tabular-nums text-fg">
-                {ab(row.max)} <span className="text-[11.5px] text-subtle">({duration(row.hours)})</span>
+              <td className="px-3 py-2.5 text-right font-mono text-[12.5px] tabular-nums text-fg">
+                <span className="whitespace-nowrap">{ab(row.max)}</span>{" "}
+                <span className="block whitespace-nowrap text-[11px] text-subtle sm:inline">({duration(row.hours)})</span>
               </td>
+              <td className="px-5 py-2.5 text-right font-mono text-[12.5px] tabular-nums text-accent">{parcels(row.max)}</td>
             </tr>
           ))}
         </tbody>
