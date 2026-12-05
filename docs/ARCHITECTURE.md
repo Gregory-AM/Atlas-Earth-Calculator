@@ -28,7 +28,10 @@ scripts/verify.ts   calculation tests (`npm run verify`)
 * During an SRB event a running ad boost pays 50× instead of the ad boost (never both). Only the
   first 150,000 parcels earn 50×; parcels past that keep the ad boost. Parcels are taken as an even
   mix of the portfolio.
-* A year = regular days, with 12 (by default) 32-hour SRB events replacing the same hours.
+* SRB events: 2 a month by default, 32 hours each (64 hours a month), boosted the whole time.
+  A year = regular days, with those SRB hours at 50× replacing the same hours.
+* The Normal boost / Super Rent Boost switch shows what a running SRB event earns: an hour, a day
+  and the whole event, against the same hours on the normal routine.
 * A month is a year ÷ 12, as in the community chart.
 
 Money is held as BigInt attodollars (10⁻¹⁸ USD) and multipliers as exact ratios, so nothing is

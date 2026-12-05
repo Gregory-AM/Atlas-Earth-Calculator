@@ -66,13 +66,15 @@ export const PASSPORT_TIERS: PassportTier[] = [
 export const SRB_MULTIPLIER = 50;
 /** Only this many parcels earn 50× during an SRB event; any parcels beyond it keep the regular boost. */
 export const SRB_PARCEL_CAP = 150_000;
-/** Length of one SRB event. */
+/** Length of one SRB event. Two a month is 64 SRB hours a month. */
 export const SRB_EVENT_HOURS = 32;
+export const MAX_SRB_EVENTS_PER_MONTH = 20;
 
 export const DEFAULTS = {
   /** Hours a day an ad boost is running (each ad boost lasts an hour). */
   boostedHoursPerDay: 20,
-  srbEventsPerYear: 12,
+  /** Two 32-hour events a month, boosted the whole time. */
+  srbEventsPerMonth: 2,
 } as const;
 
 export const MAX_PARCELS = 10_000_000;
@@ -83,6 +85,6 @@ export const DURATION = {
   day: 86_400_000,
 } as const;
 
-export const APP_VERSION = 3;
+export const APP_VERSION = 4;
 /** Kept from earlier versions so existing saves are found and migrated. */
 export const STORAGE_KEY = "atlas-earth-dashboard:v1";

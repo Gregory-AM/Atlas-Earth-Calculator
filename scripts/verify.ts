@@ -76,29 +76,42 @@ check("150,000 parcels all at 50×", factorToNumber(srbMultiplierFactor(150_000,
 check("300,000 parcels average 26×", factorToNumber(srbMultiplierFactor(300_000, 2)), 26);
 check("150,001 parcels just under 50×", srbMultiplierFactor(150_001, 2), { num: 7_500_002n, den: 150_001n });
 {
-  const huge = calculate(state({ counts: counts(300_000), badges: 0, boostedHoursPerDay: 24, srbEventsPerYear: 12 }));
+  const huge = calculate(state({ counts: counts(300_000), badges: 0, boostedHoursPerDay: 24, srbEventsPerMonth: 2 }));
   check("huge account flagged as capped", huge.srbCapped, true);
   check("huge account SRB 26×", huge.srbMultiplier, 26);
-  // 384 SRB hours a year at 26× instead of 2×: base/s × 384 h × 3,600 s × 24
+  // 768 SRB hours a year at 26× instead of 2×: base/s × 768 h × 3,600 s × 24
   const base = 300_000n * 1_100_000_000n;
-  check("huge account SRB extra = 384 h × (26 − 2)", huge.srbExtraYear, base * 384n * 3600n * 24n);
+  check("huge account SRB extra = 768 h × (26 − 2)", huge.srbExtraYear, base * 768n * 3600n * 24n);
+  check("huge account SRB event = 32 h × 26", huge.srb.event, base * 32n * 3600n * 26n);
   check("under the cap not flagged", calculate(state({ counts: counts(150_000) })).srbCapped, false);
 }
 
 /* ------------------------------------------------------------ the reported account */
-// 15,000 parcels, 101 badges, 2× tier, boosted all day, 12 SRBs a year
+// 15,000 parcels, 101 badges, 2× tier, boosted all day, 2 SRB events a month (64 h, fully boosted).
+// $0.000029650625 a second with passport = $0.10674225 an hour unboosted.
 {
-  const big = state({ counts: counts(7415, 4574, 2274, 737), badges: 101, boostEnabled: true, boostedHoursPerDay: 24, srbEventsPerYear: 12 });
+  const big = state({ counts: counts(7415, 4574, 2274, 737), badges: 101, boostEnabled: true, boostedHoursPerDay: 24, srbEventsPerMonth: 2 });
   const r = calculate(big);
   check("big: 2× from parcels", r.regular.multiplier, 2);
   check("big: +25% passport", r.passport, 25);
   check("big year no SRB", usd(r.withBoosts.year), "1870.12422");
-  check("big year 12 SRBs", usd(r.total.year), "3837.597372");
+  // (8,760 − 768) h × 2 + 768 h × 50 = 54,384 boosted hours × $0.10674225
+  check("big year with SRB", usd(r.total.year), "5805.070524");
+  check("big SRB event: 32 h × 50", usd(r.srb.event), "170.7876");
+  check("big SRB month: 64 h × 50", usd(r.srb.month), "341.5752");
+  check("big SRB year: 768 h × 50", usd(r.srb.year), "4098.9024");
+  check("big SRB extra: 768 h × (50 − 2)", usd(r.srbExtraYear), "3934.946304");
+  check("big SRB now: hour at 62.5×", usd(r.srbNow.srb.hour), "5.3371125");
+  check("big SRB now: day", usd(r.srbNow.srb.day), "128.0907");
+  check("big SRB now: event", r.srbNow.srb.event, r.srb.event);
+  check("big normal day", usd(r.srbNow.normal.day), "5.123628");
+  check("big normal event: 32 h × 2", usd(r.srbNow.normal.event), "6.831504");
+  check("big SRB effective 62.5×", r.srbNow.effective, 62.5);
   check("big month = year ÷ 12", r.total.month, r.total.year / 12n);
   check("big no ads / day", usd(r.noAds.day), "2.561814");
   check("big SRB extra", r.srbExtraYear, r.total.year - r.withBoosts.year);
-  check("big effective 5.13×", Math.round(r.effective * 100) / 100, 5.13);
-  check("0 SRB events → total = boosts only", calculate({ ...big, srbEventsPerYear: 0 }).total.year, r.withBoosts.year);
+  check("0 SRB events → total = boosts only", calculate({ ...big, srbEventsPerMonth: 0 }).total.year, r.withBoosts.year);
+  check("0 SRB events → no SRB earnings", calculate({ ...big, srbEventsPerMonth: 0 }).srb.year, 0n);
   check("boost off → no-ads rent, SRB adds nothing", calculate({ ...big, boostEnabled: false }).total.year, r.noAds.year);
 }
 
@@ -112,7 +125,17 @@ check("150,001 parcels just under 50×", srbMultiplierFactor(150_001, 2), { num:
     [875, 5, 3.6551, 15.84], [1100, 4, 4.595, 16.08], [1500, 3, 6.266, 16.65], [3000, 2, 12.53, 22.97],
     [6000, 2, 25.06, 45.95], [10000, 2, 41.77, 76.58],
   ];
+  // Last two columns: rent a year with ads, and with Super Rent Boosts added.
+  const srbColumns: Record<number, [number, number]> = {
+    150: [189.23, 221.99], 220: [185.64, 233.69], 290: [184.13, 247.48], 365: [186.01, 265.74], 435: [185.35, 280.36],
+    545: [186.68, 305.72], 625: [187.98, 324.49], 730: [189.06, 348.51], 875: [190.07, 381.18], 1100: [192.99, 433.25],
+    1500: [199.84, 527.47], 3000: [275.7, 930.96], 6000: [551.4, 1861.91], 10000: [919.0, 3103.19],
+  };
   for (const [parcels, boost, without, withAds] of chart) {
+    // What SRB adds ÷ a year without ads = 64 h a month × 12 × 50 ÷ 8,760 h (within 1%).
+    const [year, withSrb] = srbColumns[parcels];
+    const srbShare = (64 * 12 * 50) / 8760;
+    check(`chart: ${parcels} parcels, SRB = 768 h a year at 50×`, Math.abs((withSrb - year) / (without * 12) - srbShare) / srbShare < 0.01, true);
     check(`chart: ${parcels} parcels → ${boost}×`, boostTierFor(US_BOOST_TIERS, parcels).multiplier, boost);
     const ours = factorToNumber(dayFactor(20, boost));
     check(`chart: ${parcels} parcels, 20 h boosted ≈ ×${ours.toFixed(3)}`, Math.abs(withAds / without - ours) / ours < 0.005, true);
@@ -127,7 +150,8 @@ check("150,001 parcels just under 50×", srbMultiplierFactor(150_001, 2), { num:
   check("v1 counts kept", stuck.counts.common, 7415);
   check("v1 badges kept", stuck.badges, 101);
   check("v1 hours kept", stuck.boostedHoursPerDay, 24);
-  check("v1 account / year", usd(calculate(stuck).total.year), "3837.597372");
+  check("v1 SRB events → 2 a month", stuck.srbEventsPerMonth, 2);
+  check("v1 account / year", usd(calculate(stuck).total.year), "5805.070524");
   check("v1 typed 3× → parcel tier", calculate(sanitizeState({ version: 1, portfolio: { counts: bigCounts }, boost: { enabled: true, multiplier: 3, autoMultiplier: false } })).regular.multiplier, 2);
   check("v1 boost off kept off", sanitizeState({ version: 1, boost: { enabled: false, hoursPerDay: 24 } }).boostEnabled, false);
   const v2 = sanitizeState({
@@ -138,10 +162,13 @@ check("150,001 parcels just under 50×", srbMultiplierFactor(150_001, 2), { num:
     rent: { sync: { balance: "2.5", at: 1 } },
     settings: { theme: "light" },
   });
-  check("v2 migrated", v2, { version: 3, counts: bigCounts, badges: 40, boostEnabled: true, boostedHoursPerDay: 12, srbEventsPerYear: 0, theme: "light" });
-  check("v3 round trip", sanitizeState(JSON.parse(JSON.stringify(v2))), v2);
+  check("v2 migrated", v2, { version: 4, counts: bigCounts, badges: 40, boostEnabled: true, boostedHoursPerDay: 12, srbEventsPerMonth: 0, srbActive: false, theme: "light" });
+  check("v3 12 a year → 2 a month", sanitizeState({ version: 3, srbEventsPerYear: 12 }).srbEventsPerMonth, 2);
+  check("v3 0 a year stays off", sanitizeState({ version: 3, srbEventsPerYear: 0 }).srbEventsPerMonth, 0);
+  const v4 = { ...v2, srbEventsPerMonth: 3, srbActive: true };
+  check("v4 round trip", sanitizeState(JSON.parse(JSON.stringify(v4))), v4);
   check("garbage → defaults", sanitizeState("nope"), createDefaultState());
-  check("negative counts clamped", sanitizeState({ version: 3, counts: { common: -5 } }).counts.common, 0);
+  check("negative counts clamped", sanitizeState({ version: 4, counts: { common: -5 } }).counts.common, 0);
 }
 
 console.log(`${passes} passed, ${failures} failed`);

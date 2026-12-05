@@ -1,8 +1,8 @@
 import { Moon, Sun, Zap } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button, Card, CardHeader, NumberField, Toggle, cx } from "./components/ui";
-import { MAX_PARCELS, PARCELS, SRB_MULTIPLIER, SRB_PARCEL_CAP, type ParcelId } from "./config/game";
-import { calculate, PERIODS, type Results } from "./engine";
+import { MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCELS, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PARCEL_CAP, type ParcelId } from "./config/game";
+import { calculate, PERIODS, SPANS, type Results } from "./engine";
 import type { AppState } from "./models/types";
 import { loadState, saveState } from "./storage/persist";
 import { formatAtto, formatCount, formatMultiplier, formatReadable, type Atto } from "./utilities/money";
@@ -62,6 +62,30 @@ function AccountCard({ state, set, r }: { state: AppState; set: Set; r: Results 
           </div>
           {state.boostEnabled ? (
             <div className="grid grid-cols-2 gap-3">
+              <div role="radiogroup" aria-label="Boost running now" className="col-span-2 grid grid-cols-2 gap-1 rounded-lg border border-line bg-elevated/50 p-1">
+                {[
+                  { srb: false, label: "Normal boost", value: r.regular.multiplier },
+                  { srb: true, label: "Super Rent Boost", value: SRB_MULTIPLIER },
+                ].map((option) => {
+                  const active = state.srbActive === option.srb;
+                  return (
+                    <button
+                      key={option.label}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => set({ srbActive: option.srb })}
+                      className={cx("rounded-md border px-3 py-1.5 text-left transition-colors", active ? "border-accent bg-accent-soft" : "border-transparent hover:border-line-strong")}
+                    >
+                      <span className={cx("block text-[11px]", active ? "text-fg" : "text-muted")}>{option.label}</span>
+                      <span className={cx("block font-mono text-[15px] tabular-nums", active ? "text-accent" : "text-subtle")}>{formatMultiplier(option.value)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {state.srbActive ? (
+                <p className="col-span-2 -mt-1 text-[10.5px] leading-relaxed text-muted">Pick this while a Super Rent Boost event is running. Your rent shows what the event earns, boosted the whole time.</p>
+              ) : null}
               <div>
                 <span className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-subtle">Your ad boost</span>
                 <div className="mt-1.5 flex items-center justify-center rounded-md border border-accent/40 bg-accent-soft/40 py-1.5" aria-label="Your ad boost">
@@ -82,9 +106,17 @@ function AccountCard({ state, set, r }: { state: AppState; set: Set; r: Results 
                 Set automatically from your parcel count: {tierRange} get {formatMultiplier(r.regular.multiplier)}. Each ad adds 1 hour.
               </p>
               <div className="col-span-2 border-t border-line pt-3">
-                <NumberField label="SRB events a year" value={state.srbEventsPerYear} onChange={(srbEventsPerYear) => set({ srbEventsPerYear })} min={0} max={365} steppers />
+                <NumberField
+                  label="SRB events a month"
+                  value={state.srbEventsPerMonth}
+                  onChange={(srbEventsPerMonth) => set({ srbEventsPerMonth })}
+                  min={0}
+                  max={MAX_SRB_EVENTS_PER_MONTH}
+                  steppers
+                />
                 <p className="mt-1.5 text-[10.5px] leading-relaxed text-subtle">
-                  During a Super Rent Boost event (about 32 hours) your ad boost pays {formatMultiplier(SRB_MULTIPLIER)} instead. Set 0 to leave them out.
+                  Each Super Rent Boost event lasts {SRB_EVENT_HOURS} hours ({formatCount(state.srbEventsPerMonth * SRB_EVENT_HOURS)} hours a month), counted as boosted the whole time at{" "}
+                  {formatMultiplier(SRB_MULTIPLIER)} instead of your ad boost. Set 0 to leave them out.
                 </p>
               </div>
             </div>
@@ -97,13 +129,68 @@ function AccountCard({ state, set, r }: { state: AppState; set: Set; r: Results 
 
 /* ------------------------------------------------------------- results */
 
+function SrbNowCard({ r }: { r: Results }) {
+  const { srb, normal, effective } = r.srbNow;
+  return (
+    <Card>
+      <CardHeader
+        title="Your rent during this Super Rent Boost"
+        subtitle={`${formatMultiplier(SRB_MULTIPLIER)} for all ${SRB_EVENT_HOURS} hours${r.passport ? ` × +${r.passport}% passport` : ""}, in place of your ${formatMultiplier(r.regular.multiplier)} boost.`}
+      />
+      <div className="flex items-start justify-between gap-4 px-5 pt-5">
+        <div className="min-w-0">
+          <p className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-subtle">This event ({SRB_EVENT_HOURS} h)</p>
+          <p className="mt-1 font-mono text-[32px] leading-none tabular-nums tracking-tight text-fg">{money(srb.event)}</p>
+          <p className="mt-1.5 font-mono text-[11px] text-subtle">
+            {money(srb.hour)} an hour · {money(srb.day)} a day
+          </p>
+        </div>
+        <div className="shrink-0 rounded-lg border border-accent/40 bg-accent-soft/40 px-3 py-2 text-right">
+          <p className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-subtle">Super Rent Boost</p>
+          <p className="mt-1 font-mono text-[22px] leading-none tabular-nums text-accent">{formatMultiplier(SRB_MULTIPLIER)}</p>
+          {r.passport ? <p className="mt-1 font-mono text-[10px] text-subtle">{round(effective)} with passport</p> : null}
+        </div>
+      </div>
+      <table className="mt-4 w-full">
+        <thead>
+          <tr className="border-y border-line">
+            <th className="table-head px-5 py-2 text-left font-normal">Period</th>
+            <th className="table-head px-3 py-2 text-right font-normal">Normal boost</th>
+            <th className="table-head px-5 py-2 text-right font-normal">Super Rent Boost</th>
+          </tr>
+        </thead>
+        <tbody>
+          {SPANS.map((span) => (
+            <tr key={span.id} className="border-b border-line last:border-0">
+              <td className="px-5 py-2.5 text-[12px] text-muted">{span.label}</td>
+              <td className="px-3 py-2.5 text-right font-mono text-[12px] tabular-nums text-subtle">{money(normal[span.id])}</td>
+              <td className="px-5 py-2.5 text-right font-mono text-[13px] tabular-nums text-accent">{money(srb[span.id])}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="space-y-1 border-t border-line px-5 py-3 text-[10.5px] leading-relaxed text-subtle">
+        <p>
+          The event earns <span className="font-mono text-accent">{money(srb.event - normal.event)}</span> more than the same {SRB_EVENT_HOURS} hours on your normal boost routine.
+        </p>
+        {r.srbCapped ? (
+          <p>
+            Only your first {formatCount(SRB_PARCEL_CAP)} parcels earn {formatMultiplier(SRB_MULTIPLIER)}. The other {formatCount(r.totalParcels - SRB_PARCEL_CAP)} earn {formatMultiplier(r.regular.multiplier)}.
+          </p>
+        ) : null}
+      </div>
+    </Card>
+  );
+}
+
 function RentCard({ state, r }: { state: AppState; r: Results }) {
   const boostOn = state.boostEnabled;
+  if (boostOn && state.srbActive) return <SrbNowCard r={r} />;
   const passport = r.passport ? ` × +${r.passport}% passport` : "";
-  const events = boostOn && state.srbEventsPerYear > 0;
+  const events = r.schedule.srbEnabled;
   const subtitle = !boostOn
     ? `No boost${r.passport ? `, +${r.passport}% passport` : ""}. Turn the boost on to include it.`
-    : `${formatMultiplier(r.regular.multiplier)} boost for ${formatCount(state.boostedHoursPerDay)} h a day${passport}${events ? `, plus ${formatCount(state.srbEventsPerYear)} SRB events a year` : ""}.`;
+    : `${formatMultiplier(r.regular.multiplier)} boost for ${formatCount(state.boostedHoursPerDay)} h a day${passport}${events ? `, plus ${formatCount(r.srb.hoursPerMonth)} SRB hours a month` : ""}.`;
 
   return (
     <Card>
@@ -140,14 +227,34 @@ function RentCard({ state, r }: { state: AppState; r: Results }) {
           ))}
         </tbody>
       </table>
+      {events ? (
+        <table className="w-full">
+          <thead>
+            <tr className="border-y border-line">
+              <th className="table-head px-5 py-2 text-left font-normal">Super Rent Boost · {formatMultiplier(SRB_MULTIPLIER)}</th>
+              <th className="table-head px-5 py-2 text-right font-normal">Earned during SRB</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              { label: `One event (${SRB_EVENT_HOURS} h)`, value: r.srb.event },
+              { label: `A month (${formatCount(r.srb.hoursPerMonth)} h)`, value: r.srb.month },
+              { label: `A year (${formatCount(r.srb.hoursPerMonth * 12)} h)`, value: r.srb.year },
+            ].map((row) => (
+              <tr key={row.label} className="border-b border-line last:border-0">
+                <td className="px-5 py-2.5 text-[12px] text-muted">{row.label}</td>
+                <td className="px-5 py-2.5 text-right font-mono text-[13px] tabular-nums text-accent">{money(row.value)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
       {boostOn ? (
         <div className="space-y-1 border-t border-line px-5 py-3 text-[10.5px] leading-relaxed text-subtle">
-          <p>Boosted hours earn {formatMultiplier(r.regular.multiplier)}, the rest of the day 1×. A month is a year ÷ 12.</p>
-          {events && r.srbExtraYear > 0n ? (
-            <p>
-              SRB events add <span className="font-mono text-accent">{money(r.srbExtraYear)}</span> a year.
-            </p>
-          ) : null}
+          <p>
+            Boosted hours earn {formatMultiplier(r.regular.multiplier)}, the rest of the day 1×. A month is a year ÷ 12.
+            {events ? ` The totals above include SRB hours at ${formatMultiplier(SRB_MULTIPLIER)} in place of your normal day, which adds ${money(r.srbExtraYear)} a year.` : ""}
+          </p>
           {events && r.srbCapped ? (
             <p>
               Only your first {formatCount(SRB_PARCEL_CAP)} parcels earn {formatMultiplier(SRB_MULTIPLIER)} during an event. The other {formatCount(r.totalParcels - SRB_PARCEL_CAP)} earn{" "}
@@ -198,12 +305,25 @@ export default function App() {
           href="#your-rent"
           className="fixed inset-x-3 bottom-3 z-20 flex items-center justify-between rounded-lg border border-line bg-surface/95 px-4 py-2.5 shadow-lg backdrop-blur lg:hidden"
         >
-          <span className="text-[11px] text-muted">
-            A month <span className="ml-1 font-mono text-[12.5px] tabular-nums text-fg">{money(r.total.month)}</span>
-          </span>
-          <span className="text-[11px] text-muted">
-            A year <span className="ml-1 font-mono text-[14px] tabular-nums text-accent">{money(r.total.year)}</span>
-          </span>
+          {state.boostEnabled && state.srbActive ? (
+            <>
+              <span className="text-[11px] text-muted">
+                SRB a day <span className="ml-1 font-mono text-[12.5px] tabular-nums text-fg">{money(r.srbNow.srb.day)}</span>
+              </span>
+              <span className="text-[11px] text-muted">
+                This event <span className="ml-1 font-mono text-[14px] tabular-nums text-accent">{money(r.srbNow.srb.event)}</span>
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="text-[11px] text-muted">
+                A month <span className="ml-1 font-mono text-[12.5px] tabular-nums text-fg">{money(r.total.month)}</span>
+              </span>
+              <span className="text-[11px] text-muted">
+                A year <span className="ml-1 font-mono text-[14px] tabular-nums text-accent">{money(r.total.year)}</span>
+              </span>
+            </>
+          )}
         </a>
 
         <footer className="mt-8 border-t border-line pt-5 pb-12 lg:pb-0">

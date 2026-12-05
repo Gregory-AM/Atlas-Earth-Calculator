@@ -38,7 +38,9 @@ export interface AppState {
   /** Whether the player keeps an ad boost running. */
   boostEnabled: boolean;
   boostedHoursPerDay: number;
-  /** Super Rent Boost events a year; 0 leaves them out. */
-  srbEventsPerYear: number;
+  /** 32-hour Super Rent Boost events a month, fully boosted; 0 leaves them out. */
+  srbEventsPerMonth: number;
+  /** A Super Rent Boost event is running now: show what it earns. */
+  srbActive: boolean;
   theme: "dark" | "light";
 }

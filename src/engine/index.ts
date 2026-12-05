@@ -29,17 +29,33 @@ export function periodAmounts(inputs: RentInputs, factor: Factor): Record<Period
   };
 }
 
+export type SpanId = "hour" | "day" | "event";
+export const SPANS: { id: SpanId; label: string }[] = [
+  { id: "hour", label: "Hour" },
+  { id: "day", label: "Day (24 h)" },
+  { id: "event", label: `Whole event (${SRB_EVENT_HOURS} h)` },
+];
+
+/** Rent over an hour, a day and one SRB event at one average multiplier. */
+export function spans(inputs: RentInputs, factor: Factor): Record<SpanId, Atto> {
+  return {
+    hour: rent(inputs, DURATION.hour, factor),
+    day: rent(inputs, DURATION.day, factor),
+    event: rent(inputs, SRB_EVENT_HOURS * DURATION.hour, factor),
+  };
+}
+
 export function buildSchedule(state: AppState, regularMultiplier: number, totalParcels: number): Schedule {
   // No boost running means nothing to boost during an SRB event either.
   const hours = state.boostEnabled ? state.boostedHoursPerDay : 0;
   return {
     boostedHoursPerDay: hours,
     regularMultiplier,
-    srbEnabled: state.srbEventsPerYear > 0,
-    srbEventsPerYear: state.srbEventsPerYear,
+    srbEnabled: state.boostEnabled && state.srbEventsPerMonth > 0,
+    srbEventsPerYear: state.srbEventsPerMonth * 12,
     srbEventHours: SRB_EVENT_HOURS,
-    // Players keep boosting the same way during an event.
-    srbBoostedHoursPerDay: hours,
+    // Players keep the boost running for the whole event.
+    srbBoostedHoursPerDay: state.boostEnabled ? 24 : 0,
     totalParcels,
   };
 }
@@ -57,6 +73,11 @@ export function calculate(state: AppState) {
   const withBoosts = periodAmounts(inputs, withBoostsFactor);
   const total = periodAmounts(inputs, totalFactor);
 
+  // Rent earned during SRB events alone: every event hour boosted at 50× (first 150,000 parcels).
+  const srbFactor = srbMultiplierFactor(totalParcels, regular.multiplier);
+  const srbEvent = schedule.srbEnabled ? rent(inputs, SRB_EVENT_HOURS * DURATION.hour, srbFactor) : 0n;
+  const srbMonth = srbEvent * BigInt(Math.round(state.srbEventsPerMonth));
+
   return {
     totalParcels,
     regular,
@@ -68,12 +89,23 @@ export function calculate(state: AppState) {
     noAds,
     withBoosts,
     srbExtraYear: total.year - withBoosts.year,
+    /** What SRB events earn on their own: one event, a month of them, a year of them. */
+    srb: { event: srbEvent, month: srbMonth, year: srbMonth * 12n, hoursPerMonth: schedule.srbEnabled ? state.srbEventsPerMonth * SRB_EVENT_HOURS : 0 },
     /** Average multiplier of the total, including passport. */
     effective: factorToNumber(multiply(totalFactor, passportFactor(passport))),
     /** Boost multiplier with passport, while a regular boost runs. */
     boostedEffective: factorToNumber(multiply(multiplierFactor(regular.multiplier), passportFactor(passport))),
     srbCapped: totalParcels > SRB_PARCEL_CAP,
-    srbMultiplier: factorToNumber(srbMultiplierFactor(totalParcels, regular.multiplier)),
+    srbMultiplier: factorToNumber(srbFactor),
+    /**
+     * While an SRB event runs: every hour boosted at 50× (first 150,000 parcels), against the same
+     * hours on your normal routine.
+     */
+    srbNow: {
+      srb: spans(inputs, srbFactor),
+      normal: spans(inputs, withBoostsFactor),
+      effective: factorToNumber(multiply(srbFactor, passportFactor(passport))),
+    },
   };
 }
 

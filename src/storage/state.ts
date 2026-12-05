@@ -2,7 +2,7 @@
  * Saved state: defaults, and reading anything loaded from the browser. Saves from earlier versions
  * (v1, the first calculator, and v2, the multi-page dashboard) keep what the player entered.
  */
-import { APP_VERSION, DEFAULTS, MAX_PARCELS, PARCEL_IDS } from "../config/game";
+import { APP_VERSION, DEFAULTS, MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCEL_IDS } from "../config/game";
 import { emptyCounts } from "../engine/rent";
 import type { AppState, Counts } from "../models/types";
 
@@ -22,7 +22,8 @@ export function createDefaultState(): AppState {
     badges: 0,
     boostEnabled: true,
     boostedHoursPerDay: DEFAULTS.boostedHoursPerDay,
-    srbEventsPerYear: DEFAULTS.srbEventsPerYear,
+    srbEventsPerMonth: DEFAULTS.srbEventsPerMonth,
+    srbActive: false,
     theme: "dark",
   };
 }
@@ -36,7 +37,9 @@ function readCounts(value: unknown): Counts {
 
 const readBadges = (value: unknown) => Math.floor(num(value, 0, 0, 1_000_000));
 const readHours = (value: unknown, fallback: number) => num(value, fallback, 0, 24);
-const readEvents = (value: unknown) => num(value, DEFAULTS.srbEventsPerYear, 0, 365);
+const readEvents = (value: unknown) => Math.floor(num(value, DEFAULTS.srbEventsPerMonth, 0, MAX_SRB_EVENTS_PER_MONTH));
+/** Earlier saves counted SRB events a year with partial boosting. Events are now 2 a month, fully boosted; 0 stays off. */
+const eventsFromOld = (perYear: unknown) => (num(perYear, 1) === 0 ? 0 : DEFAULTS.srbEventsPerMonth);
 const readTheme = (value: unknown): AppState["theme"] => (value === "light" ? "light" : "dark");
 
 /** Turns whatever was saved into a valid state. Unreadable values fall back to defaults. */
@@ -46,14 +49,16 @@ export function sanitizeState(input: unknown): AppState {
   if (version === 1) return fromV1(raw);
   if (version === 2) return fromV2(raw);
   const base = createDefaultState();
-  if (version !== 3) return base;
+  if (version === 3) return { ...fromV3(raw), version: APP_VERSION };
+  if (version !== 4) return base;
   return {
     version: APP_VERSION,
     counts: readCounts(raw.counts),
     badges: readBadges(raw.badges),
     boostEnabled: bool(raw.boostEnabled, base.boostEnabled),
     boostedHoursPerDay: readHours(raw.boostedHoursPerDay, base.boostedHoursPerDay),
-    srbEventsPerYear: readEvents(raw.srbEventsPerYear),
+    srbEventsPerMonth: readEvents(raw.srbEventsPerMonth),
+    srbActive: bool(raw.srbActive, false),
     theme: readTheme(raw.theme),
   };
 }
@@ -68,7 +73,8 @@ function fromV1(raw: Raw): AppState {
     badges: readBadges(obj(portfolio.bonus).badges),
     boostEnabled: bool(boost.enabled, false),
     boostedHoursPerDay: readHours(boost.hoursPerDay, 24),
-    srbEventsPerYear: readEvents(boost.eventsPerYear),
+    srbEventsPerMonth: eventsFromOld(boost.eventsPerYear),
+    srbActive: false,
     theme: readTheme(obj(raw.settings).theme),
   };
 }
@@ -83,7 +89,22 @@ function fromV2(raw: Raw): AppState {
     badges: readBadges(portfolio.badges),
     boostEnabled: num(boost.boostedHoursPerDay, DEFAULTS.boostedHoursPerDay) > 0,
     boostedHoursPerDay: readHours(boost.boostedHoursPerDay, DEFAULTS.boostedHoursPerDay) || DEFAULTS.boostedHoursPerDay,
-    srbEventsPerYear: bool(srb.enabled, true) ? readEvents(srb.eventsPerYear) : 0,
+    srbEventsPerMonth: bool(srb.enabled, true) ? eventsFromOld(srb.eventsPerYear) : 0,
+    srbActive: false,
     theme: readTheme(obj(raw.settings).theme),
+  };
+}
+
+function fromV3(raw: Raw): AppState {
+  const base = createDefaultState();
+  return {
+    version: APP_VERSION,
+    counts: readCounts(raw.counts),
+    badges: readBadges(raw.badges),
+    boostEnabled: bool(raw.boostEnabled, base.boostEnabled),
+    boostedHoursPerDay: readHours(raw.boostedHoursPerDay, base.boostedHoursPerDay),
+    srbEventsPerMonth: eventsFromOld(raw.srbEventsPerYear),
+    srbActive: false,
+    theme: readTheme(raw.theme),
   };
 }
