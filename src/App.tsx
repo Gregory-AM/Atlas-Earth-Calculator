@@ -1,7 +1,7 @@
 import { Moon, Sun, Zap } from "lucide-react";
 import { formatPrecise } from "./components/money";
 import { Button, Card, CardHeader, NumberField, Toggle, cx } from "./components/ui";
-import { EVENT_MAX_HOURS, bonusFactor, combinedMultiplier, factorToNumber, periods } from "./lib/calc";
+import { EVENT_MAX_HOURS, SRB_MULTIPLIER, bonusFactor, combinedMultiplier, factorToNumber, periods } from "./lib/calc";
 import { AdsCard } from "./components/ads";
 import { BadgeField } from "./components/passport";
 import { PARCELS } from "./lib/config";
@@ -53,8 +53,52 @@ function AccountCard() {
           </div>
           {boost.enabled ? (
             <div className="grid grid-cols-2 gap-3">
+              <div role="radiogroup" aria-label="Active boost" className="col-span-2 grid grid-cols-2 gap-1 rounded-lg border border-line bg-elevated/50 p-1">
+                {[
+                  { srb: false, label: "Regular Boost", value: boost.multiplier },
+                  { srb: true, label: "Super Rent Boost", value: SRB_MULTIPLIER },
+                ].map((option) => {
+                  const active = boost.eventEnabled === option.srb;
+                  return (
+                    <button
+                      key={option.label}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => patchBoost({ eventEnabled: option.srb, eventMultiplier: SRB_MULTIPLIER })}
+                      className={cx(
+                        "rounded-md border px-3 py-1.5 text-left transition-colors",
+                        active ? "border-accent bg-accent-soft" : "border-transparent hover:border-line-strong",
+                      )}
+                    >
+                      <span className={cx("block text-[11px]", active ? "text-fg" : "text-muted")}>{option.label}</span>
+                      <span className={cx("block font-mono text-[15px] tabular-nums", active ? "text-accent" : "text-subtle")}>
+                        {formatMultiplier(option.value)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              {boost.eventEnabled ? (
+                <div className="col-span-2 space-y-1.5 rounded-lg border border-accent/40 bg-accent-soft/40 p-3">
+                  <NumberField
+                    label="SRB time left"
+                    value={boost.eventHours}
+                    onChange={(eventHours) => patchBoost({ eventHours })}
+                    min={0}
+                    max={EVENT_MAX_HOURS}
+                    decimals={1}
+                    suffix="h"
+                    steppers
+                  />
+                  <p className="text-[10.5px] leading-relaxed text-muted">
+                    Pick this only while an SRB event is running in the game. Events usually last about 32 hours, so type how many are left. Rent uses{" "}
+                    {formatMultiplier(SRB_MULTIPLIER)} until then, then your regular boost below. The two are never combined.
+                  </p>
+                </div>
+              ) : null}
               <NumberField
-                label="Your boost"
+                label={boost.eventEnabled ? "Regular boost (after SRB)" : "Your regular boost"}
                 value={boost.multiplier}
                 onChange={(multiplier) => patchBoost({ multiplier })}
                 min={1}
@@ -74,49 +118,9 @@ function AccountCard() {
                 steppers
               />
               <p className="col-span-2 text-[10.5px] leading-relaxed text-subtle">
-                Type the number on the game's Boost button. It depends on how many parcels you own. 24 h means you never let it run out.
-                {boost.eventEnabled ? " These apply after the event." : ""} Daily average{boost.eventEnabled ? " after the event" : ""}: {formatMultiplier(earnings.averageMultiplier)}.
+                Type the number on the game's Boost button. It depends on how many parcels you own. Each boost lasts up to 6 hours, so rewatch an ad about every 5 hours to keep
+                it running. 24 h means you never let it run out. Daily average{boost.eventEnabled ? " after the SRB" : ""}: {formatMultiplier(earnings.averageMultiplier)}.
               </p>
-              <button
-                type="button"
-                aria-pressed={boost.eventEnabled}
-                onClick={() => patchBoost((p) => ({ ...p, eventEnabled: !p.eventEnabled, eventMultiplier: 50 }))}
-                className={cx(
-                  "col-span-2 flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left transition-colors",
-                  boost.eventEnabled ? "border-accent bg-accent-soft" : "border-line hover:border-line-strong",
-                )}
-              >
-                <span>
-                  <span className={cx("block font-mono text-[14px]", boost.eventEnabled ? "text-accent" : "text-fg")}>50× boost</span>
-                  <span className="block text-[10.5px] text-muted">Super Rent Boost event · {boost.eventEnabled ? "on, tap to turn off" : "tap to include"}</span>
-                </span>
-                <span
-                  aria-hidden
-                  className={cx(
-                    "flex size-4 shrink-0 items-center justify-center rounded border text-[10px]",
-                    boost.eventEnabled ? "border-accent bg-accent text-canvas" : "border-line-strong",
-                  )}
-                >
-                  {boost.eventEnabled ? "✓" : ""}
-                </span>
-              </button>
-              {boost.eventEnabled ? (
-                <div className="col-span-2 space-y-1.5 rounded-lg border border-accent/40 bg-accent-soft/40 p-3">
-                  <NumberField
-                    label={`${formatMultiplier(boost.eventMultiplier)} boost lasts`}
-                    value={boost.eventHours}
-                    onChange={(eventHours) => patchBoost({ eventHours })}
-                    min={0}
-                    max={EVENT_MAX_HOURS}
-                    decimals={1}
-                    suffix="h"
-                    steppers
-                  />
-                  <p className="text-[10.5px] leading-relaxed text-muted">
-                    Usually about 32 hours. Type how long yours runs. After it ends, rent drops back to your boost above.
-                  </p>
-                </div>
-              ) : null}
             </div>
           ) : null}
         </div>
@@ -137,11 +141,14 @@ function RentCard() {
   const eventOn = boostOn && boost.eventEnabled;
   const passport = summary.bonusPercent ? ` × +${summary.bonusPercent}% passport` : "";
   const round = (value: number) => formatMultiplier(Number(value.toFixed(4)));
+  const passportFactor = factorToNumber(bonusFactor(state.portfolio.bonus));
+  // Only one boost is ever active: the SRB replaces the regular boost, never adds to or multiplies it.
+  const activeBoost = !boostOn ? 1 : eventOn ? boost.eventMultiplier : boost.multiplier;
   const regular = `${formatMultiplier(boost.multiplier)} for ${formatCount(boost.hoursPerDay)} h a day`;
   const subtitle = !boostOn
     ? `No boost${summary.bonusPercent ? `, +${summary.bonusPercent}% passport (${round(effective)})` : ""}. Turn the boost on to include it.`
     : eventOn
-      ? `${formatMultiplier(boost.eventMultiplier)} for the first ${formatCount(boost.eventHours)} h${passport} (${round(boost.eventMultiplier * factorToNumber(bonusFactor(state.portfolio.bonus)))} effective), then ${regular}.`
+      ? `${formatMultiplier(boost.eventMultiplier)} for the first ${formatCount(boost.eventHours)} h${passport} (${round(boost.eventMultiplier * passportFactor)} effective), then your regular ${regular}.`
       : `${formatMultiplier(boost.multiplier)} boost for ${formatCount(boost.hoursPerDay)} h a day${passport} = ${round(effective)} effective${boost.hoursPerDay < 24 ? " (daily average)" : ""}.`;
 
   return (
@@ -150,12 +157,19 @@ function RentCard() {
         title="Your rent"
         subtitle={subtitle}
       />
-      <div className="px-5 pt-5">
-        <p className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-subtle">Per day</p>
-        <p className="mt-1 font-mono text-[32px] leading-none tabular-nums tracking-tight text-fg">{formatReadable(earnings.modelled.day)}</p>
-        <p className="mt-1.5 font-mono text-[11px] text-subtle">
-          {formatReadable(earnings.modelled.month)} {prefs.monthName ? "this month" : "a month"} · {formatReadable(earnings.modelled.year)} {prefs.yearName ? "this year" : "a year"}
-        </p>
+      <div className="flex items-start justify-between gap-4 px-5 pt-5">
+        <div className="min-w-0">
+          <p className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-subtle">Per day</p>
+          <p className="mt-1 font-mono text-[32px] leading-none tabular-nums tracking-tight text-fg">{formatReadable(earnings.modelled.day)}</p>
+          <p className="mt-1.5 font-mono text-[11px] text-subtle">
+            {formatReadable(earnings.modelled.month)} {prefs.monthName ? "this month" : "a month"} · {formatReadable(earnings.modelled.year)} {prefs.yearName ? "this year" : "a year"}
+          </p>
+        </div>
+        <div className={cx("shrink-0 rounded-lg border px-3 py-2 text-right", boostOn ? "border-accent/40 bg-accent-soft/40" : "border-line")}>
+          <p className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-subtle">{!boostOn ? "No boost" : eventOn ? "Super Rent Boost" : "Regular boost"}</p>
+          <p className={cx("mt-1 font-mono text-[22px] leading-none tabular-nums", boostOn ? "text-accent" : "text-fg")}>{formatMultiplier(activeBoost)}</p>
+          {summary.bonusPercent ? <p className="mt-1 font-mono text-[10px] text-subtle">{round(activeBoost * passportFactor)} with passport</p> : null}
+        </div>
       </div>
       <table className="mt-4 w-full">
         <thead>

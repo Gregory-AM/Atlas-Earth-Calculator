@@ -59,7 +59,9 @@ export interface EventBoost {
 }
 
 export const EVENT_MAX_HOURS = 24 * 366;
-export const NO_EVENT: EventBoost = { enabled: false, multiplier: 50, hours: 32 };
+/** The Super Rent Boost is always exactly 50×. It replaces the regular boost while it runs; the two are never combined. */
+export const SRB_MULTIPLIER = 50;
+export const NO_EVENT: EventBoost = { enabled: false, multiplier: SRB_MULTIPLIER, hours: 32 };
 
 export const emptyCounts = (): Counts => ({ common: 0, rare: 0, epic: 0, legendary: 0 });
 

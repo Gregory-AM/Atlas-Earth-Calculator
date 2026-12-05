@@ -6,6 +6,7 @@ import {
   calendarPreferences,
   DEFAULT_AD_REWARDS,
   EVENT_MAX_HOURS,
+  SRB_MULTIPLIER,
   computeEarnings,
   normalizeTiers,
   emptyCounts,
@@ -300,7 +301,7 @@ export function sanitizeState(raw: unknown): AppState {
   const legacyEvent = !("eventEnabled" in boostRaw) && boostRaw.multiplier === 50;
   const eventFields = {
     eventEnabled: legacyEvent || asBoolean(boostRaw.eventEnabled, false),
-    eventMultiplier: asNumber(boostRaw.eventMultiplier, defaults.boost.eventMultiplier, 1, 10_000),
+    eventMultiplier: SRB_MULTIPLIER,
     eventHours: asNumber(boostRaw.eventHours, defaults.boost.eventHours, 0, EVENT_MAX_HOURS),
   };
   const durationHours = asNumber(boostRaw.durationHours, defaults.boost.durationHours, 0.25, 48);

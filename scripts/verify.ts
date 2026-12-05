@@ -265,6 +265,12 @@ check("bad rate → default", sanitizeState({ portfolio: { rates: { rare: "x" } 
   check("old save event 32 h", legacy.eventHours, 32);
   check("event hours round-trip", sanitizeState({ boost: { eventEnabled: true, eventHours: 30, multiplier: 50 } }).boost.eventHours, 30);
   check("explicit 50× regular kept", sanitizeState({ boost: { eventEnabled: false, multiplier: 50 } }).boost.multiplier, 50);
+  // SRB replaces the regular boost (never 30 + 50 or 30 × 50), and the passport still applies.
+  const withPassport = summarize({ common: 24, rare: 9, epic: 4, legendary: 1 }, rates, pp(101));
+  const srb = computeEarnings(withPassport.basePerSecond, reg, dec, ev(32));
+  check("SRB + 25% passport / day = 62.5×", usd(srb.modelled.day), "0.2916");
+  check("SRB with a 45× regular boost still 50×", usd(computeEarnings(summary.basePerSecond, { ...reg, multiplier: 45 }, dec, ev(32)).modelled.day), "0.23328");
+  check("SRB multiplier always 50×", sanitizeState({ boost: { eventEnabled: true, eventMultiplier: 80 } }).boost.eventMultiplier, 50);
 }
 
 // Free Atlas Bucks from ads
