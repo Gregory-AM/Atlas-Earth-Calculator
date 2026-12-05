@@ -1,0 +1,115 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Tight", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --animate-fade-in: fade-in 0.35s ease-out both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+:root,
+[data-theme="dark"] {
+  --c-canvas: #070709;
+  --c-surface: #0b0b0e;
+  --c-elevated: #121216;
+  --c-line: rgba(255, 255, 255, 0.075);
+  --c-line-strong: rgba(255, 255, 255, 0.17);
+  --c-fg: #f4f4f5;
+  --c-muted: #a1a1ab;
+  --c-subtle: #71717a;
+  --c-accent: #4ade80;
+  --c-accent-soft: rgba(74, 222, 128, 0.1);
+  --c-warn: #fbbf24;
+  --c-danger: #f87171;
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --c-canvas: #f5f5f6;
+  --c-surface: #ffffff;
+  --c-elevated: #f6f6f7;
+  --c-line: rgba(9, 9, 11, 0.09);
+  --c-line-strong: rgba(9, 9, 11, 0.2);
+  --c-fg: #0c0c10;
+  --c-muted: #52525b;
+  --c-subtle: #71717a;
+  --c-accent: #15803d;
+  --c-accent-soft: rgba(21, 128, 61, 0.1);
+  --c-warn: #b45309;
+  --c-danger: #b91c1c;
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-canvas: var(--c-canvas);
+  --color-surface: var(--c-surface);
+  --color-elevated: var(--c-elevated);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+  --color-fg: var(--c-fg);
+  --color-muted: var(--c-muted);
+  --color-subtle: var(--c-subtle);
+  --color-accent: var(--c-accent);
+  --color-accent-soft: var(--c-accent-soft);
+  --color-warn: var(--c-warn);
+  --color-danger: var(--c-danger);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scrollbar-color: var(--c-line-strong) transparent;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-fg antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--c-accent);
+    color: var(--c-canvas);
+  }
+
+  input[type="text"]::-webkit-outer-spin-button,
+  input[type="text"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  select option {
+    background: var(--c-surface);
+    color: var(--c-fg);
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--c-line-strong);
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+}
+
+@layer components {
+  .label {
+    @apply font-mono text-[9.5px] uppercase tracking-[0.16em] text-subtle;
+  }
+
+  .table-head {
+    @apply font-mono text-[9px] uppercase tracking-[0.14em] text-subtle;
+  }
+}
