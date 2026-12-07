@@ -71,8 +71,8 @@ export const SRB_EVENT_HOURS = 32;
 export const MAX_SRB_EVENTS_PER_MONTH = 20;
 
 export const DEFAULTS = {
-  /** Hours a day an ad boost is running (each ad boost lasts an hour). */
-  boostedHoursPerDay: 20,
+  /** Hours a day an ad boost is running: continuous by default (each ad adds an hour). */
+  boostedHoursPerDay: 24,
   /** Two 32-hour events a month, boosted the whole time. */
   srbEventsPerMonth: 2,
 } as const;

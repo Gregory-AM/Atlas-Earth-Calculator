@@ -217,3 +217,15 @@ export function formatMultiplier(value: number): string {
   const fixed = value % 1 === 0 ? value.toFixed(0) : value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
   return `${fixed}×`;
 }
+
+/**
+ * Every meaningful digit, no rounding to cents: $0.0000019026, $0.16438464, $4.931539.
+ * From $1, up to 6 decimals; under $1, at least 8 and enough for 7 significant digits.
+ */
+export function formatAmount(value: Atto): string {
+  const absolute = value < 0n ? -value : value;
+  if (absolute === 0n) return formatAtto(0n);
+  if (absolute >= ATTO_PER_USD) return formatAtto(value, { max: 6 });
+  const leadingZeros = -Math.floor(Math.log10(attoToNumber(absolute)));
+  return formatAtto(value, { max: Math.min(18, Math.max(8, leadingZeros + 6)) });
+}
