@@ -450,9 +450,7 @@ export default function App() {
       <header className="sticky top-0 z-30 border-b border-line bg-[color-mix(in_oklab,var(--c-canvas)_72%,transparent)] backdrop-blur-xl">
         <div className="mx-auto flex h-16 w-full max-w-[1180px] items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <span className="grid size-9 place-items-center rounded-[11px] bg-gradient-to-br from-[var(--c-accent)] to-[var(--c-accent-2)] text-on-tone shadow-[0_8px_20px_-8px_var(--c-accent)]">
-              <Globe className="size-[18px]" strokeWidth={2.2} />
-            </span>
+            <img src="/favicon.svg" alt="" width={36} height={36} className="size-9" />
             <div className="leading-tight">
               <p className="text-[15px] font-semibold tracking-tight text-fg">Rent Calculator</p>
               <p className="text-[11.5px] text-muted">for Atlas Earth</p>
