@@ -53,6 +53,24 @@ export function spans(inputs: RentInputs, factor: Factor): Record<SpanId, Atto> 
   };
 }
 
+/** An average month: a 365-day year ÷ 12. */
+export const AVG_MONTH_DAYS = YEAR_DAYS / 12;
+
+/** Goals for the "days to reach" table, in dollars. */
+export const GOALS = [1, 4, 5, 10, 25, 50, 100];
+
+/**
+ * Days of rent needed to reach a target. Goals under an average month use the normal daily rent,
+ * since an SRB event may not fall inside that time; longer goals use the yearly average day,
+ * SRB events included.
+ */
+export function daysToReach(target: Atto, normalDay: Atto, averageDay: Atto): { days: number; withSrb: boolean } | null {
+  if (normalDay <= 0n || target <= 0n) return null;
+  const plain = Number(target) / Number(normalDay);
+  if (plain < AVG_MONTH_DAYS || averageDay <= normalDay) return { days: plain, withSrb: false };
+  return { days: Number(target) / Number(averageDay), withSrb: true };
+}
+
 export function buildSchedule(state: AppState, regularMultiplier: number, totalParcels: number): Schedule {
   // No boost running means nothing to boost during an SRB event either.
   const hours = state.boostEnabled ? state.boostedHoursPerDay : 0;
@@ -97,6 +115,10 @@ export function calculate(state: AppState) {
     /** Plain math with the ad boost, no SRB events. */
     withBoosts,
     yearWithSrb,
+    /** A 365-day year ÷ 12 (30.42 days), SRB events included. */
+    averageMonth: yearWithSrb / 12n,
+    /** A 365-day year ÷ 365, SRB events included. */
+    averageDay: yearWithSrb / BigInt(YEAR_DAYS),
     srbExtraYear: yearWithSrb - withBoosts.year,
     /** What SRB events earn on their own: one event, a month of them, a year of them. */
     srb: { event: srbEvent, month: srbMonth, year: srbMonth * 12n, hoursPerMonth: schedule.srbEnabled ? state.srbEventsPerMonth * SRB_EVENT_HOURS : 0 },

@@ -1,6 +1,6 @@
 /* Calculation tests. Run with `npm run verify`. Amounts worked out by hand are in the comments. */
 import { PASSPORT_TIERS, US_BOOST_TIERS, type ParcelId } from "../src/config/game";
-import { calculate } from "../src/engine";
+import { calculate, daysToReach } from "../src/engine";
 import { boostTierFor, resolveRegularBoost } from "../src/engine/boost";
 import { passportPercent } from "../src/engine/passport";
 import { basePerSecond } from "../src/engine/rent";
@@ -137,6 +137,25 @@ check("help center: 150,010 parcels", srbMultiplierFactor(150_010, 2), { num: 75
   check("shown: day", formatAmount(r.withBoosts.day), "$0.16438464");
   check("shown: week", formatAmount(r.withBoosts.week), "$1.150692");
   check("shown: month", formatAmount(r.withBoosts.month), "$4.931539");
+  // Year with 2 SRB events a month: 60.0003936 + 768 h × 3,600 × 60.4 n × 20 × 1.05 = 63.50726592
+  check("37 parcels: year with SRB", usd(r.yearWithSrb), "63.50726592");
+  check("37 parcels: average month with SRB = year ÷ 12", usd(r.averageMonth), "5.29227216");
+}
+// Another calculator's page, same account, no badges (it uses slightly higher base rates, 60.63 n a second;
+// scaled to our 60.4 n its year of $60.71342688 is $60.4831104).
+{
+  const r = calculate(state({ counts: counts(18, 13, 3, 3), badges: 0, boostEnabled: true, boostedHoursPerDay: 24, srbEventsPerMonth: 2 }));
+  check("0 badges: year with SRB", usd(r.yearWithSrb), "60.4831104");
+  check("0 badges: average month", usd(r.averageMonth), "5.0402592");
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.005;
+  const dollars = (n: number) => BigInt(n) * 10n ** 18n;
+  // $1: under an average month, so the normal day only: 1 ÷ 0.1565568 = 6.3875 days.
+  const one = daysToReach(dollars(1), r.withBoosts.day, r.averageDay);
+  check("$1 in 6.39 days, no SRB", [near(one!.days, 6.3874), one!.withSrb], [true, false]);
+  // $25: longer than a month, so the average day with SRB: 25 × 365 ÷ 60.4831104 = 150.869 days.
+  const goal = daysToReach(dollars(25), r.withBoosts.day, r.averageDay);
+  check("$25 in 150.87 days with SRB", [near(goal!.days, 150.8687), goal!.withSrb], [true, true]);
+  check("no rent → no answer", daysToReach(dollars(1), 0n, 0n), null);
 }
 // Boost for part of the day: a second and an hour at the running boost, a day at the daily average.
 {

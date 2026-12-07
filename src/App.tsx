@@ -1,8 +1,8 @@
-import { ArrowUp, Award, ChevronDown, Globe, Map as MapIcon, Moon, Sparkles, Sun, Zap } from "lucide-react";
+import { ArrowUp, Award, ChevronDown, Globe, Map as MapIcon, Moon, Sparkles, Sun, Target, Zap } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Chip, Group, IconButton, Panel, PanelHeader, Progress, Row, Segmented, Stepper, Switch, cx } from "./components/ui";
 import { MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCELS, PASSPORT_TIERS, RATES, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PARCEL_CAP, type ParcelId } from "./config/game";
-import { calculate, PERIODS, SPANS, type PeriodId, type Results, type SpanId } from "./engine";
+import { AVG_MONTH_DAYS, calculate, daysToReach, GOALS, PERIODS, SPANS, type PeriodId, type Results, type SpanId } from "./engine";
 import type { AppState } from "./models/types";
 import { loadState, saveState } from "./storage/persist";
 import { formatAmount, formatCount, formatMultiplier, type Atto } from "./utilities/money";
@@ -273,16 +273,88 @@ function NormalBreakdown({ state, r, period, setPeriod }: { state: AppState; r: 
             <ListRow label={`A month · ${formatCount(r.srb.hoursPerMonth)} h`} value={money(r.srb.month)} valueClass="text-gold" />
             <ListRow label={`A year · ${formatCount(r.srb.hoursPerMonth * 12)} h`} value={money(r.srb.year)} valueClass="text-gold" />
           </Group>
-          <div className="mx-3 mb-3 rounded-[18px] border border-[color-mix(in_oklab,var(--c-gold)_30%,transparent)] bg-gold-soft px-4 py-3.5">
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-[13.5px] font-semibold text-fg">Year with SRB events</span>
-              <span className="break-all text-right text-[17px] font-semibold tabular-nums tone-text">{money(r.yearWithSrb)}</span>
+          <div className="mx-3 mb-3 divide-y divide-[color-mix(in_oklab,var(--c-gold)_22%,transparent)] rounded-[18px] border border-[color-mix(in_oklab,var(--c-gold)_30%,transparent)] bg-gold-soft">
+            <div className="px-4 py-3.5">
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-[13.5px] font-semibold text-fg">Average month with SRB</span>
+                <span className="break-all text-right text-[17px] font-semibold tabular-nums tone-text">{money(r.averageMonth)}</span>
+              </div>
+              <p className="mt-1 text-[11.5px] text-muted">A year ÷ 12 ({AVG_MONTH_DAYS.toFixed(2)} days), with your SRB events spread across it.</p>
             </div>
-            <p className="mt-1 text-[11.5px] text-muted">{money(r.srbExtraYear)} more than a year on your normal boost.</p>
+            <div className="px-4 py-3.5">
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-[13.5px] font-semibold text-fg">Year with SRB events</span>
+                <span className="break-all text-right text-[17px] font-semibold tabular-nums tone-text">{money(r.yearWithSrb)}</span>
+              </div>
+              <p className="mt-1 text-[11.5px] text-muted">{money(r.srbExtraYear)} more than a year on your normal boost.</p>
+            </div>
           </div>
         </Panel>
       ) : null}
+
+      <GoalsPanel r={r} boostOn={boostOn} />
     </>
+  );
+}
+
+/** "3.4 days", "152 days", with months or years alongside once it gets long. */
+function formatDays(days: number): { main: string; sub?: string } {
+  if (days < 1) return { main: `${(days * 24).toFixed(1)} hours` };
+  const main = days < 100 ? `${days.toFixed(1)} days` : `${formatCount(Math.round(days))} days`;
+  if (days >= 365) return { main, sub: `${(days / 365).toFixed(1)} years` };
+  if (days >= 2 * AVG_MONTH_DAYS) return { main, sub: `${(days / AVG_MONTH_DAYS).toFixed(1)} months` };
+  return { main };
+}
+
+function GoalsPanel({ r, boostOn }: { r: Results; boostOn: boolean }) {
+  const [custom, setCustom] = useState(20);
+  const goals = [...GOALS.map((amount) => ({ amount, custom: false })), { amount: custom, custom: true }];
+  const events = r.schedule.srbEnabled;
+
+  return (
+    <Panel className="animate-fade-in">
+      <PanelHeader icon={<Target />} title="Days to reach" aside={<span className="text-[11.5px] text-subtle">{boostOn ? "With your boost" : "No boost"}</span>} />
+      <Group>
+        {goals.map((goal) => {
+          const result = daysToReach(BigInt(Math.round(goal.amount * 100)) * 10n ** 16n, r.withBoosts.day, r.averageDay);
+          const shown = result ? formatDays(result.days) : null;
+          const label = goal.custom ? (
+            <span className="flex items-center gap-1.5">
+              <span>$</span>
+              <Stepper label="Your goal in dollars" value={custom} onChange={setCustom} min={1} max={1_000_000} />
+            </span>
+          ) : (
+            `$${formatCount(goal.amount)}`
+          );
+          return (
+            <ListRow
+              key={goal.custom ? "custom" : goal.amount}
+              label={label}
+              value={
+                shown ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    {result?.withSrb ? <Sparkles className="size-3.5 text-gold" aria-label="SRB events included" /> : null}
+                    {shown.main}
+                  </span>
+                ) : (
+                  "—"
+                )
+              }
+              sub={shown?.sub}
+            />
+          );
+        })}
+      </Group>
+      <p className="px-5 pb-5 text-[11.5px] leading-relaxed text-muted">
+        {events ? (
+          <>
+            Goals under a month use your normal daily rent. Longer goals (<Sparkles className="inline size-3 text-gold" />) use your average day with SRB events included.
+          </>
+        ) : (
+          "Based on your daily rent."
+        )}
+      </p>
+    </Panel>
   );
 }
 
