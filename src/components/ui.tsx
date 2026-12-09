@@ -9,7 +9,7 @@ const clamp = (value: number, minimum: number, maximum: number): number => Math.
 
 /** A glass card. */
 export function Panel({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cx("panel", className)}>{children}</section>;
+  return <section className={cx("panel pb-3", className)}>{children}</section>;
 }
 
 export function PanelHeader({ icon, title, aside, className }: { icon?: ReactNode; title: ReactNode; aside?: ReactNode; className?: string }) {
@@ -151,6 +151,7 @@ export function Stepper({
   step = 1,
   decimals = 0,
   suffix,
+  compact = false,
 }: {
   label: string;
   value: number;
@@ -160,6 +161,8 @@ export function Stepper({
   step?: number;
   decimals?: number;
   suffix?: string;
+  /** Fills a small tile: the input shrinks to the space between the buttons. */
+  compact?: boolean;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const formatted = decimals > 0 ? String(Number(value.toFixed(decimals))) : Math.round(value).toLocaleString("en-US");
@@ -180,14 +183,14 @@ export function Stepper({
     onChange(clamp(decimals === 0 ? Math.round(raw) : Number(raw.toFixed(decimals)), min, max));
   };
 
-  const stepButton = "grid size-8 shrink-0 place-items-center rounded-[4px] text-muted transition-all hover:bg-elevated hover:text-fg active:scale-90 disabled:pointer-events-none disabled:opacity-30";
+  const stepButton = cx(compact ? "size-7" : "size-8", "grid shrink-0 place-items-center rounded-[4px] text-muted transition-all hover:bg-elevated hover:text-fg active:scale-90 disabled:pointer-events-none disabled:opacity-30");
 
   return (
-    <div className="flex h-10 items-center rounded-[7px] bg-surface-solid/70 p-1 shadow-[inset_0_0_0_1px_var(--c-line)] transition-shadow focus-within:shadow-[inset_0_0_0_1px_var(--c-accent),0_0_0_4px_var(--c-accent-soft)]">
+    <div className={cx("flex items-center rounded-[7px]", compact ? "h-9 w-full" : "h-10", " bg-surface-solid/70 p-1 shadow-[inset_0_0_0_1px_var(--c-line)] transition-shadow focus-within:shadow-[inset_0_0_0_1px_var(--c-accent),0_0_0_4px_var(--c-accent-soft)]")}>
       <button type="button" onClick={() => nudge(-1)} disabled={value <= min} aria-label={`Decrease ${label}`} className={stepButton}>
         <Minus className="size-3.5" strokeWidth={2.25} />
       </button>
-      <label className="flex w-[5.25rem] items-baseline justify-center gap-0.5">
+      <label className={cx("flex items-baseline", compact ? "min-w-0 flex-1" : "w-[5.25rem]", "justify-center gap-0.5")}>
         <input
           type="text"
           inputMode={decimals > 0 ? "decimal" : "numeric"}

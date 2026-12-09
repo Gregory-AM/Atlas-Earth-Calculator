@@ -1,11 +1,13 @@
-import { ArrowUp, Award, ChevronDown, Globe, Map as MapIcon, Moon, Sparkles, Sun, Target, Zap } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Amount, Chip, Group, IconButton, Panel, PanelHeader, Progress, Row, Segmented, Stepper, Switch, cx } from "./components/ui";
+import { ArrowRight, ArrowUp, BookOpen, ChevronDown, Globe, PieChart, RotateCcw, Sparkles, Target } from "lucide-react";
+import { RATES_URL, SiteFooter, SiteNav } from "./components/home";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Amount, Chip, Group, Panel, Progress, Row, Segmented, Stepper, Switch, cx } from "./components/ui";
 import { MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCELS, PASSPORT_TIERS, RATES, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PARCEL_CAP, type ParcelId } from "./config/game";
-import { AVG_MONTH_DAYS, calculate, daysToReach, GOALS, PERIODS, SPANS, type PeriodId, type Results, type SpanId } from "./engine";
+import { AVG_MONTH_DAYS, daysToReach, GOALS, PERIODS, SPANS, type PeriodId, type Results, type SpanId } from "./engine";
 import type { AppState } from "./models/types";
-import { loadState, saveState } from "./storage/persist";
-import { formatAmount, formatCount, formatMultiplier, type Atto } from "./utilities/money";
+import { createDefaultState } from "./storage/state";
+import { useAppState } from "./storage/useAppState";
+import { formatAmount, formatCount, formatMultiplier, parseAtto, type Atto } from "./utilities/money";
 
 type Set = (changes: Partial<AppState>) => void;
 
@@ -144,7 +146,112 @@ function Hero({
   );
 }
 
-/* ------------------------------------------------------------- account */
+/* ------------------------------------------------------------- building blocks */
+
+/**
+ * One bite-sized card: a step number or icon, a title, one plain sentence saying what it's for, then
+ * its content.
+ */
+function Block({
+  step,
+  icon,
+  title,
+  desc,
+  aside,
+  srb,
+  children,
+}: {
+  step?: number;
+  icon?: ReactNode;
+  title: string;
+  desc?: ReactNode;
+  aside?: ReactNode;
+  srb?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <Panel className={cx("animate-fade-in", srb && "tone-srb")}>
+      <div className="flex items-start justify-between gap-3 px-5 pb-4 pt-5">
+        <div className="flex min-w-0 items-start gap-3">
+          {step ? (
+            <span className="tabular grid size-8 shrink-0 place-items-center rounded-[6px] bg-accent-soft font-mono text-[12.5px] font-semibold text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_28%,transparent)]">
+              {step}
+            </span>
+          ) : (
+            <span
+              className={cx(
+                "grid size-8 shrink-0 place-items-center rounded-[6px] shadow-[inset_0_0_0_1px_var(--c-line)] [&>svg]:size-[15px] [&>svg]:stroke-[1.75]",
+                srb ? "bg-gold-soft text-gold" : "bg-elevated text-muted",
+              )}
+            >
+              {icon}
+            </span>
+          )}
+          <div className="min-w-0 pt-px">
+            <h2 className="text-[14.5px] font-semibold leading-tight tracking-[-0.01em] text-fg">{title}</h2>
+            {desc ? <p className="mt-1 text-[12.5px] leading-snug text-muted">{desc}</p> : null}
+          </div>
+        </div>
+        {aside ? <div className="shrink-0">{aside}</div> : null}
+      </div>
+      {children}
+    </Panel>
+  );
+}
+
+const tileBase = "relative min-w-0 rounded-[6px] bg-inset px-3.5 py-3.5 sm:px-4 text-left shadow-[inset_0_0_0_1px_var(--c-line)]";
+const goldTile = "bg-gold-soft shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]";
+
+/** A small figure: label, value, and an optional line under it. Clickable tiles pick what the headline shows. */
+function Tile({
+  label,
+  value,
+  sub,
+  tone,
+  active,
+  onClick,
+  className,
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  sub?: ReactNode;
+  tone?: "gold" | "gradient";
+  active?: boolean;
+  onClick?: () => void;
+  className?: string;
+}) {
+  const body = (
+    <>
+      <span className="eyebrow block truncate">{label}</span>
+      <span className={cx("mt-2 block break-all text-[15px] font-semibold leading-tight tracking-[-0.025em] sm:text-[17px]", tone === "gold" ? "text-gold" : tone === "gradient" ? "tone-text" : "text-fg")}>
+        {typeof value === "string" ? <Amount value={value} /> : value}
+      </span>
+      {sub ? <span className="tabular mt-1.5 block text-[11.5px] leading-snug text-subtle [overflow-wrap:anywhere]">{sub}</span> : null}
+    </>
+  );
+  if (!onClick) return <div className={cx(tileBase, className)}>{body}</div>;
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cx(
+        tileBase,
+        "transition-[background-color,box-shadow] hover:bg-elevated focus-visible:bg-elevated",
+        active && "bg-elevated shadow-[inset_0_0_0_1px_var(--tone,var(--c-accent)),0_0_0_3px_color-mix(in_oklab,var(--tone,var(--c-accent))_14%,transparent)]",
+        className,
+      )}
+    >
+      {body}
+    </button>
+  );
+}
+
+function Tiles({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cx("mx-3 mb-3 grid gap-2", className ?? "grid-cols-2 sm:grid-cols-3")}>{children}</div>;
+}
+
+/* ------------------------------------------------------------- inputs: three steps */
 
 function passportProgress(badges: number): number {
   let current = PASSPORT_TIERS[0];
@@ -160,44 +267,54 @@ function passportProgress(badges: number): number {
   return (badges - current.minBadges) / (next.minBadges - current.minBadges);
 }
 
-function AccountPanel({ state, set, r }: { state: AppState; set: Set; r: Results }) {
-  const tierRange = r.regular.tier.to === null ? `${formatCount(r.regular.tier.from)}+ parcels` : `${formatCount(r.regular.tier.from)}–${formatCount(r.regular.tier.to)} parcels`;
+function ParcelsStep({ state, set, r }: { state: AppState; set: Set; r: Results }) {
   const setCount = (id: ParcelId, value: number) => set({ counts: { ...state.counts, [id]: value } });
-  const next = r.nextPassport;
-
   return (
-    <Panel className="animate-fade-in">
-      <PanelHeader icon={<MapIcon />} title="Parcels" aside={<Chip>{formatCount(r.totalParcels)} total</Chip>} />
+    <Block step={1} title="Your parcels" desc="How many of each rarity you own. Rarer parcels earn more." aside={<Chip>{formatCount(r.totalParcels)} total</Chip>}>
       <Group>
         {PARCELS.map((parcel) => (
           <Row
             key={parcel.id}
             label={parcel.label}
-            sub={`$${RATES[parcel.id]}/s`}
+            sub={`$${RATES[parcel.id]}/s each`}
             leading={<span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: parcel.color, boxShadow: `0 0 0 4px ${parcel.color}22, 0 0 12px ${parcel.color}66` }} />}
           >
             <Stepper label={`${parcel.label} parcels`} value={state.counts[parcel.id]} onChange={(value) => setCount(parcel.id, value)} max={MAX_PARCELS} />
           </Row>
         ))}
       </Group>
+    </Block>
+  );
+}
 
-      <PanelHeader icon={<Award />} title="Passport" aside={<Chip tone={r.passport > 0 ? "accent" : "neutral"}>+{r.passport}% rent</Chip>} />
+function PassportStep({ state, set, r }: { state: AppState; set: Set; r: Results }) {
+  const next = r.nextPassport;
+  return (
+    <Block step={2} title="Passport badges" desc="Location badges raise your passport tier and add a rent bonus." aside={<Chip tone={r.passport > 0 ? "accent" : "neutral"}>+{r.passport}%</Chip>}>
       <Group>
-        <Row
-          label="Location badges"
-          sub={next ? `${formatCount(next.minBadges - state.badges)} more for +${next.percent}%` : "Top tier reached"}
-        >
+        <Row label="Badges owned" sub={next ? `${formatCount(next.minBadges - state.badges)} more for +${next.percent}%` : "Top tier reached"}>
           <Stepper label="Location badges owned" value={state.badges} onChange={(badges) => set({ badges })} max={1_000_000} />
         </Row>
         <div className="px-4 pb-3.5 pt-1">
           <Progress value={passportProgress(state.badges)} />
         </div>
       </Group>
+    </Block>
+  );
+}
 
-      <PanelHeader icon={<Zap />} title="Rent boost" aside={<Switch checked={state.boostEnabled} onChange={(boostEnabled) => set({ boostEnabled })} label="Rent boost" />} />
+function BoostStep({ state, set, r }: { state: AppState; set: Set; r: Results }) {
+  const tierRange = r.regular.tier.to === null ? `${formatCount(r.regular.tier.from)}+ parcels` : `${formatCount(r.regular.tier.from)}–${formatCount(r.regular.tier.to)} parcels`;
+  return (
+    <Block
+      step={3}
+      title="Rent boost"
+      desc={state.boostEnabled ? "Ads multiply your rent while the boost runs." : "Turn on if you keep an ad boost running."}
+      aside={<Switch checked={state.boostEnabled} onChange={(boostEnabled) => set({ boostEnabled })} label="Rent boost" />}
+    >
       {state.boostEnabled ? (
         <Group>
-          <Row label="Your ad boost" sub={`Set from your parcel count: ${tierRange}`}>
+          <Row label="Your ad boost" sub={`Set by your parcel count: ${tierRange}`}>
             <Chip tone="accent" className="text-[13px]">
               {formatMultiplier(r.regular.multiplier)}
             </Chip>
@@ -209,100 +326,52 @@ function AccountPanel({ state, set, r }: { state: AppState; set: Set; r: Results
             <Stepper label="SRB events a month" value={state.srbEventsPerMonth} onChange={(srbEventsPerMonth) => set({ srbEventsPerMonth })} min={0} max={MAX_SRB_EVENTS_PER_MONTH} />
           </Row>
         </Group>
-      ) : (
-        <p className="px-5 pb-5 text-[12.5px] leading-relaxed text-muted">Turn on if you keep an ad boost running. Your boost is picked automatically from your parcel count.</p>
-      )}
-    </Panel>
-  );
-}
-
-/* ------------------------------------------------------------- breakdown */
-
-function ListRow({ label, sub, value, valueClass, active, onClick }: { label: ReactNode; sub?: ReactNode; value: ReactNode; valueClass?: string; active?: boolean; onClick?: () => void }) {
-  const body = (
-    <>
-      <span className="min-w-0">
-        <span className={cx("block text-[13.5px] font-medium", active ? "text-fg" : "text-muted")}>{label}</span>
-      </span>
-      <span className="min-w-0 text-right">
-        <span className={cx("block break-all text-[14.5px] font-semibold tracking-[-0.01em]", valueClass ?? "text-fg")}>
-          {typeof value === "string" ? <Amount value={value} /> : value}
-        </span>
-        {sub ? <span className="tabular mt-0.5 block break-all text-[11.5px] text-subtle">{sub}</span> : null}
-      </span>
-    </>
-  );
-  const base = "relative flex w-full items-center justify-between gap-4 px-4 py-3 text-left";
-  if (!onClick) return <div className={base}>{body}</div>;
-  return (
-    <button type="button" onClick={onClick} aria-pressed={active} className={cx(
-        base,
-        "transition-colors hover:bg-elevated focus-visible:bg-elevated",
-        active && "bg-elevated before:absolute before:inset-y-2.5 before:left-0 before:w-[2px] before:rounded-none before:bg-gradient-to-b before:from-[var(--tone,var(--c-accent))] before:to-[var(--tone-2,var(--c-accent-2))]",
-      )}>
-      {body}
-    </button>
-  );
-}
-
-function NormalBreakdown({ state, r, period, setPeriod }: { state: AppState; r: Results; period: PeriodId; setPeriod: (p: PeriodId) => void }) {
-  const boostOn = state.boostEnabled;
-  const events = r.schedule.srbEnabled;
-  return (
-    <>
-      <Panel className="animate-fade-in">
-        <PanelHeader icon={<Globe />} title="Every period" aside={boostOn ? <span className="text-[11.5px] text-subtle">With boost · without</span> : null} />
-        <Group>
-          {PERIODS.map((p) => (
-            <ListRow
-              key={p.id}
-              label={p.label}
-              value={money(r.withBoosts[p.id])}
-              sub={boostOn ? `${money(r.noAds[p.id])} without` : undefined}
-              active={period === p.id}
-              onClick={() => setPeriod(p.id)}
-            />
-          ))}
-        </Group>
-      </Panel>
-
-      {events ? (
-        <Panel className="tone-srb animate-fade-in">
-          <PanelHeader
-            icon={<Sparkles className="text-gold" />}
-            title="Super Rent Boost events"
-            aside={
-              <Chip tone="gold">
-                {srbBoost(r)} · {formatCount(state.srbEventsPerMonth)}/mo
-              </Chip>
-            }
-          />
-          <Group>
-            <ListRow label={`One event · ${SRB_EVENT_HOURS} h`} value={money(r.srb.event)} valueClass="text-gold" />
-            <ListRow label={`A month · ${formatCount(r.srb.hoursPerMonth)} h`} value={money(r.srb.month)} valueClass="text-gold" />
-            <ListRow label={`A year · ${formatCount(r.srb.hoursPerMonth * 12)} h`} value={money(r.srb.year)} valueClass="text-gold" />
-          </Group>
-          <div className="mx-3 mb-3 divide-y divide-[color-mix(in_oklab,var(--c-gold)_22%,transparent)] rounded-[6px] border border-[color-mix(in_oklab,var(--c-gold)_30%,transparent)] bg-gold-soft">
-            <div className="px-4 py-3.5">
-              <div className="flex items-center justify-between gap-4">
-                <span className="text-[13.5px] font-semibold text-fg">Average month with SRB</span>
-                <span className="break-all text-right text-[17px] font-semibold tabular-nums tone-text">{money(r.averageMonth)}</span>
-              </div>
-              <p className="mt-1 text-[11.5px] text-muted">A year ÷ 12 ({AVG_MONTH_DAYS.toFixed(2)} days), with your SRB events spread across it.</p>
-            </div>
-            <div className="px-4 py-3.5">
-              <div className="flex items-center justify-between gap-4">
-                <span className="text-[13.5px] font-semibold text-fg">Year with SRB events</span>
-                <span className="break-all text-right text-[17px] font-semibold tabular-nums tone-text">{money(r.yearWithSrb)}</span>
-              </div>
-              <p className="mt-1 text-[11.5px] text-muted">{money(r.srbExtraYear)} more than a year on your normal boost.</p>
-            </div>
-          </div>
-        </Panel>
       ) : null}
+    </Block>
+  );
+}
 
-      <GoalsPanel r={r} boostOn={boostOn} />
-    </>
+/* ------------------------------------------------------------- results */
+
+function PeriodsBlock({ state, r, period, setPeriod }: { state: AppState; r: Results; period: PeriodId; setPeriod: (p: PeriodId) => void }) {
+  const boostOn = state.boostEnabled;
+  return (
+    <Block icon={<Globe />} title="Rent by period" desc={boostOn ? "With your boost, and without it underneath. Tap one to show it above." : "Tap one to show it above."}>
+      <Tiles>
+        {PERIODS.map((p) => (
+          <Tile
+            key={p.id}
+            label={p.label}
+            value={money(r.withBoosts[p.id])}
+            sub={boostOn ? `${money(r.noAds[p.id])} without` : undefined}
+            active={period === p.id}
+            onClick={() => setPeriod(p.id)}
+          />
+        ))}
+      </Tiles>
+    </Block>
+  );
+}
+
+function SrbEventsBlock({ state, r }: { state: AppState; r: Results }) {
+  return (
+    <Block
+      srb
+      icon={<Sparkles />}
+      title="Super Rent Boost events"
+      desc={`${formatCount(state.srbEventsPerMonth)} a month, ${SRB_EVENT_HOURS} hours each at ${srbBoost(r)}.`}
+      aside={<Chip tone="gold">{srbBoost(r)}</Chip>}
+    >
+      <Tiles>
+        <Tile label={`One event · ${SRB_EVENT_HOURS} h`} value={money(r.srb.event)} tone="gold" />
+        <Tile label={`A month · ${formatCount(r.srb.hoursPerMonth)} h`} value={money(r.srb.month)} tone="gold" />
+        <Tile label={`A year · ${formatCount(r.srb.hoursPerMonth * 12)} h`} value={money(r.srb.year)} tone="gold" className="col-span-2 sm:col-span-1" />
+      </Tiles>
+      <Tiles className="grid-cols-1 sm:grid-cols-2">
+        <Tile className={goldTile} label="Average month with SRB" value={money(r.averageMonth)} tone="gradient" sub={`A year ÷ 12 (${AVG_MONTH_DAYS.toFixed(2)} days)`} />
+        <Tile className={goldTile} label="Year with SRB events" value={money(r.yearWithSrb)} tone="gradient" sub={`${money(r.srbExtraYear)} more than without`} />
+      </Tiles>
+    </Block>
   );
 }
 
@@ -315,74 +384,132 @@ function formatDays(days: number): { main: string; sub?: string } {
   return { main };
 }
 
-function GoalsPanel({ r, boostOn }: { r: Results; boostOn: boolean }) {
+function GoalsBlock({ r }: { r: Results }) {
   const [custom, setCustom] = useState(20);
-  const goals = [...GOALS.map((amount) => ({ amount, custom: false })), { amount: custom, custom: true }];
   const events = r.schedule.srbEnabled;
+  const reach = (amount: number) => {
+    const result = daysToReach(BigInt(Math.round(amount * 100)) * 10n ** 16n, r.withBoosts.day, r.averageDay);
+    if (!result) return { value: "—" as ReactNode, sub: undefined };
+    const shown = formatDays(result.days);
+    return {
+      value: (
+        <span className="inline-flex items-center gap-1.5">
+          {result.withSrb ? <Sparkles className="size-3.5 shrink-0 text-gold" aria-label="SRB events included" /> : null}
+          {shown.main}
+        </span>
+      ) as ReactNode,
+      sub: shown.sub,
+    };
+  };
+  const mine = reach(custom);
 
   return (
-    <Panel className="animate-fade-in">
-      <PanelHeader icon={<Target />} title="Days to reach" aside={<span className="text-[11.5px] text-subtle">{boostOn ? "With your boost" : "No boost"}</span>} />
-      <Group>
-        {goals.map((goal) => {
-          const result = daysToReach(BigInt(Math.round(goal.amount * 100)) * 10n ** 16n, r.withBoosts.day, r.averageDay);
-          const shown = result ? formatDays(result.days) : null;
-          const label = goal.custom ? (
-            <span className="flex items-center gap-1.5">
-              <span>$</span>
-              <Stepper label="Your goal in dollars" value={custom} onChange={setCustom} min={1} max={1_000_000} />
-            </span>
-          ) : (
-            `$${formatCount(goal.amount)}`
-          );
-          return (
-            <ListRow
-              key={goal.custom ? "custom" : goal.amount}
-              label={label}
-              value={
-                shown ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    {result?.withSrb ? <Sparkles className="size-3.5 text-gold" aria-label="SRB events included" /> : null}
-                    {shown.main}
-                  </span>
-                ) : (
-                  "—"
-                )
-              }
-              sub={shown?.sub}
-            />
-          );
-        })}
-      </Group>
-      <p className="px-5 pb-5 text-[11.5px] leading-relaxed text-muted">
-        {events ? (
+    <Block
+      icon={<Target />}
+      title="Time to reach a goal"
+      desc={
+        events ? (
           <>
-            Goals under a month use your normal daily rent. Longer goals (<Sparkles className="inline size-3 text-gold" />) use your average day with SRB events included.
+            Short goals use your daily rent. Longer ones (<Sparkles className="inline size-3 text-gold" />) include your SRB events.
           </>
         ) : (
           "Based on your daily rent."
-        )}
-      </p>
-    </Panel>
+        )
+      }
+    >
+      <Tiles className="grid-cols-2 sm:grid-cols-4">
+        {GOALS.map((amount) => {
+          const goal = reach(amount);
+          return <Tile key={amount} label={`$${formatCount(amount)}`} value={goal.value} sub={goal.sub} />;
+        })}
+        <div className={cx(tileBase, "bg-accent-soft px-2.5 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_30%,transparent)]")}>
+          <span className="eyebrow block">Your goal · $</span>
+          <span className="mt-1.5 block">
+            <Stepper compact label="Your goal in dollars" value={custom} onChange={setCustom} min={1} max={1_000_000} />
+          </span>
+          <span className="mt-2 block text-[14.5px] font-semibold tracking-[-0.01em] text-fg">{mine.value}</span>
+          {mine.sub ? <span className="tabular mt-0.5 block text-[11.5px] text-subtle">{mine.sub}</span> : null}
+        </div>
+      </Tiles>
+    </Block>
+  );
+}
+
+/** Each rarity's share of your daily rent. Boosts and passport scale every parcel alike, so shares follow base rent. */
+function RentByRarity({ state, r }: { state: AppState; r: Results }) {
+  const parts = PARCELS.map((parcel) => ({ ...parcel, base: BigInt(state.counts[parcel.id]) * (parseAtto(RATES[parcel.id]) ?? 0n) }));
+  const total = parts.reduce((sum, part) => sum + part.base, 0n);
+  if (total === 0n) return null;
+  const rows = parts.map((part) => ({ ...part, day: (r.withBoosts.day * part.base) / total, share: (Number(part.base) / Number(total)) * 100 }));
+  const pct = (share: number) => (share === 0 ? "0%" : share < 0.01 ? "<0.01%" : share < 1 ? `${share.toFixed(2)}%` : `${share.toFixed(1)}%`);
+
+  return (
+    <Block icon={<PieChart />} title="Where your rent comes from" desc="Each rarity's share of your daily rent.">
+      <div className="mx-5 mb-4 flex h-2 gap-[2px] overflow-hidden rounded-[2px]">
+        {rows
+          .filter((row) => row.share > 0)
+          .map((row) => (
+            <span key={row.id} title={`${row.label} ${pct(row.share)}`} className="h-full transition-[flex-grow] duration-500" style={{ flexGrow: Math.max(row.share, 0.6), background: row.color }} />
+          ))}
+      </div>
+      <Tiles className="grid-cols-2 sm:grid-cols-4">
+        {rows.map((row) => (
+          <Tile
+            key={row.id}
+            label={
+              <span className="flex items-center gap-1.5">
+                <span className="size-2 rounded-[2px]" style={{ background: row.color }} />
+                {row.label}
+              </span>
+            }
+            value={money(row.day)}
+            sub={pct(row.share)}
+          />
+        ))}
+      </Tiles>
+    </Block>
   );
 }
 
 function SrbBreakdown({ r, span, setSpan }: { r: Results; span: SpanId; setSpan: (s: SpanId) => void }) {
   const { srb, normal } = r.srbNow;
   return (
-    <Panel className="tone-srb animate-fade-in">
-      <PanelHeader icon={<Sparkles className="text-gold" />} title="Super Rent Boost vs normal" aside={<span className="text-[11.5px] text-subtle">SRB · normal</span>} />
-      <Group>
-        {SPANS.map((s) => (
-          <ListRow key={s.id} label={s.label} value={money(srb[s.id])} valueClass="text-gold" sub={`${money(normal[s.id])} normal`} active={span === s.id} onClick={() => setSpan(s.id)} />
+    <Block srb icon={<Sparkles />} title="This event vs your normal boost" desc="Gold is what the event pays, with your normal boost underneath. Tap one to show it above.">
+      <Tiles>
+        {SPANS.map((s, i) => (
+          <Tile
+            key={s.id}
+            label={s.label}
+            value={money(srb[s.id])}
+            tone="gold"
+            sub={`${money(normal[s.id])} normal`}
+            active={span === s.id}
+            onClick={() => setSpan(s.id)}
+            className={i === 2 ? "col-span-2 sm:col-span-1" : undefined}
+          />
         ))}
-      </Group>
-      <div className="mx-3 mb-3 rounded-[6px] border border-[color-mix(in_oklab,var(--c-gold)_30%,transparent)] bg-gold-soft px-4 py-3.5">
-        <p className="text-[11.5px] font-medium text-muted">This event earns you</p>
-        <p className="mt-0.5 break-all text-[20px] font-semibold tabular-nums tone-text">+{money(srb.event - normal.event)}</p>
-        <p className="mt-0.5 text-[11.5px] text-muted">more than the same {SRB_EVENT_HOURS} hours on your normal boost routine.</p>
-      </div>
-    </Panel>
+      </Tiles>
+      <Tiles className="grid-cols-1">
+        <Tile className={goldTile} label="Extra from this event" value={`+${money(srb.event - normal.event)}`} tone="gradient" sub={`More than the same ${SRB_EVENT_HOURS} hours on your normal boost.`} />
+      </Tiles>
+    </Block>
+  );
+}
+
+function RatesLink() {
+  return (
+    <a href={RATES_URL} className="panel group flex items-center justify-between gap-4 p-5 transition-transform hover:-translate-y-0.5">
+      <span className="flex items-center gap-3">
+        <span className="grid size-8 shrink-0 place-items-center rounded-[6px] bg-elevated text-muted shadow-[inset_0_0_0_1px_var(--c-line)]">
+          <BookOpen className="size-[15px]" strokeWidth={1.75} />
+        </span>
+        <span>
+          <span className="block text-[14.5px] font-semibold tracking-[-0.01em] text-fg">Rates and tiers</span>
+          <span className="mt-0.5 block text-[12.5px] text-muted">Every rate, boost tier and passport bonus, with yours marked.</span>
+        </span>
+      </span>
+      <ArrowRight className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5" />
+    </a>
   );
 }
 
@@ -429,22 +556,14 @@ function HowItWorks({ state, r }: { state: AppState; r: Results }) {
 /* ------------------------------------------------------------- page */
 
 export default function App() {
-  const [state, setState] = useState<AppState>(loadState);
-  const set: Set = (changes) => setState((s) => ({ ...s, ...changes }));
-  const r = useMemo(() => calculate(state), [state]);
+  const { state, set, r, dark, toggleTheme } = useAppState();
   const [period, setPeriod] = useState<PeriodId>("day");
   const [span, setSpan] = useState<SpanId>("event");
-  const dark = state.theme !== "light";
   const srbMode = state.boostEnabled && state.srbActive;
 
   const heroRef = useRef<HTMLElement | null>(null);
   const [heroVisible, setHeroVisible] = useState(true);
 
-  useEffect(() => saveState(state), [state]);
-  useEffect(() => {
-    document.documentElement.dataset.theme = state.theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#060708" : "#f4f4f1");
-  }, [state.theme, dark]);
   useEffect(() => {
     const hero = heroRef.current;
     if (!hero || typeof IntersectionObserver === "undefined") return;
@@ -458,75 +577,58 @@ export default function App() {
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-30 bg-[color-mix(in_oklab,var(--c-canvas)_70%,transparent)] backdrop-blur-xl backdrop-saturate-150">
-        <div className="mx-auto flex h-16 w-full max-w-[1180px] items-center justify-between gap-4 px-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <img src="/favicon.svg" alt="" width={34} height={34} className="size-[34px] drop-shadow-[0_4px_12px_rgba(0,0,0,0.35)]" />
-            <div className="leading-none">
-              <p className="text-[15px] font-semibold tracking-[-0.02em] text-fg">Rent Calculator</p>
-              <p className="eyebrow mt-1.5">for Atlas Earth</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <span className="hidden items-center gap-1.5 text-[12px] text-subtle sm:inline-flex">
-              <span className="size-1.5 rounded-[1px] bg-[var(--c-accent)]" />
-              Saved on this device
-            </span>
-            <IconButton aria-label="Toggle light or dark theme" onClick={() => set({ theme: dark ? "light" : "dark" })}>
-              {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-            </IconButton>
-          </div>
-        </div>
-        <div className="hairline" />
-      </header>
+      <SiteNav page="calculator" dark={dark} onToggleTheme={toggleTheme} />
 
-      <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-6 sm:px-6 sm:pt-12 lg:pb-16">
-        <div className="mb-6 animate-fade-in sm:mb-9">
-          <p className="eyebrow">Atlas Earth · rent estimator</p>
-          <h1 className="mt-2.5 text-[27px] font-semibold leading-[1.08] tracking-[-0.04em] text-fg sm:text-[40px]">
-            See exactly what your land earns<span className="text-[var(--c-accent)]">.</span>
+      <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-6 sm:px-6 sm:pt-10 lg:pb-20">
+        <div className="mb-6 flex animate-fade-in items-end justify-between gap-4 sm:mb-8">
+          <div>
+          <p className="eyebrow">Calculator</p>
+          <h1 className="mt-2.5 text-[26px] font-semibold leading-[1.08] tracking-[-0.04em] text-fg sm:text-[36px]">
+            Run your numbers<span className="text-[var(--c-accent)]">.</span>
           </h1>
-          <p className="mt-3 hidden max-w-[560px] text-[14.5px] leading-relaxed text-muted sm:block">
-            Enter your parcels, passport badges and boost. Every figure updates as you type, down to the last digit.
+          <p className="mt-2.5 hidden max-w-[560px] text-[14.5px] leading-relaxed text-muted sm:block">
+            Every figure updates as you type and is saved on this device.
           </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm("Reset all parcels, badges and boost settings to the defaults?")) set({ ...createDefaultState(), theme: state.theme });
+            }}
+            className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[6px] bg-elevated px-3 text-[12.5px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg"
+          >
+            <RotateCcw className="size-3.5" /> Reset
+          </button>
         </div>
         <div className="grid gap-4 lg:grid-cols-[400px_minmax(0,1fr)] lg:items-start lg:gap-5">
-          {/* Phones: the answer first, then the inputs, then the breakdown. Desktop: inputs on the left. */}
+          {/* Phones: the answer first, then the three input steps, then the breakdown. Desktop: inputs on the left. */}
           <div className="contents lg:col-start-2 lg:row-start-1 lg:block lg:space-y-5">
             <div className="order-1">
               <Hero state={state} set={set} r={r} period={period} setPeriod={setPeriod} span={span} setSpan={setSpan} heroRef={heroRef} />
             </div>
             <div className="order-3 space-y-4 lg:space-y-5">
-              {srbMode ? <SrbBreakdown r={r} span={span} setSpan={setSpan} /> : <NormalBreakdown state={state} r={r} period={period} setPeriod={setPeriod} />}
+              {srbMode ? (
+                <SrbBreakdown r={r} span={span} setSpan={setSpan} />
+              ) : (
+                <>
+                  <PeriodsBlock state={state} r={r} period={period} setPeriod={setPeriod} />
+                  {r.schedule.srbEnabled ? <SrbEventsBlock state={state} r={r} /> : null}
+                  <GoalsBlock r={r} />
+                </>
+              )}
+              <RentByRarity state={state} r={r} />
               <HowItWorks state={state} r={r} />
+              <RatesLink />
             </div>
           </div>
-          <div className="order-2 lg:col-start-1 lg:row-start-1">
-            <AccountPanel state={state} set={set} r={r} />
+          <div className="order-2 space-y-4 lg:col-start-1 lg:row-start-1 lg:space-y-5">
+            <ParcelsStep state={state} set={set} r={r} />
+            <PassportStep state={state} set={set} r={r} />
+            <BoostStep state={state} set={set} r={r} />
           </div>
         </div>
-
-        <footer className="mt-14">
-          <div className="hairline" />
-          <div className="mt-6 flex flex-col items-center justify-between gap-3 text-[12.5px] text-muted sm:flex-row">
-            <p className="flex items-center gap-2.5">
-              <img src="/favicon.svg" alt="" width={20} height={20} className="size-5 opacity-80" />
-              <span>
-              Developed with <span role="img" aria-label="love">❤️</span> by{" "}
-              <a href="https://gregoryam.com" target="_blank" rel="noopener noreferrer" className="font-semibold text-fg underline-offset-4 transition-colors hover:text-accent hover:underline">
-                GregoryAM
-              </a>
-              </span>
-            </p>
-            <a href="https://gregoryam.com" target="_blank" rel="noopener noreferrer" className="text-[12px] text-subtle transition-colors hover:text-accent">
-              gregoryam.com
-            </a>
-          </div>
-          <p className="mx-auto mt-4 max-w-[720px] text-center text-[11.5px] leading-relaxed text-subtle sm:mx-0 sm:text-left">
-            Estimates from Atlas Earth's published base rates, your passport tier and the ad boost for your parcel count. In-game amounts may differ slightly. Not affiliated with Atlas Reality.
-          </p>
-        </footer>
       </main>
+      <SiteFooter />
 
       {/* Phones: once the headline scrolls away, keep the answer in a floating bar. */}
       <button

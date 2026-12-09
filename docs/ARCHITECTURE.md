@@ -1,6 +1,19 @@
 # Atlas Earth Calculator: architecture
 
-One page (React, TypeScript, Vite, Tailwind). The player types parcels, badges, boosted hours a day
+Three static pages (React, TypeScript, Vite, Tailwind), all built by `vite build`:
+
+* `/` (`index.html` → `src/home-main.tsx`): the product homepage. It explains the calculator, shows
+  a live preview from the player's saved numbers and an FAQ.
+* `/calculator/` (`calculator/index.html` → `src/main.tsx` → `App.tsx`): the calculator. Inputs are
+  three numbered steps; results are small tile groups, each with a one-line explanation.
+* `/rates/` (`rates/index.html` → `src/rates-main.tsx` → `components/rates.tsx`): base rates, ad
+  boost tiers, passport bonuses and SRB rules, one topic per section, with the player's tier marked.
+
+It is also an installable PWA (`vite-plugin-pwa`, configured in `vite.config.ts`): the installed app
+opens on `/calculator/`, and a service worker precaches all three pages so they work offline. App
+icons are generated from `public/favicon.svg` with `npx pwa-assets-generator` (`pwa-assets.config.ts`).
+
+All pages share the saved state through `storage/useAppState.ts`. On the calculator the player types parcels, badges, boosted hours a day
 and whether to count Super Rent Boost events; the page shows rent per day, week, month and year.
 
 ```
@@ -15,8 +28,11 @@ src/
     segments.ts       exact arithmetic: base × boost × passport × duration
     index.ts          calculate(state) → everything the page shows
   storage/          defaults, reading saves (including v1 and v2 saves), localStorage
+  storage/useAppState.ts  saved state + theme, shared by both pages
   components/ui.tsx form controls
-  App.tsx           the page
+  components/home.tsx  homepage sections, site nav and footer (shared by every page)
+  components/rates.tsx the Rates & tiers page
+  App.tsx           the calculator page
 scripts/verify.ts   calculation tests (`npm run verify`)
 ```
 
