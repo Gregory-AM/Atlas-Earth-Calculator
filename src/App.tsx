@@ -1,6 +1,6 @@
 import { ArrowUp, Award, ChevronDown, Globe, Map as MapIcon, Moon, Sparkles, Sun, Target, Zap } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Chip, Group, IconButton, Panel, PanelHeader, Progress, Row, Segmented, Stepper, Switch, cx } from "./components/ui";
+import { Amount, Chip, Group, IconButton, Panel, PanelHeader, Progress, Row, Segmented, Stepper, Switch, cx } from "./components/ui";
 import { MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCELS, PASSPORT_TIERS, RATES, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PARCEL_CAP, type ParcelId } from "./config/game";
 import { AVG_MONTH_DAYS, calculate, daysToReach, GOALS, PERIODS, SPANS, type PeriodId, type Results, type SpanId } from "./engine";
 import type { AppState } from "./models/types";
@@ -33,9 +33,11 @@ const SPAN_WORDS: Record<SpanId, string> = { hour: "every hour of the event", da
 
 function Metric({ label, value, tone, className }: { label: string; value: ReactNode; tone?: boolean; className?: string }) {
   return (
-    <div className={cx("min-w-0 rounded-2xl border border-line bg-inset/70 px-3.5 py-3", className)}>
-      <p className="text-[11px] font-medium text-subtle">{label}</p>
-      <p className={cx("mt-1 truncate text-[15px] font-semibold tabular-nums", tone ? "tone-text" : "text-fg")}>{value}</p>
+    <div className={cx("min-w-0 rounded-[6px] bg-inset px-4 py-3 shadow-[inset_0_0_0_1px_var(--c-line)]", className)}>
+      <p className="eyebrow truncate">{label}</p>
+      <p className={cx("mt-1.5 truncate text-[16px] font-semibold tracking-[-0.02em]", tone ? "tone-text" : "text-fg")}>
+        {typeof value === "string" ? <Amount value={value} /> : value}
+      </p>
     </div>
   );
 }
@@ -68,7 +70,7 @@ function Hero({
     <section ref={heroRef} className={cx("panel hero animate-fade-in", srbMode ? "tone-srb" : "tone-normal")}>
       <div className="relative z-10 p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="flex items-center gap-2 text-[13px] font-medium text-muted">
+          <p className="inline-flex items-center gap-2 rounded-[4px] bg-elevated py-1 pl-2.5 pr-3 text-[12px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)]">
             <span className="live-dot" />
             {srbMode ? "Super Rent Boost running" : boostOn ? "Boost running" : "Your rent"}
           </p>
@@ -96,18 +98,19 @@ function Hero({
           )}
         </div>
 
-        <div className="mt-7 sm:mt-9">
-          <p key={value.toString()} className="animate-num break-all text-[40px] font-semibold leading-[1.02] tracking-[-0.035em] tabular-nums text-fg sm:text-[58px]">
-            {money(value)}
+        <div className="mt-8 sm:mt-11">
+          <p className="eyebrow">{srbMode ? "Earned during the event" : "Estimated rent"}</p>
+          <p key={value.toString()} className="animate-num mt-2 break-all text-[44px] font-semibold leading-[1] tracking-[-0.045em] text-fg sm:text-[68px]">
+            <Amount value={money(value)} prefixClass="mr-[0.06em] inline-block -translate-y-[0.42em] text-[0.46em] font-medium tracking-normal text-muted" dimClass="text-subtle" />
           </p>
-          <p className="mt-2.5 text-[13.5px] text-muted">
+          <p className="mt-3 text-[13.5px] text-muted">
             {srbMode ? SPAN_WORDS[span] : PERIOD_WORDS[period]}
             {srbMode ? ` at ${srbBoost(r)}` : boostOn ? ` with your ${formatMultiplier(r.regular.multiplier)} boost` : ", no boost"}
             {passport}
           </p>
         </div>
 
-        <div className="mt-6">
+        <div className="mt-7">
           {srbMode ? (
             <Segmented label="Show rent for" size="sm" value={span} onChange={setSpan} options={SPANS.map((s) => ({ value: s.id, label: SPAN_SHORT[s.id] }))} />
           ) : (
@@ -171,7 +174,7 @@ function AccountPanel({ state, set, r }: { state: AppState; set: Set; r: Results
             key={parcel.id}
             label={parcel.label}
             sub={`$${RATES[parcel.id]}/s`}
-            leading={<span className="size-2.5 shrink-0 rounded-full" style={{ background: parcel.color, boxShadow: `0 0 0 4px ${parcel.color}22, 0 0 12px ${parcel.color}66` }} />}
+            leading={<span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: parcel.color, boxShadow: `0 0 0 4px ${parcel.color}22, 0 0 12px ${parcel.color}66` }} />}
           >
             <Stepper label={`${parcel.label} parcels`} value={state.counts[parcel.id]} onChange={(value) => setCount(parcel.id, value)} max={MAX_PARCELS} />
           </Row>
@@ -222,15 +225,21 @@ function ListRow({ label, sub, value, valueClass, active, onClick }: { label: Re
         <span className={cx("block text-[13.5px] font-medium", active ? "text-fg" : "text-muted")}>{label}</span>
       </span>
       <span className="min-w-0 text-right">
-        <span className={cx("block break-all text-[14.5px] font-semibold tabular-nums", valueClass ?? "text-fg")}>{value}</span>
-        {sub ? <span className="mt-0.5 block break-all text-[11.5px] tabular-nums text-subtle">{sub}</span> : null}
+        <span className={cx("block break-all text-[14.5px] font-semibold tracking-[-0.01em]", valueClass ?? "text-fg")}>
+          {typeof value === "string" ? <Amount value={value} /> : value}
+        </span>
+        {sub ? <span className="tabular mt-0.5 block break-all text-[11.5px] text-subtle">{sub}</span> : null}
       </span>
     </>
   );
-  const base = "flex w-full items-center justify-between gap-4 px-4 py-3 text-left";
+  const base = "relative flex w-full items-center justify-between gap-4 px-4 py-3 text-left";
   if (!onClick) return <div className={base}>{body}</div>;
   return (
-    <button type="button" onClick={onClick} aria-pressed={active} className={cx(base, "transition-colors hover:bg-elevated", active && "bg-elevated")}>
+    <button type="button" onClick={onClick} aria-pressed={active} className={cx(
+        base,
+        "transition-colors hover:bg-elevated focus-visible:bg-elevated",
+        active && "bg-elevated before:absolute before:inset-y-2.5 before:left-0 before:w-[2px] before:rounded-none before:bg-gradient-to-b before:from-[var(--tone,var(--c-accent))] before:to-[var(--tone-2,var(--c-accent-2))]",
+      )}>
       {body}
     </button>
   );
@@ -273,7 +282,7 @@ function NormalBreakdown({ state, r, period, setPeriod }: { state: AppState; r: 
             <ListRow label={`A month · ${formatCount(r.srb.hoursPerMonth)} h`} value={money(r.srb.month)} valueClass="text-gold" />
             <ListRow label={`A year · ${formatCount(r.srb.hoursPerMonth * 12)} h`} value={money(r.srb.year)} valueClass="text-gold" />
           </Group>
-          <div className="mx-3 mb-3 divide-y divide-[color-mix(in_oklab,var(--c-gold)_22%,transparent)] rounded-[18px] border border-[color-mix(in_oklab,var(--c-gold)_30%,transparent)] bg-gold-soft">
+          <div className="mx-3 mb-3 divide-y divide-[color-mix(in_oklab,var(--c-gold)_22%,transparent)] rounded-[6px] border border-[color-mix(in_oklab,var(--c-gold)_30%,transparent)] bg-gold-soft">
             <div className="px-4 py-3.5">
               <div className="flex items-center justify-between gap-4">
                 <span className="text-[13.5px] font-semibold text-fg">Average month with SRB</span>
@@ -368,7 +377,7 @@ function SrbBreakdown({ r, span, setSpan }: { r: Results; span: SpanId; setSpan:
           <ListRow key={s.id} label={s.label} value={money(srb[s.id])} valueClass="text-gold" sub={`${money(normal[s.id])} normal`} active={span === s.id} onClick={() => setSpan(s.id)} />
         ))}
       </Group>
-      <div className="mx-3 mb-3 rounded-[18px] border border-[color-mix(in_oklab,var(--c-gold)_30%,transparent)] bg-gold-soft px-4 py-3.5">
+      <div className="mx-3 mb-3 rounded-[6px] border border-[color-mix(in_oklab,var(--c-gold)_30%,transparent)] bg-gold-soft px-4 py-3.5">
         <p className="text-[11.5px] font-medium text-muted">This event earns you</p>
         <p className="mt-0.5 break-all text-[20px] font-semibold tabular-nums tone-text">+{money(srb.event - normal.event)}</p>
         <p className="mt-0.5 text-[11.5px] text-muted">more than the same {SRB_EVENT_HOURS} hours on your normal boost routine.</p>
@@ -400,13 +409,15 @@ function HowItWorks({ state, r }: { state: AppState; r: Results }) {
   return (
     <details className="panel group animate-fade-in">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
-        <span className="text-[13.5px] font-semibold text-fg">How it's worked out</span>
-        <ChevronDown className="size-4 text-subtle transition-transform duration-200 group-open:rotate-180" />
+        <span className="text-[14px] font-semibold tracking-[-0.01em] text-fg">How it's worked out</span>
+        <span className="grid size-7 place-items-center rounded-[5px] bg-elevated shadow-[inset_0_0_0_1px_var(--c-line)]">
+          <ChevronDown className="size-3.5 text-muted transition-transform duration-300 group-open:rotate-180" />
+        </span>
       </summary>
       <ul className="space-y-2 px-5 pb-5 text-[12.5px] leading-relaxed text-muted">
         {lines.map((line) => (
           <li key={line} className="flex gap-2.5">
-            <span className="mt-[7px] size-1 shrink-0 rounded-full bg-[var(--c-accent)]" />
+            <span className="mt-[7px] size-1 shrink-0 rounded-none bg-[var(--c-accent)]" />
             <span>{line}</span>
           </li>
         ))}
@@ -432,7 +443,7 @@ export default function App() {
   useEffect(() => saveState(state), [state]);
   useEffect(() => {
     document.documentElement.dataset.theme = state.theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#05070a" : "#eef2f0");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#060708" : "#f4f4f1");
   }, [state.theme, dark]);
   useEffect(() => {
     const hero = heroRef.current;
@@ -447,22 +458,38 @@ export default function App() {
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-30 border-b border-line bg-[color-mix(in_oklab,var(--c-canvas)_72%,transparent)] backdrop-blur-xl">
+      <header className="sticky top-0 z-30 bg-[color-mix(in_oklab,var(--c-canvas)_70%,transparent)] backdrop-blur-xl backdrop-saturate-150">
         <div className="mx-auto flex h-16 w-full max-w-[1180px] items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <img src="/favicon.svg" alt="" width={36} height={36} className="size-9" />
-            <div className="leading-tight">
-              <p className="text-[15px] font-semibold tracking-tight text-fg">Rent Calculator</p>
-              <p className="text-[11.5px] text-muted">for Atlas Earth</p>
+            <img src="/favicon.svg" alt="" width={34} height={34} className="size-[34px] drop-shadow-[0_4px_12px_rgba(0,0,0,0.35)]" />
+            <div className="leading-none">
+              <p className="text-[15px] font-semibold tracking-[-0.02em] text-fg">Rent Calculator</p>
+              <p className="eyebrow mt-1.5">for Atlas Earth</p>
             </div>
           </div>
-          <IconButton aria-label="Toggle light or dark theme" onClick={() => set({ theme: dark ? "light" : "dark" })}>
-            {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-          </IconButton>
+          <div className="flex items-center gap-2.5">
+            <span className="hidden items-center gap-1.5 text-[12px] text-subtle sm:inline-flex">
+              <span className="size-1.5 rounded-[1px] bg-[var(--c-accent)]" />
+              Saved on this device
+            </span>
+            <IconButton aria-label="Toggle light or dark theme" onClick={() => set({ theme: dark ? "light" : "dark" })}>
+              {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+            </IconButton>
+          </div>
         </div>
+        <div className="hairline" />
       </header>
 
-      <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-5 sm:px-6 sm:pt-8 lg:pb-16">
+      <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-6 sm:px-6 sm:pt-12 lg:pb-16">
+        <div className="mb-6 animate-fade-in sm:mb-9">
+          <p className="eyebrow">Atlas Earth · rent estimator</p>
+          <h1 className="mt-2.5 text-[27px] font-semibold leading-[1.08] tracking-[-0.04em] text-fg sm:text-[40px]">
+            See exactly what your land earns<span className="text-[var(--c-accent)]">.</span>
+          </h1>
+          <p className="mt-3 hidden max-w-[560px] text-[14.5px] leading-relaxed text-muted sm:block">
+            Enter your parcels, passport badges and boost. Every figure updates as you type, down to the last digit.
+          </p>
+        </div>
         <div className="grid gap-4 lg:grid-cols-[400px_minmax(0,1fr)] lg:items-start lg:gap-5">
           {/* Phones: the answer first, then the inputs, then the breakdown. Desktop: inputs on the left. */}
           <div className="contents lg:col-start-2 lg:row-start-1 lg:block lg:space-y-5">
@@ -479,19 +506,23 @@ export default function App() {
           </div>
         </div>
 
-        <footer className="mt-10 border-t border-line pt-6">
-          <div className="flex flex-col items-center justify-between gap-2 text-[12.5px] text-muted sm:flex-row">
-            <p>
+        <footer className="mt-14">
+          <div className="hairline" />
+          <div className="mt-6 flex flex-col items-center justify-between gap-3 text-[12.5px] text-muted sm:flex-row">
+            <p className="flex items-center gap-2.5">
+              <img src="/favicon.svg" alt="" width={20} height={20} className="size-5 opacity-80" />
+              <span>
               Developed with <span role="img" aria-label="love">❤️</span> by{" "}
               <a href="https://gregoryam.com" target="_blank" rel="noopener noreferrer" className="font-semibold text-fg underline-offset-4 transition-colors hover:text-accent hover:underline">
                 GregoryAM
               </a>
+              </span>
             </p>
             <a href="https://gregoryam.com" target="_blank" rel="noopener noreferrer" className="text-[12px] text-subtle transition-colors hover:text-accent">
               gregoryam.com
             </a>
           </div>
-          <p className="mt-3 text-center text-[11.5px] leading-relaxed text-subtle sm:text-left">
+          <p className="mx-auto mt-4 max-w-[720px] text-center text-[11.5px] leading-relaxed text-subtle sm:mx-0 sm:text-left">
             Estimates from Atlas Earth's published base rates, your passport tier and the ad boost for your parcel count. In-game amounts may differ slightly. Not affiliated with Atlas Reality.
           </p>
         </footer>
@@ -504,16 +535,16 @@ export default function App() {
         aria-hidden={heroVisible}
         tabIndex={heroVisible ? -1 : 0}
         className={cx(
-          "panel fixed inset-x-3 bottom-3 z-20 flex items-center justify-between gap-3 rounded-full bg-surface-solid/90 py-2 pl-5 pr-2 text-left transition-all duration-300 lg:hidden",
+          "panel fixed inset-x-3 bottom-3 z-20 flex items-center justify-between gap-3 rounded-[10px] bg-surface-solid/90 py-2 pl-4 pr-2 text-left transition-all duration-300 lg:hidden",
           srbMode ? "tone-srb" : "tone-normal",
           heroVisible ? "pointer-events-none translate-y-[140%] opacity-0" : "translate-y-0 opacity-100",
         )}
       >
         <span className="min-w-0">
           <span className="block text-[11px] font-medium text-subtle">{barLabel}</span>
-          <span className="block truncate text-[17px] font-semibold tabular-nums tone-text">{money(barValue)}</span>
+          <span className="tabular block truncate text-[17px] font-semibold tracking-[-0.02em] tone-text">{money(barValue)}</span>
         </span>
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[var(--tone)] to-[var(--tone-2)] text-on-tone">
+        <span className="grid size-10 shrink-0 place-items-center rounded-[6px] bg-gradient-to-br from-[var(--tone)] to-[var(--tone-2)] text-on-tone">
           <ArrowUp className="size-4" strokeWidth={2.4} />
         </span>
       </button>

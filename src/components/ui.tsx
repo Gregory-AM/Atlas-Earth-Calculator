@@ -14,10 +14,14 @@ export function Panel({ children, className }: { children: ReactNode; className?
 
 export function PanelHeader({ icon, title, aside, className }: { icon?: ReactNode; title: ReactNode; aside?: ReactNode; className?: string }) {
   return (
-    <div className={cx("flex items-center justify-between gap-3 px-5 pb-3 pt-5", className)}>
-      <div className="flex min-w-0 items-center gap-2.5">
-        {icon ? <span className="grid size-7 shrink-0 place-items-center rounded-[9px] border border-line bg-elevated text-muted [&>svg]:size-3.5">{icon}</span> : null}
-        <h2 className="truncate text-[14.5px] font-semibold tracking-tight text-fg">{title}</h2>
+    <div className={cx("flex items-center justify-between gap-3 px-5 pb-3.5 pt-5", className)}>
+      <div className="flex min-w-0 items-center gap-3">
+        {icon ? (
+          <span className="grid size-8 shrink-0 place-items-center rounded-[6px] bg-gradient-to-b from-[var(--c-elevated)] to-transparent text-muted shadow-[inset_0_0_0_1px_var(--c-line)] [&>svg]:size-[15px] [&>svg]:stroke-[1.75]">
+            {icon}
+          </span>
+        ) : null}
+        <h2 className="truncate text-[14px] font-semibold tracking-[-0.01em] text-fg">{title}</h2>
       </div>
       {aside ? <div className="shrink-0">{aside}</div> : null}
     </div>
@@ -26,7 +30,7 @@ export function PanelHeader({ icon, title, aside, className }: { icon?: ReactNod
 
 /** A grouped list, like a settings screen. */
 export function Group({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx("mx-3 mb-3 divide-y divide-line overflow-hidden rounded-[18px] border border-line bg-inset", className)}>{children}</div>;
+  return <div className={cx("mx-3 mb-3 divide-y divide-line overflow-hidden rounded-[6px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)]", className)}>{children}</div>;
 }
 
 export function Row({ label, sub, leading, children, className }: { label: ReactNode; sub?: ReactNode; leading?: ReactNode; children?: ReactNode; className?: string }) {
@@ -34,8 +38,8 @@ export function Row({ label, sub, leading, children, className }: { label: React
     <div className={cx("flex min-h-[58px] items-center gap-3 px-4 py-2.5", className)}>
       {leading}
       <div className="min-w-0 flex-1">
-        <p className="text-[13.5px] font-medium leading-tight text-fg">{label}</p>
-        {sub ? <p className="mt-1 text-[11.5px] leading-snug text-muted">{sub}</p> : null}
+        <p className="text-[13.5px] font-medium leading-tight tracking-[-0.005em] text-fg">{label}</p>
+        {sub ? <p className="tabular mt-1 text-[11.5px] leading-snug text-subtle">{sub}</p> : null}
       </div>
       {children ? <div className="shrink-0">{children}</div> : null}
     </div>
@@ -47,7 +51,7 @@ export function IconButton({ children, className, type = "button", ...rest }: Bu
     <button
       type={type}
       className={cx(
-        "grid size-9 place-items-center rounded-full border border-line bg-elevated text-muted transition-all duration-150 hover:border-line-strong hover:text-fg active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+        "grid size-9 place-items-center rounded-[6px] bg-elevated text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-all duration-150 hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
         className,
       )}
       {...rest}
@@ -66,11 +70,11 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
       aria-label={label}
       onClick={() => onChange(!checked)}
       className={cx(
-        "relative inline-flex h-[28px] w-[48px] shrink-0 items-center rounded-full border transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+        "relative inline-flex h-[28px] w-[48px] shrink-0 items-center rounded-[6px] border transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
         checked ? "border-transparent bg-gradient-to-r from-[var(--c-accent)] to-[var(--c-accent-2)]" : "border-line-strong bg-elevated",
       )}
     >
-      <span className={cx("block size-[22px] rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.3)] transition-transform duration-200", checked ? "translate-x-[22px]" : "translate-x-[2px]")} />
+      <span className={cx("block size-[22px] rounded-[4px] bg-white shadow-[0_2px_6px_rgba(0,0,0,0.3)] transition-transform duration-200", checked ? "translate-x-[22px]" : "translate-x-[2px]")} />
     </button>
   );
 }
@@ -101,14 +105,16 @@ export function Segmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className={cx("relative grid rounded-full border border-line bg-inset p-1", className)}
+      className={cx("relative grid rounded-[7px] bg-inset p-1 shadow-[inset_0_0_0_1px_var(--c-line)]", className)}
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
     >
       <span
         aria-hidden
         className={cx(
-          "absolute bottom-1 left-1 top-1 rounded-full transition-transform duration-300 ease-[cubic-bezier(0.3,0.8,0.3,1)]",
-          tone ? "bg-gradient-to-r from-[var(--tone)] to-[var(--tone-2)] shadow-[0_6px_18px_-6px_var(--tone)]" : "border border-line-strong bg-elevated shadow-sm",
+          "absolute bottom-1 left-1 top-1 rounded-[4px] transition-transform duration-300 ease-[cubic-bezier(0.3,0.8,0.3,1)]",
+          tone
+            ? "bg-gradient-to-r from-[var(--tone)] to-[var(--tone-2)] shadow-[0_8px_24px_-8px_var(--tone),inset_0_1px_0_rgba(255,255,255,0.35)]"
+            : "bg-surface-solid shadow-[0_1px_3px_rgba(0,0,0,0.18),inset_0_0_0_1px_var(--c-line-strong)]",
         )}
         style={{ width: `calc((100% - 8px) / ${options.length})`, transform: `translateX(${index * 100}%)` }}
       />
@@ -122,7 +128,7 @@ export function Segmented<T extends string>({
             aria-checked={active}
             onClick={() => onChange(option.value)}
             className={cx(
-              "relative z-10 truncate rounded-full font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+              "relative z-10 truncate rounded-[4px] font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
               size === "sm" ? "px-1.5 py-1.5 text-[12px]" : "px-3 py-2 text-[12.5px]",
               active ? (tone ? "text-on-tone" : "text-fg") : "text-muted hover:text-fg",
             )}
@@ -174,10 +180,10 @@ export function Stepper({
     onChange(clamp(decimals === 0 ? Math.round(raw) : Number(raw.toFixed(decimals)), min, max));
   };
 
-  const stepButton = "grid size-8 shrink-0 place-items-center rounded-full text-muted transition-all hover:bg-elevated hover:text-fg active:scale-90 disabled:pointer-events-none disabled:opacity-30";
+  const stepButton = "grid size-8 shrink-0 place-items-center rounded-[4px] text-muted transition-all hover:bg-elevated hover:text-fg active:scale-90 disabled:pointer-events-none disabled:opacity-30";
 
   return (
-    <div className="flex h-10 items-center rounded-full border border-line bg-surface-solid/60 p-1 transition-colors focus-within:border-[var(--c-accent)] focus-within:ring-2 focus-within:ring-accent/20">
+    <div className="flex h-10 items-center rounded-[7px] bg-surface-solid/70 p-1 shadow-[inset_0_0_0_1px_var(--c-line)] transition-shadow focus-within:shadow-[inset_0_0_0_1px_var(--c-accent),0_0_0_4px_var(--c-accent-soft)]">
       <button type="button" onClick={() => nudge(-1)} disabled={value <= min} aria-label={`Decrease ${label}`} className={stepButton}>
         <Minus className="size-3.5" strokeWidth={2.25} />
       </button>
@@ -198,7 +204,7 @@ export function Stepper({
             if (event.key === "Enter") event.currentTarget.blur();
           }}
           size={suffix ? Math.max(1, shown.length) : undefined}
-          className={cx("min-w-0 bg-transparent text-center text-[14.5px] font-semibold tabular-nums text-fg outline-none", suffix ? "w-auto" : "w-full")}
+          className={cx("tabular min-w-0 bg-transparent text-center text-[14.5px] font-semibold text-fg outline-none", suffix ? "w-auto" : "w-full")}
         />
         {suffix ? <span className="text-[11.5px] font-medium text-subtle">{suffix}</span> : null}
       </label>
@@ -211,9 +217,9 @@ export function Stepper({
 
 export function Progress({ value, className }: { value: number; className?: string }) {
   return (
-    <div className={cx("h-1.5 w-full overflow-hidden rounded-full bg-elevated", className)}>
+    <div className={cx("h-1 w-full overflow-hidden rounded-[1px] bg-elevated", className)}>
       <div
-        className="h-full rounded-full bg-gradient-to-r from-[var(--c-accent)] to-[var(--c-accent-2)] transition-[width] duration-500 ease-out"
+        className="h-full rounded-[1px] bg-gradient-to-r from-[var(--c-accent)] to-[var(--c-accent-2)] shadow-[0_0_12px_var(--c-accent)] transition-[width] duration-700 ease-out"
         style={{ width: `${clamp(value, 0, 1) * 100}%` }}
       />
     </div>
@@ -226,5 +232,26 @@ export function Chip({ children, tone = "neutral", className }: { children: Reac
     accent: "border-[color-mix(in_oklab,var(--c-accent)_35%,transparent)] bg-accent-soft text-accent",
     gold: "border-[color-mix(in_oklab,var(--c-gold)_35%,transparent)] bg-gold-soft text-gold",
   };
-  return <span className={cx("inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] font-semibold tabular-nums", tones[tone], className)}>{children}</span>;
+  return <span className={cx("tabular inline-flex items-center gap-1 rounded-[4px] border px-2 py-[3px] text-[11.5px] font-semibold tracking-[-0.005em]", tones[tone], className)}>{children}</span>;
+}
+
+/**
+ * A money string with the cents in full strength and any extra precision dimmed, so the eye lands
+ * on the dollars and cents while every digit stays visible.
+ */
+export function Amount({ value, className, dimClass = "opacity-45", prefixClass }: { value: string; className?: string; dimClass?: string; prefixClass?: string }) {
+  const match = /^([^\d]*)([\d,]+)(?:\.(\d*))?(.*)$/.exec(value);
+  if (!match) return <span className={className}>{value}</span>;
+  const [, prefix, whole, fraction = "", rest] = match;
+  const cents = fraction.slice(0, 2);
+  const extra = fraction.slice(2);
+  return (
+    <span className={cx("tabular", className)}>
+      {prefixClass && prefix ? <span className={prefixClass}>{prefix}</span> : prefix}
+      {whole}
+      {fraction ? `.${cents}` : ""}
+      {extra ? <span className={dimClass}>{extra}</span> : null}
+      {rest}
+    </span>
+  );
 }
