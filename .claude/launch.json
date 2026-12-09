@@ -1,6 +1,12 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "atlas-dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173 }
+    { "name": "atlas-dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173 },
+    {
+      "name": "website-dev",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["C:/Users/GregoryAM/Documents/GregoryAM-Website/node_modules/vite/bin/vite.js", "C:/Users/GregoryAM/Documents/GregoryAM-Website", "--port", "5190", "--strictPort"],
+      "port": 5190
+    }
   ]
 }
