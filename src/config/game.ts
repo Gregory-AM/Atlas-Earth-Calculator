@@ -20,7 +20,7 @@ export const PARCELS: ParcelMeta[] = [
 /** Atlas Earth's published base rent per parcel per second, as exact decimal strings. */
 export const RATES: Record<ParcelId, string> = {
   common: "0.0000000011",
-  rare: "0.0000000016",
+  rare: "0.00000000159",
   epic: "0.0000000022",
   legendary: "0.0000000044",
 };
