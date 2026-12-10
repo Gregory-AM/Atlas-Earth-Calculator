@@ -29,19 +29,19 @@ const DAY = 86_400_000;
 const state = (changes: Partial<AppState>): AppState => ({ ...createDefaultState(), ...changes });
 
 /* ------------------------------------------------------------ parcel rent */
-const perRarity: Record<ParcelId, string> = { common: "0.0000000011", rare: "0.00000000159", epic: "0.0000000022", legendary: "0.0000000044" };
+const perRarity: Record<ParcelId, string> = { common: "0.0000000011", rare: "0.0000000016", epic: "0.0000000022", legendary: "0.0000000044" };
 for (const id of Object.keys(perRarity) as ParcelId[]) check(`1 ${id} / sec`, usd(basePerSecond({ ...counts(0), [id]: 1 })), perRarity[id]);
-const small = counts(24, 9, 4, 1); // 26.4 + 14.31 + 8.8 + 4.4 = 53.91 nano-dollars
+const small = counts(24, 9, 4, 1); // 26.4 + 14.4 + 8.8 + 4.4 = 54 nano-dollars
 const inputs = { basePerSecond: basePerSecond(small), passportPercent: 0 };
-check("38 parcels / sec", usd(inputs.basePerSecond), "0.00000005391");
+check("38 parcels / sec", usd(inputs.basePerSecond), "0.000000054");
 
 /* ------------------------------------------------------------ boosted hours, not a whole-day multiplier */
-check("no boost / day", usd(rent(inputs, DAY)), "0.004657824");
+check("no boost / day", usd(rent(inputs, DAY)), "0.0046656");
 // 6 h at 30× + 18 h at 1×: 21,600 s × 30 + 64,800 s = 712,800 base-seconds
 check("6 h at 30× day factor", factorToNumber(dayFactor(6, 30)), 8.25);
-check("6 h at 30× / day", usd(rent(inputs, DAY, dayFactor(6, 30))), "0.038427048");
+check("6 h at 30× / day", usd(rent(inputs, DAY, dayFactor(6, 30))), "0.0384912");
 check("6 h at 30× = boosted + unboosted parts", rent(inputs, DAY, dayFactor(6, 30)), rent(inputs, 21_600_000, multiplierFactor(30)) + rent(inputs, 64_800_000));
-check("24 h at 30× / day", usd(rent(inputs, DAY, dayFactor(24, 30))), "0.13973472");
+check("24 h at 30× / day", usd(rent(inputs, DAY, dayFactor(24, 30))), "0.139968");
 check("0 h boosted = unboosted", rent(inputs, DAY, dayFactor(0, 30)), rent(inputs, DAY));
 
 /* ------------------------------------------------------------ boost tiers */
@@ -59,7 +59,7 @@ const passportCases: [number, number][] = [[0, 0], [1, 5], [10, 5], [11, 10], [3
 for (const [badges, percent] of passportCases) check(`${badges} badges → +${percent}%`, passportPercent(PASSPORT_TIERS, badges), percent);
 // Passport multiplies the ad boost: 30 × 1.25 = 37.5, never 30 + 0.25.
 check("30× × 1.25 = 37.5×", factorToNumber(multiply(multiplierFactor(30), passportFactor(25))), 37.5);
-check("passport once / unboosted day", usd(rent({ ...inputs, passportPercent: 25 }, DAY)), "0.00582228");
+check("passport once / unboosted day", usd(rent({ ...inputs, passportPercent: 25 }, DAY)), "0.005832");
 
 /* ------------------------------------------------------------ SRB */
 const schedule: Schedule = { boostedHoursPerDay: 6, regularMultiplier: 30, srbEnabled: true, srbEventsPerYear: 12, srbEventHours: 32, srbBoostedHoursPerDay: 6 };
@@ -92,28 +92,28 @@ check("help center: 150,010 parcels", srbMultiplierFactor(150_010, 2), { num: 75
 
 /* ------------------------------------------------------------ the reported account */
 // 15,000 parcels, 101 badges, 2× tier, boosted all day, 2 SRB events a month (64 h, fully boosted).
-// $0.00002959345 a second with passport = $0.10653642 an hour unboosted.
+// $0.000029650625 a second with passport = $0.10674225 an hour unboosted.
 {
   const big = state({ counts: counts(7415, 4574, 2274, 737), badges: 101, boostEnabled: true, boostedHoursPerDay: 24, srbEventsPerMonth: 2 });
   const r = calculate(big, 30);
   check("big: 2× from parcels", r.regular.multiplier, 2);
   check("big: +25% passport", r.passport, 25);
-  check("big year no SRB", usd(r.withBoosts.year), "1866.5180784");
-  // (8,760 − 768) h × 2 + 768 h × 50 = 54,384 boosted hours × $0.10653642
-  check("big year with SRB", usd(r.yearWithSrb), "5793.87666528");
-  check("big SRB event: 32 h × 50", usd(r.srb.event), "170.458272");
-  check("big SRB month: 64 h × 50", usd(r.srb.month), "340.916544");
-  check("big SRB year: 768 h × 50", usd(r.srb.year), "4090.998528");
-  check("big SRB extra: 768 h × (50 − 2)", usd(r.srbExtraYear), "3927.35858688");
-  check("big SRB now: hour at 62.5×", usd(r.srbNow.srb.hour), "5.326821");
-  check("big SRB now: day", usd(r.srbNow.srb.day), "127.843704");
+  check("big year no SRB", usd(r.withBoosts.year), "1870.12422");
+  // (8,760 − 768) h × 2 + 768 h × 50 = 54,384 boosted hours × $0.10674225
+  check("big year with SRB", usd(r.yearWithSrb), "5805.070524");
+  check("big SRB event: 32 h × 50", usd(r.srb.event), "170.7876");
+  check("big SRB month: 64 h × 50", usd(r.srb.month), "341.5752");
+  check("big SRB year: 768 h × 50", usd(r.srb.year), "4098.9024");
+  check("big SRB extra: 768 h × (50 − 2)", usd(r.srbExtraYear), "3934.946304");
+  check("big SRB now: hour at 62.5×", usd(r.srbNow.srb.hour), "5.3371125");
+  check("big SRB now: day", usd(r.srbNow.srb.day), "128.0907");
   check("big SRB now: event", r.srbNow.srb.event, r.srb.event);
-  check("big normal day", usd(r.srbNow.normal.day), "5.11374816");
-  check("big normal event: 32 h × 2", usd(r.srbNow.normal.event), "6.81833088");
+  check("big normal day", usd(r.srbNow.normal.day), "5.123628");
+  check("big normal event: 32 h × 2", usd(r.srbNow.normal.event), "6.831504");
   check("big SRB effective 62.5×", r.srbNow.effective, 62.5);
-  // 30 days × 24 h × 2 × $0.10653642
-  check("big 30-day month", usd(r.withBoosts.month), "153.4124448");
-  check("big no ads / day", usd(r.noAds.day), "2.55687408");
+  // 30 days × 24 h × 2 × $0.10674225
+  check("big 30-day month", usd(r.withBoosts.month), "153.70884");
+  check("big no ads / day", usd(r.noAds.day), "2.561814");
   check("big SRB extra", r.srbExtraYear, r.yearWithSrb - r.withBoosts.year);
   check("0 SRB events → year = boosts only", calculate({ ...big, srbEventsPerMonth: 0 }).yearWithSrb, r.withBoosts.year);
   check("0 SRB events → no SRB earnings", calculate({ ...big, srbEventsPerMonth: 0 }).srb.year, 0n);
@@ -122,46 +122,46 @@ check("help center: 150,010 parcels", srbMultiplierFactor(150_010, 2), { num: 75
 }
 
 /* ------------------------------------------------------------ worked by hand: 37 parcels, continuous 30×, +5% passport
-   18 × 1.1 + 13 × 1.59 + 3 × 2.2 + 3 × 4.4 = 60.27 nano-dollars a second; × 30 × 1.05 = $0.000001898505 a second. */
+   18 × 1.1 + 13 × 1.6 + 3 × 2.2 + 3 × 4.4 = 60.4 nano-dollars a second; × 30 × 1.05 = $0.0000019026 a second. */
 {
   const r = calculate(state({ counts: counts(18, 13, 3, 3), badges: 1, boostEnabled: true, boostedHoursPerDay: 24, srbEventsPerMonth: 2 }), 30);
   check("37 parcels → 30×", r.regular.multiplier, 30);
-  check("37 parcels: base / sec", usd(r.noAds.second), "0.0000000632835");
-  check("37 parcels: second", usd(r.withBoosts.second), "0.000001898505");
-  check("37 parcels: hour", usd(r.withBoosts.hour), "0.006834618");
-  check("37 parcels: day", usd(r.withBoosts.day), "0.164030832");
-  check("37 parcels: week", usd(r.withBoosts.week), "1.148215824");
-  check("37 parcels: 30-day month", usd(r.withBoosts.month), "4.92092496");
-  check("37 parcels: year", usd(r.withBoosts.year), "59.87125368");
+  check("37 parcels: base / sec", usd(r.noAds.second), "0.00000006342");
+  check("37 parcels: second", usd(r.withBoosts.second), "0.0000019026");
+  check("37 parcels: hour", usd(r.withBoosts.hour), "0.00684936");
+  check("37 parcels: day", usd(r.withBoosts.day), "0.16438464");
+  check("37 parcels: week", usd(r.withBoosts.week), "1.15069248");
+  check("37 parcels: 30-day month", usd(r.withBoosts.month), "4.9315392");
+  check("37 parcels: year", usd(r.withBoosts.year), "60.0003936");
   check("SRB stays out of the plain rows", calculate(state({ counts: counts(18, 13, 3, 3), badges: 1, srbEventsPerMonth: 0 }), 30).withBoosts, r.withBoosts);
-  check("shown: second", formatAmount(r.withBoosts.second), "$0.000001898505");
-  check("shown: day", formatAmount(r.withBoosts.day), "$0.16403083");
-  check("shown: week", formatAmount(r.withBoosts.week), "$1.148216");
-  check("shown: month", formatAmount(r.withBoosts.month), "$4.920925");
-  // Year with 2 SRB events a month: 59.87125368 + 768 h × 3,600 × 60.27 n × 20 × 1.05 = 63.370578096
-  check("37 parcels: year with SRB", usd(r.yearWithSrb), "63.370578096");
-  check("37 parcels: average month with SRB = year ÷ 12", usd(r.averageMonth), "5.280881508");
+  check("shown: second", formatAmount(r.withBoosts.second), "$0.0000019026");
+  check("shown: day", formatAmount(r.withBoosts.day), "$0.16438464");
+  check("shown: week", formatAmount(r.withBoosts.week), "$1.150692");
+  check("shown: month", formatAmount(r.withBoosts.month), "$4.931539");
+  // Year with 2 SRB events a month: 60.0003936 + 768 h × 3,600 × 60.4 n × 20 × 1.05 = 63.50726592
+  check("37 parcels: year with SRB", usd(r.yearWithSrb), "63.50726592");
+  check("37 parcels: average month with SRB = year ÷ 12", usd(r.averageMonth), "5.29227216");
 }
-// Same account with no badges, boosted all day, 2 SRB events a month: 60.27 n a second × 30 × 31,536,000 s,
-// plus 768 SRB hours at 50× instead of 30×, = $60.35293152 a year.
+// Another calculator's page, same account, no badges (it uses slightly higher base rates, 60.63 n a second;
+// scaled to our 60.4 n its year of $60.71342688 is $60.4831104).
 {
   const r = calculate(state({ counts: counts(18, 13, 3, 3), badges: 0, boostEnabled: true, boostedHoursPerDay: 24, srbEventsPerMonth: 2 }));
-  check("0 badges: year with SRB", usd(r.yearWithSrb), "60.35293152");
-  check("0 badges: average month", usd(r.averageMonth), "5.02941096");
+  check("0 badges: year with SRB", usd(r.yearWithSrb), "60.4831104");
+  check("0 badges: average month", usd(r.averageMonth), "5.0402592");
   const near = (a: number, b: number) => Math.abs(a - b) < 0.005;
   const dollars = (n: number) => BigInt(n) * 10n ** 18n;
-  // $1: under an average month, so the normal day only: 1 ÷ 0.15621984 = 6.4012 days.
+  // $1: under an average month, so the normal day only: 1 ÷ 0.1565568 = 6.3875 days.
   const one = daysToReach(dollars(1), r.withBoosts.day, r.averageDay);
-  check("$1 in 6.40 days, no SRB", [near(one!.days, 6.4012), one!.withSrb], [true, false]);
-  // $25: longer than a month, so the average day with SRB: 25 × 365 ÷ 60.35293152 = 151.194 days.
+  check("$1 in 6.39 days, no SRB", [near(one!.days, 6.3874), one!.withSrb], [true, false]);
+  // $25: longer than a month, so the average day with SRB: 25 × 365 ÷ 60.4831104 = 150.869 days.
   const goal = daysToReach(dollars(25), r.withBoosts.day, r.averageDay);
-  check("$25 in 151.19 days with SRB", [near(goal!.days, 151.194), goal!.withSrb], [true, true]);
+  check("$25 in 150.87 days with SRB", [near(goal!.days, 150.8687), goal!.withSrb], [true, true]);
   check("no rent → no answer", daysToReach(dollars(1), 0n, 0n), null);
 }
 // Boost for part of the day: a second and an hour at the running boost, a day at the daily average.
 {
   const part = calculate(state({ counts: counts(18, 13, 3, 3), badges: 1, boostEnabled: true, boostedHoursPerDay: 6, srbEventsPerMonth: 0 }));
-  check("6 h: hour while boosted", usd(part.withBoosts.hour), "0.006834618");
+  check("6 h: hour while boosted", usd(part.withBoosts.hour), "0.00684936");
   // (6 × 30 + 18) / 24 = 8.25× for the day
   check("6 h: day = 6 h at 30× + 18 h at 1×", part.withBoosts.day, rent({ basePerSecond: basePerSecond(counts(18, 13, 3, 3)), passportPercent: 5 }, DAY, dayFactor(6, 30)));
 }
@@ -202,7 +202,7 @@ check("help center: 150,010 parcels", srbMultiplierFactor(150_010, 2), { num: 75
   check("v1 badges kept", stuck.badges, 101);
   check("v1 hours kept", stuck.boostedHoursPerDay, 24);
   check("v1 SRB events → 2 a month", stuck.srbEventsPerMonth, 2);
-  check("v1 account / year", usd(calculate(stuck).yearWithSrb), "5793.87666528");
+  check("v1 account / year", usd(calculate(stuck).yearWithSrb), "5805.070524");
   check("v1 typed 3× → parcel tier", calculate(sanitizeState({ version: 1, portfolio: { counts: bigCounts }, boost: { enabled: true, multiplier: 3, autoMultiplier: false } })).regular.multiplier, 2);
   check("v1 boost off kept off", sanitizeState({ version: 1, boost: { enabled: false, hoursPerDay: 24 } }).boostEnabled, false);
   const v2 = sanitizeState({
