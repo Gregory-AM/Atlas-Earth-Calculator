@@ -1,3 +1,4 @@
+import "./utilities/autoUpdate";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RatesPage } from "./components/rates";

@@ -41,6 +41,9 @@ export default defineConfig({
         // Three real pages, each precached at its own URL ("/calculator/" → calculator/index.html).
         navigateFallback: null,
         cleanupOutdatedCaches: true,
+        // A new version takes over straight away instead of waiting for every tab to close.
+        skipWaiting: true,
+        clientsClaim: true,
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.origin === "https://fonts.googleapis.com",
