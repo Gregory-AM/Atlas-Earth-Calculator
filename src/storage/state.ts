@@ -23,6 +23,7 @@ export function createDefaultState(): AppState {
     boostEnabled: true,
     boostedHoursPerDay: DEFAULTS.boostedHoursPerDay,
     srbEventsPerMonth: DEFAULTS.srbEventsPerMonth,
+    bucksHoursPerDay: DEFAULTS.bucksHoursPerDay,
     srbActive: false,
     theme: "dark",
   };
@@ -58,6 +59,7 @@ export function sanitizeState(input: unknown): AppState {
     boostEnabled: bool(raw.boostEnabled, base.boostEnabled),
     boostedHoursPerDay: readHours(raw.boostedHoursPerDay, base.boostedHoursPerDay),
     srbEventsPerMonth: readEvents(raw.srbEventsPerMonth),
+    bucksHoursPerDay: readHours(raw.bucksHoursPerDay, base.bucksHoursPerDay),
     srbActive: bool(raw.srbActive, false),
     theme: readTheme(raw.theme),
   };
@@ -74,6 +76,7 @@ function fromV1(raw: Raw): AppState {
     boostEnabled: bool(boost.enabled, false),
     boostedHoursPerDay: readHours(boost.hoursPerDay, 24),
     srbEventsPerMonth: eventsFromOld(boost.eventsPerYear),
+    bucksHoursPerDay: DEFAULTS.bucksHoursPerDay,
     srbActive: false,
     theme: readTheme(obj(raw.settings).theme),
   };
@@ -90,6 +93,7 @@ function fromV2(raw: Raw): AppState {
     boostEnabled: num(boost.boostedHoursPerDay, DEFAULTS.boostedHoursPerDay) > 0,
     boostedHoursPerDay: readHours(boost.boostedHoursPerDay, DEFAULTS.boostedHoursPerDay) || DEFAULTS.boostedHoursPerDay,
     srbEventsPerMonth: bool(srb.enabled, true) ? eventsFromOld(srb.eventsPerYear) : 0,
+    bucksHoursPerDay: DEFAULTS.bucksHoursPerDay,
     srbActive: false,
     theme: readTheme(obj(raw.settings).theme),
   };
@@ -104,6 +108,7 @@ function fromV3(raw: Raw): AppState {
     boostEnabled: bool(raw.boostEnabled, base.boostEnabled),
     boostedHoursPerDay: readHours(raw.boostedHoursPerDay, base.boostedHoursPerDay),
     srbEventsPerMonth: eventsFromOld(raw.srbEventsPerYear),
+    bucksHoursPerDay: DEFAULTS.bucksHoursPerDay,
     srbActive: false,
     theme: readTheme(raw.theme),
   };

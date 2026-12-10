@@ -40,6 +40,8 @@ export interface AppState {
   boostedHoursPerDay: number;
   /** 32-hour Super Rent Boost events a month, fully boosted; 0 leaves them out. */
   srbEventsPerMonth: number;
+  /** Hours a day the player keeps watching the Atlas Bucks ad (one every 20 minutes). */
+  bucksHoursPerDay: number;
   /** A Super Rent Boost event is running now: show what it earns. */
   srbActive: boolean;
   theme: "dark" | "light";

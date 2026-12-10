@@ -1,8 +1,9 @@
-import { ArrowRight, ArrowUp, BookOpen, ChevronDown, Globe, PieChart, RotateCcw, Sparkles, Target } from "lucide-react";
+import { ArrowRight, Coins, ArrowUp, BookOpen, ChevronDown, Globe, PieChart, RotateCcw, Sparkles, Target } from "lucide-react";
 import { RATES_URL, SiteFooter, SiteNav } from "./components/home";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Amount, Chip, Group, InfoTip, Panel, Progress, Row, Segmented, Stepper, Switch, cx } from "./components/ui";
-import { MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCELS, PASSPORT_TIERS, RATES, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PARCEL_CAP, type ParcelId } from "./config/game";
+import { AD_INTERVAL_MINUTES, BUCKS_PER_AD, MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCELS, PASSPORT_TIERS, RATES, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PARCEL_CAP, type ParcelId } from "./config/game";
+import { bucksFor } from "./engine/bucks";
 import { AVG_MONTH_DAYS, daysToReach, GOALS, MONTH_DAYS, MONTH_NOTE, PERIODS, SPANS, type PeriodId, type Results, type SpanId } from "./engine";
 import type { AppState } from "./models/types";
 import { createDefaultState } from "./storage/state";
@@ -353,6 +354,30 @@ function PeriodsBlock({ state, r, period, setPeriod }: { state: AppState; r: Res
   );
 }
 
+function BucksBlock({ state, set }: { state: AppState; set: Set }) {
+  const b = bucksFor(state.bucksHoursPerDay, MONTH_DAYS);
+  return (
+    <Block
+      icon={<Coins />}
+      title="Atlas Bucks"
+      desc={`Watch the Atlas Bucks ad every ${AD_INTERVAL_MINUTES} minutes. Each ad pays ${BUCKS_PER_AD} Atlas Bucks.`}
+      aside={<Chip tone="gold">{formatCount(b.adsPerDay)} ads a day</Chip>}
+    >
+      <Group>
+        <Row label="Hours a day you watch" sub={`24 h is ${formatCount(bucksFor(24, MONTH_DAYS).day)} Atlas Bucks a day`}>
+          <Stepper label="Hours a day you watch the Atlas Bucks ad" value={state.bucksHoursPerDay} onChange={(bucksHoursPerDay) => set({ bucksHoursPerDay })} min={0} max={24} decimals={1} suffix="h" />
+        </Row>
+      </Group>
+      <Tiles className="grid-cols-2">
+        <Tile label="A day" value={formatCount(b.day)} tone="gold" sub="Atlas Bucks" />
+        <Tile label="A week · 7 d" value={formatCount(b.week)} tone="gold" sub="Atlas Bucks" />
+        <Tile label={<>{`A month · ${MONTH_DAYS} d`}<InfoTip text={MONTH_NOTE} /></>} value={formatCount(b.month)} tone="gold" sub="Atlas Bucks" />
+        <Tile label="A year · 365 d" value={formatCount(b.year)} tone="gold" sub="Atlas Bucks" />
+      </Tiles>
+    </Block>
+  );
+}
+
 function SrbEventsBlock({ state, r }: { state: AppState; r: Results }) {
   return (
     <Block
@@ -616,6 +641,7 @@ export default function App() {
                   <GoalsBlock r={r} />
                 </>
               )}
+              <BucksBlock state={state} set={set} />
               <RentByRarity state={state} r={r} />
               <HowItWorks state={state} r={r} />
               <RatesLink />

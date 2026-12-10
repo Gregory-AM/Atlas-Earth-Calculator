@@ -70,7 +70,14 @@ export const SRB_PARCEL_CAP = 150_000;
 export const SRB_EVENT_HOURS = 32;
 export const MAX_SRB_EVENTS_PER_MONTH = 20;
 
+/** Atlas Bucks: an ad can be watched every 20 minutes, and each one pays 2 Atlas Bucks (24 h = 72 ads = 144). */
+export const AD_INTERVAL_MINUTES = 20;
+export const ADS_PER_HOUR = 60 / AD_INTERVAL_MINUTES;
+export const BUCKS_PER_AD = 2;
+
 export const DEFAULTS = {
+  /** Hours a day the player watches the Atlas Bucks ad whenever it is available. */
+  bucksHoursPerDay: 24,
   /** Hours a day an ad boost is running: continuous by default (each ad adds an hour). */
   boostedHoursPerDay: 24,
   /** Two 32-hour events a month, boosted the whole time. */

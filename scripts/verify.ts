@@ -1,5 +1,6 @@
 /* Calculation tests. Run with `npm run verify`. Amounts worked out by hand are in the comments. */
 import { PASSPORT_TIERS, US_BOOST_TIERS, type ParcelId } from "../src/config/game";
+import { bucksFor } from "../src/engine/bucks";
 import { calculate, currentMonthDays, daysToReach } from "../src/engine";
 import { boostTierFor, resolveRegularBoost } from "../src/engine/boost";
 import { passportPercent } from "../src/engine/passport";
@@ -212,7 +213,7 @@ check("help center: 150,010 parcels", srbMultiplierFactor(150_010, 2), { num: 75
     rent: { sync: { balance: "2.5", at: 1 } },
     settings: { theme: "light" },
   });
-  check("v2 migrated", v2, { version: 4, counts: bigCounts, badges: 40, boostEnabled: true, boostedHoursPerDay: 12, srbEventsPerMonth: 0, srbActive: false, theme: "light" });
+  check("v2 migrated", v2, { version: 4, counts: bigCounts, badges: 40, boostEnabled: true, boostedHoursPerDay: 12, srbEventsPerMonth: 0, bucksHoursPerDay: 24, srbActive: false, theme: "light" });
   check("v3 12 a year → 2 a month", sanitizeState({ version: 3, srbEventsPerYear: 12 }).srbEventsPerMonth, 2);
   check("v3 0 a year stays off", sanitizeState({ version: 3, srbEventsPerYear: 0 }).srbEventsPerMonth, 0);
   const v4 = { ...v2, srbEventsPerMonth: 3, srbActive: true };
@@ -224,6 +225,17 @@ check("help center: 150,010 parcels", srbMultiplierFactor(150_010, 2), { num: 75
 check("December has 31 days", currentMonthDays(new Date(2026, 11, 9)), 31);
 check("February 2028 has 29 days", currentMonthDays(new Date(2028, 1, 10)), 29);
 check("April has 30 days", currentMonthDays(new Date(2026, 3, 1)), 30);
+
+/* Atlas Bucks: an ad every 20 minutes, 2 Atlas Bucks each. */
+check("24 h = 72 ads", bucksFor(24, 31).adsPerDay, 72);
+check("24 h = 144 Atlas Bucks a day", bucksFor(24, 31).day, 144);
+check("24 h week", bucksFor(24, 31).week, 1008);
+check("24 h in a 31-day month", bucksFor(24, 31).month, 4464);
+check("24 h year", bucksFor(24, 31).year, 52560);
+check("12 h = 72 Atlas Bucks a day", bucksFor(12, 30).day, 72);
+check("0 h = nothing", bucksFor(0, 30).day, 0);
+check("part hour counts whole ads (1.5 h = 4 ads)", bucksFor(1.5, 30).adsPerDay, 4);
+check("0.1 h = no ad yet", bucksFor(0.1, 30).day, 0);
 
 console.log(`${passes} passed, ${failures} failed`);
 if (failures) (globalThis as unknown as { process: { exit(code: number): void } }).process.exit(1);
