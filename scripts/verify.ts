@@ -1,6 +1,6 @@
 /* Calculation tests. Run with `npm run verify`. Amounts worked out by hand are in the comments. */
 import { PASSPORT_TIERS, US_BOOST_TIERS, type ParcelId } from "../src/config/game";
-import { calculate, daysToReach } from "../src/engine";
+import { calculate, currentMonthDays, daysToReach } from "../src/engine";
 import { boostTierFor, resolveRegularBoost } from "../src/engine/boost";
 import { passportPercent } from "../src/engine/passport";
 import { basePerSecond } from "../src/engine/rent";
@@ -94,7 +94,7 @@ check("help center: 150,010 parcels", srbMultiplierFactor(150_010, 2), { num: 75
 // $0.000029650625 a second with passport = $0.10674225 an hour unboosted.
 {
   const big = state({ counts: counts(7415, 4574, 2274, 737), badges: 101, boostEnabled: true, boostedHoursPerDay: 24, srbEventsPerMonth: 2 });
-  const r = calculate(big);
+  const r = calculate(big, 30);
   check("big: 2× from parcels", r.regular.multiplier, 2);
   check("big: +25% passport", r.passport, 25);
   check("big year no SRB", usd(r.withBoosts.year), "1870.12422");
@@ -117,13 +117,13 @@ check("help center: 150,010 parcels", srbMultiplierFactor(150_010, 2), { num: 75
   check("0 SRB events → year = boosts only", calculate({ ...big, srbEventsPerMonth: 0 }).yearWithSrb, r.withBoosts.year);
   check("0 SRB events → no SRB earnings", calculate({ ...big, srbEventsPerMonth: 0 }).srb.year, 0n);
   check("boost off → no-ads rent, SRB adds nothing", calculate({ ...big, boostEnabled: false }).yearWithSrb, r.noAds.year);
-  check("boost off → rows are no-ads rent", calculate({ ...big, boostEnabled: false }).withBoosts, r.noAds);
+  check("boost off → rows are no-ads rent", calculate({ ...big, boostEnabled: false }, 30).withBoosts, r.noAds);
 }
 
 /* ------------------------------------------------------------ worked by hand: 37 parcels, continuous 30×, +5% passport
    18 × 1.1 + 13 × 1.6 + 3 × 2.2 + 3 × 4.4 = 60.4 nano-dollars a second; × 30 × 1.05 = $0.0000019026 a second. */
 {
-  const r = calculate(state({ counts: counts(18, 13, 3, 3), badges: 1, boostEnabled: true, boostedHoursPerDay: 24, srbEventsPerMonth: 2 }));
+  const r = calculate(state({ counts: counts(18, 13, 3, 3), badges: 1, boostEnabled: true, boostedHoursPerDay: 24, srbEventsPerMonth: 2 }), 30);
   check("37 parcels → 30×", r.regular.multiplier, 30);
   check("37 parcels: base / sec", usd(r.noAds.second), "0.00000006342");
   check("37 parcels: second", usd(r.withBoosts.second), "0.0000019026");
@@ -132,7 +132,7 @@ check("help center: 150,010 parcels", srbMultiplierFactor(150_010, 2), { num: 75
   check("37 parcels: week", usd(r.withBoosts.week), "1.15069248");
   check("37 parcels: 30-day month", usd(r.withBoosts.month), "4.9315392");
   check("37 parcels: year", usd(r.withBoosts.year), "60.0003936");
-  check("SRB stays out of the plain rows", calculate(state({ counts: counts(18, 13, 3, 3), badges: 1, srbEventsPerMonth: 0 })).withBoosts, r.withBoosts);
+  check("SRB stays out of the plain rows", calculate(state({ counts: counts(18, 13, 3, 3), badges: 1, srbEventsPerMonth: 0 }), 30).withBoosts, r.withBoosts);
   check("shown: second", formatAmount(r.withBoosts.second), "$0.0000019026");
   check("shown: day", formatAmount(r.withBoosts.day), "$0.16438464");
   check("shown: week", formatAmount(r.withBoosts.week), "$1.150692");
@@ -221,5 +221,10 @@ check("help center: 150,010 parcels", srbMultiplierFactor(150_010, 2), { num: 75
   check("negative counts clamped", sanitizeState({ version: 4, counts: { common: -5 } }).counts.common, 0);
 }
 
+check("December has 31 days", currentMonthDays(new Date(2026, 11, 9)), 31);
+check("February 2028 has 29 days", currentMonthDays(new Date(2028, 1, 10)), 29);
+check("April has 30 days", currentMonthDays(new Date(2026, 3, 1)), 30);
+
 console.log(`${passes} passed, ${failures} failed`);
 if (failures) (globalThis as unknown as { process: { exit(code: number): void } }).process.exit(1);
+

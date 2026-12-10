@@ -1,5 +1,6 @@
-import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { Minus, Plus } from "lucide-react";
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { Info, Minus, Plus } from "lucide-react";
+import { createPortal } from "react-dom";
 
 export function cx(...values: (string | false | null | undefined)[]): string {
   return values.filter(Boolean).join(" ");
@@ -256,5 +257,79 @@ export function Amount({ value, className, dimClass = "opacity-45", prefixClass 
       {extra ? <span className={dimClass}>{extra}</span> : null}
       {rest}
     </span>
+  );
+}
+
+/** A small "i" that opens a note when tapped or clicked. Safe inside a button or link: it never triggers them. */
+export function InfoTip({ text }: { text: string }) {
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const ref = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (!pos) return;
+    const close = () => setPos(null);
+    const onDown = (e: Event) => {
+      if (!ref.current?.contains(e.target as Node) && !(e.target as HTMLElement).closest?.("[data-infotip]")) close();
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [pos]);
+
+  const toggle = () => {
+    if (pos) return setPos(null);
+    const box = ref.current?.getBoundingClientRect();
+    if (!box) return;
+    const width = Math.min(260, window.innerWidth - 24);
+    const left = Math.min(Math.max(12, box.left + box.width / 2 - width / 2), window.innerWidth - width - 12);
+    setPos({ top: box.bottom + 8, left });
+  };
+
+  return (
+    <>
+      <span
+        ref={ref}
+        role="button"
+        tabIndex={0}
+        aria-label="More information"
+        aria-expanded={pos !== null}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          toggle();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            e.stopPropagation();
+            toggle();
+          }
+        }}
+        className="ml-1 inline-flex size-4 shrink-0 translate-y-[2px] cursor-pointer items-center justify-center rounded-full align-baseline text-subtle hover:text-fg focus-visible:text-fg"
+      >
+        <Info className="size-3.5" />
+      </span>
+      {pos
+        ? createPortal(
+            <div
+              data-infotip
+              role="note"
+              style={{ position: "fixed", top: pos.top, left: pos.left, width: Math.min(260, window.innerWidth - 24) }}
+              className="z-50 rounded-xl border border-line-strong bg-surface-solid p-3 text-[12.5px] font-normal normal-case leading-snug tracking-normal text-fg shadow-lg animate-fade-in"
+            >
+              {text}
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
   );
 }

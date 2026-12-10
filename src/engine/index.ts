@@ -8,17 +8,22 @@ import { basePerSecond, totalCount } from "./rent";
 import { regularDayFactor, scheduleFactor, srbMultiplierFactor } from "./schedule";
 import { factorToNumber, multiplierFactor, multiply, passportFactor, rent, UNIT } from "./segments";
 
+/** Days in the current calendar month (31 in December), read when the page loads. */
+export const currentMonthDays = (now = new Date()) => new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+export const MONTH_DAYS = currentMonthDays();
+/** Shown in an info icon next to every month figure. */
+export const MONTH_NOTE = `Based on the current month (${new Date().toLocaleString("en-US", { month: "long" })}, ${MONTH_DAYS} days). It changes automatically each month.`;
+
 export type PeriodId = "second" | "hour" | "day" | "week" | "month" | "year";
 export const PERIODS: { id: PeriodId; label: string }[] = [
   { id: "second", label: "Second" },
   { id: "hour", label: "Hour" },
   { id: "day", label: "Day (24 h)" },
   { id: "week", label: "Week (7 days)" },
-  { id: "month", label: "Month (30 days)" },
+  { id: "month", label: `Month (${MONTH_DAYS} days)` },
   { id: "year", label: "Year (365 days)" },
 ];
 
-const MONTH_DAYS = 30;
 const YEAR_DAYS = 365;
 
 /**
@@ -26,13 +31,13 @@ const YEAR_DAYS = 365;
  * game's counter shows); a day and longer use the daily routine (boosted hours at the boost, the rest
  * at 1×). With a boost running all 24 hours the two are the same.
  */
-export function periodAmounts(inputs: RentInputs, running: Factor, day: Factor): Record<PeriodId, Atto> {
+export function periodAmounts(inputs: RentInputs, running: Factor, day: Factor, monthDays = MONTH_DAYS): Record<PeriodId, Atto> {
   return {
     second: rent(inputs, DURATION.second, running),
     hour: rent(inputs, DURATION.hour, running),
     day: rent(inputs, DURATION.day, day),
     week: rent(inputs, 7 * DURATION.day, day),
-    month: rent(inputs, MONTH_DAYS * DURATION.day, day),
+    month: rent(inputs, monthDays * DURATION.day, day),
     year: rent(inputs, YEAR_DAYS * DURATION.day, day),
   };
 }
@@ -86,7 +91,7 @@ export function buildSchedule(state: AppState, regularMultiplier: number, totalP
   };
 }
 
-export function calculate(state: AppState) {
+export function calculate(state: AppState, monthDays = MONTH_DAYS) {
   const totalParcels = totalCount(state.counts);
   const regular = resolveRegularBoost(US_BOOST_TIERS, totalParcels);
   const passport = passportPercent(PASSPORT_TIERS, state.badges);
@@ -95,8 +100,8 @@ export function calculate(state: AppState) {
 
   const withBoostsFactor = regularDayFactor(schedule);
   const runningFactor = schedule.boostedHoursPerDay > 0 ? multiplierFactor(regular.multiplier) : UNIT;
-  const noAds = periodAmounts(inputs, UNIT, UNIT);
-  const withBoosts = periodAmounts(inputs, runningFactor, withBoostsFactor);
+  const noAds = periodAmounts(inputs, UNIT, UNIT, monthDays);
+  const withBoosts = periodAmounts(inputs, runningFactor, withBoostsFactor, monthDays);
   // A year with SRB events: their hours at 50× in place of the same hours of a normal day.
   const yearWithSrb = rent(inputs, YEAR_DAYS * DURATION.day, scheduleFactor(schedule, YEAR_DAYS));
 

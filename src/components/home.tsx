@@ -15,10 +15,10 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { MAX_SRB_EVENTS_PER_MONTH, PARCELS, PASSPORT_TIERS, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PARCEL_CAP, US_BOOST_TIERS } from "../config/game";
-import type { Results } from "../engine";
+import { MONTH_DAYS, MONTH_NOTE, type Results } from "../engine";
 import type { AppState } from "../models/types";
 import { formatAmount, formatCount, formatMultiplier } from "../utilities/money";
-import { Amount, IconButton, cx } from "./ui";
+import { Amount, IconButton, InfoTip, cx } from "./ui";
 
 const TOP_PASSPORT = PASSPORT_TIERS[PASSPORT_TIERS.length - 1].percent;
 
@@ -207,7 +207,7 @@ function GlobeArt({ className }: { className?: string }) {
   );
 }
 
-function PreviewRow({ label, value, tone }: { label: string; value: ReactNode; tone?: boolean }) {
+function PreviewRow({ label, value, tone }: { label: ReactNode; value: ReactNode; tone?: boolean }) {
   return (
     <div className="flex items-center justify-between gap-4 py-3">
       <span className="text-[13px] text-muted">{label}</span>
@@ -265,7 +265,7 @@ export function Intro({ state, r }: { state: AppState; r: Results }) {
                 <Amount value={formatAmount(r.withBoosts.day)} prefixClass="mr-[0.06em] inline-block -translate-y-[0.42em] text-[0.46em] font-medium tracking-normal text-muted" dimClass="text-subtle" />
               </p>
               <div className="mt-6 divide-y divide-line border-t border-line">
-                <PreviewRow label="30-day month" value={formatAmount(r.withBoosts.month)} />
+                <PreviewRow label={<>{`${MONTH_DAYS}-day month`}<InfoTip text={MONTH_NOTE} /></>} value={formatAmount(r.withBoosts.month)} />
                 <PreviewRow label={srb ? "Year with SRB events" : "365-day year"} value={formatAmount(srb ? r.yearWithSrb : r.withBoosts.year)} />
                 <PreviewRow label="Ad boost" value={boostOn ? formatMultiplier(r.regular.multiplier) : "Off"} tone={boostOn} />
               </div>
@@ -344,7 +344,7 @@ export function HowItWorksSection() {
       <SectionHeading
         eyebrow="How it works"
         title="Four steps, no guesswork."
-        intro="The same formula the game uses for rent, applied exactly. A month is 30 days and a year is 365 days."
+        intro="The same formula the game uses for rent, applied exactly. A month is the current calendar month and a year is 365 days."
       />
       <ol className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {STEPS.map((step, index) => (

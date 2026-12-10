@@ -48,7 +48,7 @@ scripts/verify.ts   calculation tests (`npm run verify`)
   A year = regular days, with those SRB hours at 50× replacing the same hours.
 * The Normal boost / Super Rent Boost switch shows what a running SRB event earns: an hour, a day
   and the whole event, against the same hours on the normal routine.
-* The rent table is plain math with the ad boost: a second, an hour, a day, a week, a 30-day month
+* The rent table is plain math with the ad boost: a second, an hour, a day, a week, a month (the current calendar month)
   and a 365-day year, shown with every digit (never rounded to cents). SRB events are shown
   separately, with a "year with SRB events" total.
 

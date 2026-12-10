@@ -1,9 +1,9 @@
 import { ArrowRight, ArrowUp, BookOpen, ChevronDown, Globe, PieChart, RotateCcw, Sparkles, Target } from "lucide-react";
 import { RATES_URL, SiteFooter, SiteNav } from "./components/home";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Amount, Chip, Group, Panel, Progress, Row, Segmented, Stepper, Switch, cx } from "./components/ui";
+import { Amount, Chip, Group, InfoTip, Panel, Progress, Row, Segmented, Stepper, Switch, cx } from "./components/ui";
 import { MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCELS, PASSPORT_TIERS, RATES, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PARCEL_CAP, type ParcelId } from "./config/game";
-import { AVG_MONTH_DAYS, daysToReach, GOALS, PERIODS, SPANS, type PeriodId, type Results, type SpanId } from "./engine";
+import { AVG_MONTH_DAYS, daysToReach, GOALS, MONTH_DAYS, MONTH_NOTE, PERIODS, SPANS, type PeriodId, type Results, type SpanId } from "./engine";
 import type { AppState } from "./models/types";
 import { createDefaultState } from "./storage/state";
 import { useAppState } from "./storage/useAppState";
@@ -25,7 +25,7 @@ const PERIOD_WORDS: Record<PeriodId, string> = {
   hour: "every hour",
   day: "every day",
   week: "every week",
-  month: "every 30-day month",
+  month: `every ${MONTH_DAYS}-day month`,
   year: "every 365-day year",
 };
 const SPAN_SHORT: Record<SpanId, string> = { hour: "Hour", day: "Day", event: `Event · ${SRB_EVENT_HOURS} h` };
@@ -341,7 +341,7 @@ function PeriodsBlock({ state, r, period, setPeriod }: { state: AppState; r: Res
         {PERIODS.map((p) => (
           <Tile
             key={p.id}
-            label={p.label}
+            label={p.id === "month" ? <>{p.label}<InfoTip text={MONTH_NOTE} /></> : p.label}
             value={money(r.withBoosts[p.id])}
             sub={boostOn ? `${money(r.noAds[p.id])} without` : undefined}
             active={period === p.id}
@@ -531,7 +531,7 @@ function HowItWorks({ state, r }: { state: AppState; r: Results }) {
       `Only your first ${formatCount(SRB_PARCEL_CAP)} parcels earn ${formatMultiplier(SRB_MULTIPLIER)} during an event. The other ${formatCount(r.totalParcels - SRB_PARCEL_CAP)} earn ${formatMultiplier(r.regular.multiplier)}, so your average is ${srbBoost(r)}.`,
     );
   }
-  lines.push("A month is 30 days and a year is 365 days. Every digit is shown, never rounded to cents.");
+  lines.push(`A month is the current one (${MONTH_DAYS} days) and a year is 365 days. Every digit is shown, never rounded to cents.`);
 
   return (
     <details className="panel group animate-fade-in">
