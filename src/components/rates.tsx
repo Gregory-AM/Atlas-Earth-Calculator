@@ -119,9 +119,37 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
               </>
             }
           >
-            <TableBox>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[520px]">
+            {/* Phones: one card per rarity instead of a sideways-scrolling table. */}
+            <div className="space-y-3 sm:hidden">
+              {PARCELS.map((parcel) => {
+                const perSecond = parseAtto(RATES[parcel.id]) ?? 0n;
+                const rows: [string, string, boolean?][] = [
+                  ["Per second", `$${RATES[parcel.id]}`],
+                  ["Per hour", formatAmount(perSecond * 3_600n)],
+                  ["Per day", formatAmount(perSecond * 86_400n), true],
+                  ["You own", formatCount(state.counts[parcel.id])],
+                ];
+                return (
+                  <div key={parcel.id} className="panel p-4">
+                    <p className="flex items-center gap-2.5 text-[14px] font-semibold text-fg">
+                      <span className="size-2.5 rounded-[2px]" style={{ background: parcel.color }} />
+                      {parcel.label}
+                    </p>
+                    <dl className="mt-3 divide-y divide-line text-[13.5px]">
+                      {rows.map(([label, value, strong]) => (
+                        <div key={label} className="flex items-baseline justify-between gap-4 py-2">
+                          <dt className="text-muted">{label}</dt>
+                          <dd className={cx("tabular break-all text-right", strong ? "font-semibold text-fg" : "text-fg")}>{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                );
+              })}
+            </div>
+            <TableBox className="hidden sm:block">
+              <div>
+                <table className="w-full">
                   <thead className="border-b border-line">
                     <tr>
                       <th className={th}>Rarity</th>
