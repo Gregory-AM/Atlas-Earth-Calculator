@@ -123,7 +123,12 @@ export function SiteNav({ page, dark, onToggleTheme }: { page: Page; dark: boole
               key={item.href}
               href={item.href}
               aria-current={page === item.page ? "page" : undefined}
-              className={cx("rounded-[5px] px-3 py-2 text-[13px] font-medium transition-colors", page === item.page ? "bg-elevated text-fg" : "text-muted hover:bg-elevated hover:text-fg")}
+              className={cx(
+                "rounded-[5px] px-3 py-2 text-[13px] font-medium transition-colors",
+                page === item.page ? "bg-elevated text-fg" : "text-muted hover:bg-elevated hover:text-fg",
+                // The installed app opens on the calculator; the marketing homepage has no place in it.
+                item.page === "home" && "[@media(display-mode:standalone)]:hidden",
+              )}
             >
               {item.label}
             </a>
