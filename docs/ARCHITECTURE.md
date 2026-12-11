@@ -1,6 +1,6 @@
 # Atlas Earth Calculator: architecture
 
-Four static pages (React, TypeScript, Vite, Tailwind), all built by `vite build`:
+Three static pages (React, TypeScript, Vite, Tailwind), all built by `vite build`:
 
 * `/` (`index.html` → `src/home-main.tsx`): the product homepage. It explains the calculator, shows
   a live preview from the player's saved numbers and an FAQ.
@@ -8,12 +8,9 @@ Four static pages (React, TypeScript, Vite, Tailwind), all built by `vite build`
   three numbered steps; results are small tile groups, each with a one-line explanation.
 * `/rates/` (`rates/index.html` → `src/rates-main.tsx` → `components/rates.tsx`): base rates, ad
   boost tiers, passport bonuses and SRB rules, one topic per section, with the player's tier marked.
-* `/challenges/` (`challenges/index.html` → `src/challenges-main.tsx` → `components/challenges.tsx`): the monthly
-  challenge-ticket tracker. Tap a level once for planned, twice for completed. Marks live in their own
-  localStorage key (`storage/challenges.ts`) and clear when the month changes; data is in `config/challenges.ts`.
 
 It is also an installable PWA (`vite-plugin-pwa`, configured in `vite.config.ts`): the installed app
-opens on `/calculator/`, and a service worker precaches all the pages so they work offline. App
+opens on `/calculator/`, and a service worker precaches all three pages so they work offline. App
 icons are generated from `public/favicon.svg` with `npx pwa-assets-generator` (`pwa-assets.config.ts`).
 
 All pages share the saved state through `storage/useAppState.ts`. On the calculator the player types parcels, badges, boosted hours a day

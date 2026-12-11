@@ -9,7 +9,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    // Installable app that opens straight on the calculator and works offline (all pages are cached).
+    // Installable app that opens straight on the calculator and works offline (all three pages are cached).
     VitePWA({
       registerType: "autoUpdate",
       injectRegister: "script-defer",
@@ -34,12 +34,11 @@ export default defineConfig({
         shortcuts: [
           { name: "Calculator", url: "/calculator/", icons: [{ src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" }] },
           { name: "Rates & tiers", url: "/rates/", icons: [{ src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" }] },
-          { name: "Challenges", url: "/challenges/", icons: [{ src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" }] },
         ],
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,ico}"],
-        // Four real pages, each precached at its own URL ("/calculator/" → calculator/index.html).
+        // Three real pages, each precached at its own URL ("/calculator/" → calculator/index.html).
         navigateFallback: null,
         cleanupOutdatedCaches: true,
         // A new version takes over straight away instead of waiting for every tab to close.
@@ -66,12 +65,11 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      // Four pages: the product homepage, the calculator, rates & tiers, and challenge tickets.
+      // Three pages: the product homepage, the calculator, and rates & tiers.
       input: {
         home: "index.html",
         calculator: "calculator/index.html",
         rates: "rates/index.html",
-        challenges: "challenges/index.html",
       },
     },
   },
