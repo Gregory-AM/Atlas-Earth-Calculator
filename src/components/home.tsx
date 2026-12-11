@@ -145,7 +145,7 @@ export function SiteNav({ page, dark, onToggleTheme }: { page: Page; dark: boole
           ) : null}
         </div>
       </div>
-      {/* Phones: the three pages as tabs under the bar. */}
+      {/* Phones: the pages as tabs under the bar. */}
       <nav aria-label="Pages" className="mx-auto flex w-full max-w-[1180px] gap-1 px-4 pb-2.5 sm:px-6 md:hidden">
         {PAGES.map((item) => (
           <a
@@ -155,6 +155,7 @@ export function SiteNav({ page, dark, onToggleTheme }: { page: Page; dark: boole
             className={cx(
               "flex-1 rounded-[5px] px-2 py-1.5 text-center text-[12.5px] font-medium transition-colors",
               page === item.page ? "bg-elevated text-fg shadow-[inset_0_0_0_1px_var(--c-line)]" : "text-muted hover:text-fg",
+              item.page === "home" && "[@media(display-mode:standalone)]:hidden",
             )}
           >
             {item.label}
