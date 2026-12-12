@@ -1,7 +1,7 @@
 import { ArrowRight, ArrowUp, BookOpen, ChevronDown, Globe, PieChart, RotateCcw, Sparkles, Target } from "lucide-react";
 import { RATES_URL, SiteFooter, SiteNav } from "./components/home";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Amount, Block, Chip, Group, InfoTip, Progress, Row, Segmented, Stepper, Switch, Tile, Tiles, cx, goldTile, tileBase } from "./components/ui";
+import { Amount, Block, Chip, Group, InfoTip, Progress, Row, Segmented, Stepper, Switch, Tile, Tiles, cx, goldTile } from "./components/ui";
 import { MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCELS, PASSPORT_TIERS, RATES, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PARCEL_CAP, type ParcelId } from "./config/game";
 import { AVG_MONTH_DAYS, daysToReach, GOALS, MONTH_DAYS, MONTH_NOTE, PERIODS, SPANS, type PeriodId, type Results, type SpanId } from "./engine";
 import type { AppState } from "./models/types";
@@ -281,24 +281,22 @@ function formatDays(days: number): { main: string; sub?: string } {
   return { main };
 }
 
+/** The calendar day a goal lands on, counting from today. */
+const readyOn = (days: number) => {
+  if (days < 1) return "Today";
+  const d = new Date();
+  d.setDate(d.getDate() + Math.ceil(days));
+  return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: days >= 300 ? "numeric" : undefined });
+};
+
 function GoalsBlock({ r }: { r: Results }) {
   const [custom, setCustom] = useState(20);
   const events = r.schedule.srbEnabled;
-  const reach = (amount: number) => {
-    const result = daysToReach(BigInt(Math.round(amount * 100)) * 10n ** 16n, r.withBoosts.day, r.averageDay);
-    if (!result) return { value: "—" as ReactNode, sub: undefined };
-    const shown = formatDays(result.days);
-    return {
-      value: (
-        <span className="inline-flex items-center gap-1.5">
-          {result.withSrb ? <Sparkles className="size-3.5 shrink-0 text-gold" aria-label="SRB events included" /> : null}
-          {shown.main}
-        </span>
-      ) as ReactNode,
-      sub: shown.sub,
-    };
-  };
+  const reach = (amount: number) => daysToReach(BigInt(Math.round(amount * 100)) * 10n ** 16n, r.withBoosts.day, r.averageDay);
   const mine = reach(custom);
+  const shown = mine ? formatDays(mine.days) : null;
+  const rows = GOALS.map((amount) => ({ amount, result: reach(amount) }));
+  const longest = Math.max(1e-9, ...rows.map((row) => row.result?.days ?? 0));
 
   return (
     <Block
@@ -314,20 +312,61 @@ function GoalsBlock({ r }: { r: Results }) {
         )
       }
     >
-      <Tiles className="grid-cols-2 sm:grid-cols-4">
-        {GOALS.map((amount) => {
-          const goal = reach(amount);
-          return <Tile key={amount} label={`$${formatCount(amount)}`} value={goal.value} sub={goal.sub} />;
-        })}
-        <div className={cx(tileBase, "bg-accent-soft px-2.5 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_30%,transparent)]")}>
-          <span className="eyebrow block">Your goal · $</span>
-          <span className="mt-1.5 block">
-            <Stepper compact label="Your goal in dollars" value={custom} onChange={setCustom} min={1} max={1_000_000} />
-          </span>
-          <span className="mt-2 block text-[14.5px] font-semibold tracking-[-0.01em] text-fg">{mine.value}</span>
-          {mine.sub ? <span className="tabular mt-0.5 block text-[11.5px] text-subtle">{mine.sub}</span> : null}
+      <div className="mx-3 mb-3 overflow-hidden rounded-[8px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)]">
+        <div className="grid gap-5 p-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-8 sm:p-5">
+          <div>
+            <p className="eyebrow">Your goal</p>
+            <div className="mt-2 flex items-center gap-2">
+              <span className="text-[20px] font-semibold text-muted">$</span>
+              <Stepper label="Your goal in dollars" value={custom} onChange={setCustom} min={1} max={1_000_000} />
+            </div>
+          </div>
+          <div className="min-w-0 sm:text-right">
+            <p className="eyebrow">Ready in</p>
+            <p key={custom} className="animate-num tabular mt-1.5 flex items-center gap-2 text-[34px] font-semibold leading-none tracking-[-0.04em] text-fg sm:justify-end sm:text-[40px]">
+              {mine?.withSrb ? <Sparkles className="size-5 shrink-0 text-gold" aria-label="SRB events included" /> : null}
+              {shown ? shown.main : "—"}
+            </p>
+            {mine && shown ? (
+              <p className="mt-2 text-[12.5px] text-muted">
+                {readyOn(mine.days)}
+                {shown.sub ? ` · ${shown.sub}` : ""}
+              </p>
+            ) : (
+              <p className="mt-2 text-[12.5px] text-muted">Add parcels to see this.</p>
+            )}
+          </div>
         </div>
-      </Tiles>
+
+        <div className="border-t border-line px-2 py-2">
+          <p className="eyebrow px-3 pb-1.5 pt-1.5">Along the way</p>
+          {rows.map(({ amount, result }) => {
+            const info = result ? formatDays(result.days) : null;
+            const active = custom === amount;
+            return (
+              <button
+                key={amount}
+                type="button"
+                onClick={() => setCustom(amount)}
+                aria-pressed={active}
+                className={cx("group grid w-full grid-cols-[3.25rem_minmax(0,1fr)_auto] items-center gap-3 rounded-[6px] px-3 py-2 text-left transition-colors hover:bg-elevated", active && "bg-elevated")}
+              >
+                <span className="tabular text-[13px] font-semibold text-fg">${formatCount(amount)}</span>
+                <span className="h-1.5 overflow-hidden rounded-full bg-[var(--c-line)]">
+                  <span
+                    className={cx("block h-full rounded-full transition-[width] duration-500", active ? "bg-gradient-to-r from-[var(--c-accent)] to-[var(--c-accent-2)]" : "bg-[color-mix(in_oklab,var(--c-accent)_45%,transparent)]")}
+                    style={{ width: `${result ? Math.max(3, (result.days / longest) * 100) : 0}%` }}
+                  />
+                </span>
+                <span className="tabular flex items-center justify-end gap-1.5 text-right text-[12.5px] font-medium text-muted group-hover:text-fg">
+                  {result?.withSrb ? <Sparkles className="size-3 shrink-0 text-gold" aria-label="SRB events included" /> : null}
+                  {info ? info.main : "—"}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
     </Block>
   );
 }
