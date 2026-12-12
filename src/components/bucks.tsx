@@ -111,11 +111,21 @@ function Chart({ state, mode, days, adsPerDay }: { state: AppState; mode: Mode; 
     setHover(best);
   };
 
+  // On a phone the readout stays after the finger lifts; tapping anywhere else closes it.
+  useEffect(() => {
+    if (hover === null) return;
+    const close = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setHover(null);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [hover, box]);
+
   const tipLeft = hp ? Math.min(Math.max(x(hp.day), 80), Math.max(80, width - 80)) : 0;
 
   return (
     <div>
-      <div ref={box} className="relative w-full select-none" style={{ height: H }} onPointerMove={(e) => onMove(e.clientX)} onPointerLeave={() => setHover(null)} onPointerDown={(e) => onMove(e.clientX)}>
+      <div ref={box} className="relative w-full select-none" style={{ height: H, touchAction: "pan-y" }} onPointerMove={(e) => onMove(e.clientX)} onPointerLeave={(e) => e.pointerType === "mouse" && setHover(null)} onPointerDown={(e) => onMove(e.clientX)}>
         {width > 0 ? (
           <svg width={width} height={H} className="block overflow-visible" role="img" aria-label="Your Atlas Bucks balance day by day">
             <defs>
