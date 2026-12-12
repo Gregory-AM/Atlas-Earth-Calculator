@@ -273,7 +273,7 @@ function TimeStrip({ now, eta, hours }: { now: Date; eta: Date; hours: number })
       <div className="min-w-0 bg-surface-solid px-4 py-3">
         <p className="eyebrow">You will have it</p>
         <p className="tabular mt-1 truncate text-[16px] font-semibold tracking-[-0.02em] text-fg">{eta.toLocaleString(undefined, clockFmt)}</p>
-        <p className="mt-0.5 text-[11px] text-subtle">Collecting every ad on time</p>
+        <p className="mt-0.5 text-[11px] text-subtle">Stays put while the clock runs</p>
       </div>
     </div>
   );
@@ -283,8 +283,12 @@ function Result({ state, mode, periodDays }: { state: AppState; mode: Mode; peri
   const adsPerDay = bucksFor(state.bucksHoursPerDay, MONTH_DAYS).day;
   const out = outcome(state, mode, periodDays);
   const now = useNow();
-  const etaHours = hoursToBucks(out.needed, state.loginDay, state.explorerClub, adsPerDay);
-  const eta = new Date(now.getTime() + etaHours * 3_600_000);
+  // The finish time is fixed when the plan is set (or changed), so it holds still while the clock ticks.
+  const eta = useMemo(() => {
+    const hours = hoursToBucks(out.needed, state.loginDay, state.explorerClub, adsPerDay);
+    return new Date(Date.now() + hours * 3_600_000);
+  }, [out.needed, state.loginDay, state.explorerClub, adsPerDay]);
+  const etaHours = Math.max(0, (eta.getTime() - now.getTime()) / 3_600_000);
   const done = mode === "goal" && out.needed === 0;
   const days = Math.max(1, out.days);
   const proj = useMemo(() => project(days, state.loginDay, state.explorerClub, adsPerDay, 1), [days, state.loginDay, state.explorerClub, adsPerDay]);
