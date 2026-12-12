@@ -3,7 +3,7 @@ import { CalendarDays, Coins, Gift, Info, Plus, Rocket, Undo2 } from "lucide-rea
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AD_INTERVAL_MINUTES, BUCKS_PER_AD, LOGIN_BASE, LOGIN_CYCLE_DAYS, LOGIN_MILESTONES, MAX_BUCKS_GOAL } from "../config/game";
 import { AVG_MONTH_DAYS, MONTH_DAYS } from "../engine";
-import { bucksFor, daysToBucks, loginBonus, project } from "../engine/bucks";
+import { bucksFor, daysToBucks, hoursToBucks, loginBonus, project } from "../engine/bucks";
 import type { AppState } from "../models/types";
 import { formatCount } from "../utilities/money";
 import { SiteFooter, SiteNav } from "./home";
@@ -235,9 +235,56 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** The current time, refreshed every 20 seconds. */
+function useNow() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 20_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return now;
+}
+
+const clockFmt: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
+
+function formatSpan(hours: number): string {
+  const mins = Math.max(1, Math.round(hours * 60));
+  const d = Math.floor(mins / 1440);
+  const h = Math.floor((mins % 1440) / 60);
+  const m = mins % 60;
+  if (d > 0) return h > 0 ? `${d}d ${h}h` : `${d}d`;
+  if (h > 0) return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  return `${m}m`;
+}
+
+function TimeStrip({ now, eta, hours }: { now: Date; eta: Date; hours: number }) {
+  return (
+    <div className="mt-5 grid grid-cols-1 gap-px overflow-hidden rounded-[8px] bg-[var(--c-line)] shadow-[inset_0_0_0_1px_var(--c-line)] sm:grid-cols-3">
+      <div className="min-w-0 bg-surface-solid px-4 py-3">
+        <p className="eyebrow">Right now</p>
+        <p className="tabular mt-1 truncate text-[16px] font-semibold tracking-[-0.02em] text-fg">{now.toLocaleString(undefined, clockFmt)}</p>
+        <p className="mt-0.5 text-[11px] text-subtle">Your local time</p>
+      </div>
+      <div className="min-w-0 bg-surface-solid px-4 py-3">
+        <p className="eyebrow">Time to goal</p>
+        <p className="tabular mt-1 truncate text-[16px] font-semibold tracking-[-0.02em] text-gold">{formatSpan(hours)}</p>
+        <p className="mt-0.5 text-[11px] text-subtle">From this moment</p>
+      </div>
+      <div className="min-w-0 bg-surface-solid px-4 py-3">
+        <p className="eyebrow">You will have it</p>
+        <p className="tabular mt-1 truncate text-[16px] font-semibold tracking-[-0.02em] text-fg">{eta.toLocaleString(undefined, clockFmt)}</p>
+        <p className="mt-0.5 text-[11px] text-subtle">Collecting every ad on time</p>
+      </div>
+    </div>
+  );
+}
+
 function Result({ state, mode, periodDays }: { state: AppState; mode: Mode; periodDays: number }) {
   const adsPerDay = bucksFor(state.bucksHoursPerDay, MONTH_DAYS).day;
   const out = outcome(state, mode, periodDays);
+  const now = useNow();
+  const etaHours = hoursToBucks(out.needed, state.loginDay, state.explorerClub, adsPerDay);
+  const eta = new Date(now.getTime() + etaHours * 3_600_000);
   const done = mode === "goal" && out.needed === 0;
   const days = Math.max(1, out.days);
   const proj = useMemo(() => project(days, state.loginDay, state.explorerClub, adsPerDay, 1), [days, state.loginDay, state.explorerClub, adsPerDay]);
@@ -300,6 +347,8 @@ function Result({ state, mode, periodDays }: { state: AppState; mode: Mode; peri
             </dl>
           ) : null}
         </div>
+
+        {mode === "goal" && !done ? <TimeStrip now={now} eta={eta} hours={etaHours} /> : null}
 
         {!done ? (
           <div className="mt-6 border-t border-line pt-5">

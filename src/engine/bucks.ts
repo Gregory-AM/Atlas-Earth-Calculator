@@ -49,6 +49,26 @@ export function daysToBucks(goal: number, startDay: number, explorer: boolean, a
   return { days, fromLogin, fromAds: days * adBucksPerDay, lastCycleDay: cycleDay };
 }
 
+/**
+ * Hours from now until the goal is reached. The login bonus lands at the start of each day
+ * (today's is already collected), and ads then add up evenly across that day.
+ */
+export function hoursToBucks(goal: number, startDay: number, explorer: boolean, adBucksPerDay: number): number {
+  let total = 0;
+  let hours = 0;
+  let cycleDay = Math.min(LOGIN_CYCLE_DAYS, Math.max(1, Math.floor(startDay)));
+  while (total < goal) {
+    const login = loginBonus(cycleDay, explorer);
+    const start = total + login;
+    if (start >= goal) return hours;
+    if (start + adBucksPerDay >= goal) return hours + ((goal - start) / adBucksPerDay) * 24;
+    total = start + adBucksPerDay;
+    hours += 24;
+    cycleDay = cycleDay === LOGIN_CYCLE_DAYS ? 1 : cycleDay + 1;
+  }
+  return hours;
+}
+
 export interface MilestoneHit {
   /** Which day of the run (1 = today). */
   runDay: number;
