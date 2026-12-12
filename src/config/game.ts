@@ -75,9 +75,27 @@ export const AD_INTERVAL_MINUTES = 20;
 export const ADS_PER_HOUR = 60 / AD_INTERVAL_MINUTES;
 export const BUCKS_PER_AD = 2;
 
+/** Daily login bonus in Atlas Bucks: a normal day, and the milestone days of a 90-day cycle (free, Explorer Club). */
+export const LOGIN_CYCLE_DAYS = 90;
+export const LOGIN_BASE = { free: 1, explorer: 90 } as const;
+export const LOGIN_MILESTONES: { day: number; free: number; explorer: number }[] = [
+  { day: 7, free: 8, explorer: 180 },
+  { day: 14, free: 25, explorer: 325 },
+  { day: 30, free: 50, explorer: 500 },
+  { day: 60, free: 80, explorer: 650 },
+  { day: 90, free: 200, explorer: 1200 },
+];
+export const MAX_BUCKS_GOAL = 1_000_000;
+
 export const DEFAULTS = {
   /** Hours a day the player watches the Atlas Bucks ad whenever it is available. */
   bucksHoursPerDay: 24,
+  bucksGoal: 500,
+  /** Atlas Bucks the player already has. */
+  bucksOwned: 0,
+  explorerClub: false,
+  /** Day of the 90-day login cycle the player is on today. */
+  loginDay: 1,
   /** Hours a day an ad boost is running: continuous by default (each ad adds an hour). */
   boostedHoursPerDay: 24,
   /** Two 32-hour events a month, boosted the whole time. */

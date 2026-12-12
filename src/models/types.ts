@@ -42,6 +42,14 @@ export interface AppState {
   srbEventsPerMonth: number;
   /** Hours a day the player keeps watching the Atlas Bucks ad (one every 20 minutes). */
   bucksHoursPerDay: number;
+  /** Atlas Bucks the player wants to earn. */
+  bucksGoal: number;
+  /** Atlas Bucks the player already has; counted toward the goal. */
+  bucksOwned: number;
+  /** Explorer Club members get larger daily login bonuses. */
+  explorerClub: boolean;
+  /** Day (1–90) of the login bonus cycle the player is on today. */
+  loginDay: number;
   /** A Super Rent Boost event is running now: show what it earns. */
   srbActive: boolean;
   theme: "dark" | "light";

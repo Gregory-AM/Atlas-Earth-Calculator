@@ -333,3 +333,109 @@ export function InfoTip({ text }: { text: string }) {
     </>
   );
 }
+
+/**
+ * One bite-sized card: a step number or icon, a title, one plain sentence saying what it's for, then
+ * its content.
+ */
+export function Block({
+  className,
+  step,
+  icon,
+  title,
+  desc,
+  aside,
+  srb,
+  children,
+}: {
+  className?: string;
+  step?: number;
+  icon?: ReactNode;
+  title: string;
+  desc?: ReactNode;
+  aside?: ReactNode;
+  srb?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <Panel className={cx("animate-fade-in", srb && "tone-srb", className)}>
+      <div className="flex items-start justify-between gap-3 px-5 pb-4 pt-5">
+        <div className="flex min-w-0 items-start gap-3">
+          {step ? (
+            <span className="tabular grid size-8 shrink-0 place-items-center rounded-[6px] bg-accent-soft font-mono text-[12.5px] font-semibold text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_28%,transparent)]">
+              {step}
+            </span>
+          ) : (
+            <span
+              className={cx(
+                "grid size-8 shrink-0 place-items-center rounded-[6px] shadow-[inset_0_0_0_1px_var(--c-line)] [&>svg]:size-[15px] [&>svg]:stroke-[1.75]",
+                srb ? "bg-gold-soft text-gold" : "bg-elevated text-muted",
+              )}
+            >
+              {icon}
+            </span>
+          )}
+          <div className="min-w-0 pt-px">
+            <h2 className="text-[14.5px] font-semibold leading-tight tracking-[-0.01em] text-fg">{title}</h2>
+            {desc ? <p className="mt-1 text-[12.5px] leading-snug text-muted">{desc}</p> : null}
+          </div>
+        </div>
+        {aside ? <div className="shrink-0">{aside}</div> : null}
+      </div>
+      {children}
+    </Panel>
+  );
+}
+
+export const tileBase = "relative min-w-0 rounded-[6px] bg-inset px-3.5 py-3.5 sm:px-4 text-left shadow-[inset_0_0_0_1px_var(--c-line)]";
+export const goldTile = "bg-gold-soft shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]";
+
+/** A small figure: label, value, and an optional line under it. Clickable tiles pick what the headline shows. */
+export function Tile({
+  label,
+  value,
+  sub,
+  tone,
+  active,
+  onClick,
+  className,
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  sub?: ReactNode;
+  tone?: "gold" | "gradient";
+  active?: boolean;
+  onClick?: () => void;
+  className?: string;
+}) {
+  const body = (
+    <>
+      <span className="eyebrow block truncate">{label}</span>
+      <span className={cx("mt-2 block break-all text-[15px] font-semibold leading-tight tracking-[-0.025em] sm:text-[17px]", tone === "gold" ? "text-gold" : tone === "gradient" ? "tone-text" : "text-fg")}>
+        {typeof value === "string" ? <Amount value={value} /> : value}
+      </span>
+      {sub ? <span className="tabular mt-1.5 block text-[11.5px] leading-snug text-subtle [overflow-wrap:anywhere]">{sub}</span> : null}
+    </>
+  );
+  if (!onClick) return <div className={cx(tileBase, className)}>{body}</div>;
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cx(
+        tileBase,
+        "transition-[background-color,box-shadow] hover:bg-elevated focus-visible:bg-elevated",
+        active && "bg-elevated shadow-[inset_0_0_0_1px_var(--tone,var(--c-accent)),0_0_0_3px_color-mix(in_oklab,var(--tone,var(--c-accent))_14%,transparent)]",
+        className,
+      )}
+    >
+      {body}
+    </button>
+  );
+}
+
+export function Tiles({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cx("mx-3 mb-3 grid gap-2", className ?? "grid-cols-2 sm:grid-cols-3")}>{children}</div>;
+}
+

@@ -1,16 +1,18 @@
 # Atlas Earth Calculator: architecture
 
-Three static pages (React, TypeScript, Vite, Tailwind), all built by `vite build`:
+Four static pages (React, TypeScript, Vite, Tailwind), all built by `vite build`:
 
 * `/` (`index.html` → `src/home-main.tsx`): the product homepage. It explains the calculator, shows
   a live preview from the player's saved numbers and an FAQ.
 * `/calculator/` (`calculator/index.html` → `src/main.tsx` → `App.tsx`): the calculator. Inputs are
   three numbered steps; results are small tile groups, each with a one-line explanation.
+* `/bucks/` (`bucks/index.html` → `src/bucks-main.tsx` → `components/bucks.tsx`): the Atlas Bucks calculator, separate from rent: ads plus the
+  90-day daily login bonus (free or Explorer Club), and how many days a chosen amount takes (`engine/bucks.ts`).
 * `/rates/` (`rates/index.html` → `src/rates-main.tsx` → `components/rates.tsx`): base rates, ad
   boost tiers, passport bonuses and SRB rules, one topic per section, with the player's tier marked.
 
 It is also an installable PWA (`vite-plugin-pwa`, configured in `vite.config.ts`): the installed app
-opens on `/calculator/`, and a service worker precaches all three pages so they work offline. App
+opens on `/calculator/`, and a service worker precaches all four pages so they work offline. App
 icons are generated from `public/favicon.svg` with `npx pwa-assets-generator` (`pwa-assets.config.ts`).
 
 All pages share the saved state through `storage/useAppState.ts`. On the calculator the player types parcels, badges, boosted hours a day

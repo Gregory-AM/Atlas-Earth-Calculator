@@ -25,12 +25,14 @@ const TOP_PASSPORT = PASSPORT_TIERS[PASSPORT_TIERS.length - 1].percent;
 /** The calculator and the rates reference each have their own page. */
 export const CALCULATOR_URL = "/calculator/";
 export const RATES_URL = "/rates/";
+export const BUCKS_URL = "/bucks/";
 
-export type Page = "home" | "calculator" | "rates";
+export type Page = "home" | "calculator" | "bucks" | "rates";
 
 export const PAGES: { page: Page; href: string; label: string }[] = [
   { page: "home", href: "/", label: "Home" },
   { page: "calculator", href: CALCULATOR_URL, label: "Calculator" },
+  { page: "bucks", href: BUCKS_URL, label: "Atlas Bucks" },
   { page: "rates", href: RATES_URL, label: "Rates & tiers" },
 ];
 

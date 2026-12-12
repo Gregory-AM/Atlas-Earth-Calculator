@@ -2,7 +2,7 @@
  * Saved state: defaults, and reading anything loaded from the browser. Saves from earlier versions
  * (v1, the first calculator, and v2, the multi-page dashboard) keep what the player entered.
  */
-import { APP_VERSION, DEFAULTS, MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCEL_IDS } from "../config/game";
+import { APP_VERSION, DEFAULTS, LOGIN_CYCLE_DAYS, MAX_BUCKS_GOAL, MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCEL_IDS } from "../config/game";
 import { emptyCounts } from "../engine/rent";
 import type { AppState, Counts } from "../models/types";
 
@@ -24,10 +24,13 @@ export function createDefaultState(): AppState {
     boostedHoursPerDay: DEFAULTS.boostedHoursPerDay,
     srbEventsPerMonth: DEFAULTS.srbEventsPerMonth,
     bucksHoursPerDay: DEFAULTS.bucksHoursPerDay,
+    ...bucksGoalDefaults(),
     srbActive: false,
     theme: "dark",
   };
 }
+
+const bucksGoalDefaults = () => ({ bucksGoal: DEFAULTS.bucksGoal, bucksOwned: DEFAULTS.bucksOwned, explorerClub: DEFAULTS.explorerClub as boolean, loginDay: DEFAULTS.loginDay });
 
 function readCounts(value: unknown): Counts {
   const raw = obj(value);
@@ -60,6 +63,10 @@ export function sanitizeState(input: unknown): AppState {
     boostedHoursPerDay: readHours(raw.boostedHoursPerDay, base.boostedHoursPerDay),
     srbEventsPerMonth: readEvents(raw.srbEventsPerMonth),
     bucksHoursPerDay: readHours(raw.bucksHoursPerDay, base.bucksHoursPerDay),
+    bucksGoal: Math.floor(num(raw.bucksGoal, base.bucksGoal, 1, MAX_BUCKS_GOAL)),
+    bucksOwned: Math.floor(num(raw.bucksOwned, base.bucksOwned, 0, MAX_BUCKS_GOAL)),
+    explorerClub: bool(raw.explorerClub, base.explorerClub),
+    loginDay: Math.floor(num(raw.loginDay, base.loginDay, 1, LOGIN_CYCLE_DAYS)),
     srbActive: bool(raw.srbActive, false),
     theme: readTheme(raw.theme),
   };
@@ -77,6 +84,7 @@ function fromV1(raw: Raw): AppState {
     boostedHoursPerDay: readHours(boost.hoursPerDay, 24),
     srbEventsPerMonth: eventsFromOld(boost.eventsPerYear),
     bucksHoursPerDay: DEFAULTS.bucksHoursPerDay,
+    ...bucksGoalDefaults(),
     srbActive: false,
     theme: readTheme(obj(raw.settings).theme),
   };
@@ -94,6 +102,7 @@ function fromV2(raw: Raw): AppState {
     boostedHoursPerDay: readHours(boost.boostedHoursPerDay, DEFAULTS.boostedHoursPerDay) || DEFAULTS.boostedHoursPerDay,
     srbEventsPerMonth: bool(srb.enabled, true) ? eventsFromOld(srb.eventsPerYear) : 0,
     bucksHoursPerDay: DEFAULTS.bucksHoursPerDay,
+    ...bucksGoalDefaults(),
     srbActive: false,
     theme: readTheme(obj(raw.settings).theme),
   };
@@ -109,6 +118,7 @@ function fromV3(raw: Raw): AppState {
     boostedHoursPerDay: readHours(raw.boostedHoursPerDay, base.boostedHoursPerDay),
     srbEventsPerMonth: eventsFromOld(raw.srbEventsPerYear),
     bucksHoursPerDay: DEFAULTS.bucksHoursPerDay,
+    ...bucksGoalDefaults(),
     srbActive: false,
     theme: readTheme(raw.theme),
   };

@@ -1,9 +1,8 @@
-import { ArrowRight, Coins, ArrowUp, BookOpen, ChevronDown, Globe, PieChart, RotateCcw, Sparkles, Target } from "lucide-react";
+import { ArrowRight, ArrowUp, BookOpen, ChevronDown, Globe, PieChart, RotateCcw, Sparkles, Target } from "lucide-react";
 import { RATES_URL, SiteFooter, SiteNav } from "./components/home";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Amount, Chip, Group, InfoTip, Panel, Progress, Row, Segmented, Stepper, Switch, cx } from "./components/ui";
-import { AD_INTERVAL_MINUTES, BUCKS_PER_AD, MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCELS, PASSPORT_TIERS, RATES, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PARCEL_CAP, type ParcelId } from "./config/game";
-import { bucksFor } from "./engine/bucks";
+import { Amount, Block, Chip, Group, InfoTip, Progress, Row, Segmented, Stepper, Switch, Tile, Tiles, cx, goldTile, tileBase } from "./components/ui";
+import { MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCELS, PASSPORT_TIERS, RATES, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PARCEL_CAP, type ParcelId } from "./config/game";
 import { AVG_MONTH_DAYS, daysToReach, GOALS, MONTH_DAYS, MONTH_NOTE, PERIODS, SPANS, type PeriodId, type Results, type SpanId } from "./engine";
 import type { AppState } from "./models/types";
 import { createDefaultState } from "./storage/state";
@@ -149,109 +148,6 @@ function Hero({
 
 /* ------------------------------------------------------------- building blocks */
 
-/**
- * One bite-sized card: a step number or icon, a title, one plain sentence saying what it's for, then
- * its content.
- */
-function Block({
-  step,
-  icon,
-  title,
-  desc,
-  aside,
-  srb,
-  children,
-}: {
-  step?: number;
-  icon?: ReactNode;
-  title: string;
-  desc?: ReactNode;
-  aside?: ReactNode;
-  srb?: boolean;
-  children?: ReactNode;
-}) {
-  return (
-    <Panel className={cx("animate-fade-in", srb && "tone-srb")}>
-      <div className="flex items-start justify-between gap-3 px-5 pb-4 pt-5">
-        <div className="flex min-w-0 items-start gap-3">
-          {step ? (
-            <span className="tabular grid size-8 shrink-0 place-items-center rounded-[6px] bg-accent-soft font-mono text-[12.5px] font-semibold text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_28%,transparent)]">
-              {step}
-            </span>
-          ) : (
-            <span
-              className={cx(
-                "grid size-8 shrink-0 place-items-center rounded-[6px] shadow-[inset_0_0_0_1px_var(--c-line)] [&>svg]:size-[15px] [&>svg]:stroke-[1.75]",
-                srb ? "bg-gold-soft text-gold" : "bg-elevated text-muted",
-              )}
-            >
-              {icon}
-            </span>
-          )}
-          <div className="min-w-0 pt-px">
-            <h2 className="text-[14.5px] font-semibold leading-tight tracking-[-0.01em] text-fg">{title}</h2>
-            {desc ? <p className="mt-1 text-[12.5px] leading-snug text-muted">{desc}</p> : null}
-          </div>
-        </div>
-        {aside ? <div className="shrink-0">{aside}</div> : null}
-      </div>
-      {children}
-    </Panel>
-  );
-}
-
-const tileBase = "relative min-w-0 rounded-[6px] bg-inset px-3.5 py-3.5 sm:px-4 text-left shadow-[inset_0_0_0_1px_var(--c-line)]";
-const goldTile = "bg-gold-soft shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]";
-
-/** A small figure: label, value, and an optional line under it. Clickable tiles pick what the headline shows. */
-function Tile({
-  label,
-  value,
-  sub,
-  tone,
-  active,
-  onClick,
-  className,
-}: {
-  label: ReactNode;
-  value: ReactNode;
-  sub?: ReactNode;
-  tone?: "gold" | "gradient";
-  active?: boolean;
-  onClick?: () => void;
-  className?: string;
-}) {
-  const body = (
-    <>
-      <span className="eyebrow block truncate">{label}</span>
-      <span className={cx("mt-2 block break-all text-[15px] font-semibold leading-tight tracking-[-0.025em] sm:text-[17px]", tone === "gold" ? "text-gold" : tone === "gradient" ? "tone-text" : "text-fg")}>
-        {typeof value === "string" ? <Amount value={value} /> : value}
-      </span>
-      {sub ? <span className="tabular mt-1.5 block text-[11.5px] leading-snug text-subtle [overflow-wrap:anywhere]">{sub}</span> : null}
-    </>
-  );
-  if (!onClick) return <div className={cx(tileBase, className)}>{body}</div>;
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cx(
-        tileBase,
-        "transition-[background-color,box-shadow] hover:bg-elevated focus-visible:bg-elevated",
-        active && "bg-elevated shadow-[inset_0_0_0_1px_var(--tone,var(--c-accent)),0_0_0_3px_color-mix(in_oklab,var(--tone,var(--c-accent))_14%,transparent)]",
-        className,
-      )}
-    >
-      {body}
-    </button>
-  );
-}
-
-function Tiles({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx("mx-3 mb-3 grid gap-2", className ?? "grid-cols-2 sm:grid-cols-3")}>{children}</div>;
-}
-
 /* ------------------------------------------------------------- inputs: three steps */
 
 function passportProgress(badges: number): number {
@@ -349,30 +245,6 @@ function PeriodsBlock({ state, r, period, setPeriod }: { state: AppState; r: Res
             onClick={() => setPeriod(p.id)}
           />
         ))}
-      </Tiles>
-    </Block>
-  );
-}
-
-function BucksBlock({ state, set }: { state: AppState; set: Set }) {
-  const b = bucksFor(state.bucksHoursPerDay, MONTH_DAYS);
-  return (
-    <Block
-      icon={<Coins />}
-      title="Atlas Bucks"
-      desc={`Watch the Atlas Bucks ad every ${AD_INTERVAL_MINUTES} minutes. Each ad pays ${BUCKS_PER_AD} Atlas Bucks.`}
-      aside={<Chip tone="gold">{formatCount(b.adsPerDay)} ads a day</Chip>}
-    >
-      <Group>
-        <Row label="Hours a day you watch" sub={`24 h is ${formatCount(bucksFor(24, MONTH_DAYS).day)} Atlas Bucks a day`}>
-          <Stepper label="Hours a day you watch the Atlas Bucks ad" value={state.bucksHoursPerDay} onChange={(bucksHoursPerDay) => set({ bucksHoursPerDay })} min={0} max={24} decimals={1} suffix="h" />
-        </Row>
-      </Group>
-      <Tiles className="grid-cols-2">
-        <Tile label="A day" value={formatCount(b.day)} tone="gold" sub="Atlas Bucks" />
-        <Tile label="A week · 7 d" value={formatCount(b.week)} tone="gold" sub="Atlas Bucks" />
-        <Tile label={<>{`A month · ${MONTH_DAYS} d`}<InfoTip text={MONTH_NOTE} /></>} value={formatCount(b.month)} tone="gold" sub="Atlas Bucks" />
-        <Tile label="A year · 365 d" value={formatCount(b.year)} tone="gold" sub="Atlas Bucks" />
       </Tiles>
     </Block>
   );
@@ -641,7 +513,6 @@ export default function App() {
                   <GoalsBlock r={r} />
                 </>
               )}
-              <BucksBlock state={state} set={set} />
               <RentByRarity state={state} r={r} />
               <HowItWorks state={state} r={r} />
               <RatesLink />

@@ -1,0 +1,577 @@
+/** The Atlas Bucks planner: work out what you will earn or when you reach a goal, log what you earn, and see what would get you there sooner. */
+import { CalendarDays, Coins, Gift, Info, Plus, Rocket, Undo2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AD_INTERVAL_MINUTES, BUCKS_PER_AD, LOGIN_BASE, LOGIN_CYCLE_DAYS, LOGIN_MILESTONES, MAX_BUCKS_GOAL } from "../config/game";
+import { AVG_MONTH_DAYS, MONTH_DAYS } from "../engine";
+import { bucksFor, daysToBucks, loginBonus, project } from "../engine/bucks";
+import type { AppState } from "../models/types";
+import { formatCount } from "../utilities/money";
+import { SiteFooter, SiteNav } from "./home";
+import { Chip, Segmented, Stepper, cx } from "./ui";
+
+type Set = (changes: Partial<AppState>) => void;
+type Mode = "goal" | "period";
+
+const GOAL_PRESETS = [100, 500, 1_000, 2_500, 5_000, 10_000];
+const PERIOD_PRESETS = [7, 14, 30, 60, 90];
+const MAX_PERIOD = 3650;
+
+const dayWord = (n: number) => `${formatCount(n)} ${n === 1 ? "day" : "days"}`;
+const dateIn = (daysFromToday: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + daysFromToday);
+  return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+};
+
+const shortDate = (daysFromToday: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + daysFromToday);
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+};
+
+/** One answer for the current settings: days to the goal, or Atlas Bucks over the period. */
+function outcome(state: AppState, mode: Mode, periodDays: number, overrides: { hours?: number; explorer?: boolean } = {}) {
+  const hours = overrides.hours ?? state.bucksHoursPerDay;
+  const explorer = overrides.explorer ?? state.explorerClub;
+  const adsPerDay = bucksFor(hours, MONTH_DAYS).day;
+  if (mode === "goal") {
+    const needed = Math.max(0, state.bucksGoal - state.bucksOwned);
+    const run = daysToBucks(needed, state.loginDay, explorer, adsPerDay);
+    return { days: needed === 0 ? 0 : run.days, earned: run.fromLogin + run.fromAds, needed };
+  }
+  const p = project(periodDays, state.loginDay, explorer, adsPerDay, 1);
+  return { days: periodDays, earned: p.total, needed: 0 };
+}
+
+/* ------------------------------------------------------------- chart */
+
+/** Round tick values (1, 2, 5 × a power of ten) from 0 up to just past `max`. */
+function niceTicks(max: number, count = 4): number[] {
+  const rough = max / count;
+  const mag = 10 ** Math.floor(Math.log10(Math.max(rough, 1)));
+  const step = [1, 2, 5, 10].map((m) => m * mag).find((v) => v >= rough) ?? mag * 10;
+  const ticks: number[] = [];
+  for (let v = 0; v <= max + step * 0.999; v += step) ticks.push(v);
+  return ticks;
+}
+
+function useWidth<T extends HTMLElement>() {
+  const ref = useRef<T | null>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => setWidth(el.clientWidth);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
+
+function Chart({ state, mode, days, adsPerDay }: { state: AppState; mode: Mode; days: number; adsPerDay: number }) {
+  const [box, width] = useWidth<HTMLDivElement>();
+  const [hover, setHover] = useState<number | null>(null);
+  const proj = useMemo(() => project(Math.max(1, days), state.loginDay, state.explorerClub, adsPerDay), [days, state.loginDay, state.explorerClub, adsPerDay]);
+
+  const owned = state.bucksOwned;
+  const n = Math.max(1, days);
+  const end = owned + proj.total;
+  const showGoal = mode === "goal";
+  const ticks = niceTicks(Math.max(end, showGoal ? state.bucksGoal : 0, 1));
+  const top = ticks[ticks.length - 1];
+
+  const H = width < 520 ? 170 : 190;
+  const m = { l: 40, r: 12, t: 8, b: 22 };
+  const iw = Math.max(1, width - m.l - m.r);
+  const ih = H - m.t - m.b;
+  const x = (d: number) => m.l + (d / n) * iw;
+  const y = (v: number) => m.t + ih - (v / top) * ih;
+
+  const line = proj.points.map((p, i) => `${i ? "L" : "M"}${x(p.day).toFixed(1)},${y(owned + p.total).toFixed(1)}`).join(" ");
+  const area = `${line} L${x(n).toFixed(1)},${y(0)} L${x(0).toFixed(1)},${y(0)} Z`;
+
+  const barH = 34;
+  const best = Math.max(1, ...proj.daily);
+  const counts = new Map<number, number>();
+  proj.daily.forEach((v) => counts.set(v, (counts.get(v) ?? 0) + 1));
+  const typical = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
+  const xTicks = Array.from(new Set([0, 1, 2, 3, 4].map((i) => Math.round((n * i) / 4))));
+  const hp = hover === null ? null : proj.points[hover];
+
+  const onMove = (clientX: number) => {
+    const rect = box.current?.getBoundingClientRect();
+    if (!rect) return;
+    const d = ((clientX - rect.left - m.l) / iw) * n;
+    let best = 0;
+    proj.points.forEach((p, i) => {
+      if (Math.abs(p.day - d) < Math.abs(proj.points[best].day - d)) best = i;
+    });
+    setHover(best);
+  };
+
+  const tipLeft = hp ? Math.min(Math.max(x(hp.day), 80), Math.max(80, width - 80)) : 0;
+
+  return (
+    <div>
+      <div ref={box} className="relative w-full select-none" style={{ height: H }} onPointerMove={(e) => onMove(e.clientX)} onPointerLeave={() => setHover(null)} onPointerDown={(e) => onMove(e.clientX)}>
+        {width > 0 ? (
+          <svg width={width} height={H} className="block overflow-visible" role="img" aria-label="Your Atlas Bucks balance day by day">
+            <defs>
+              <linearGradient id="bucks-fill" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stopColor="var(--c-gold)" stopOpacity="0.3" />
+                <stop offset="100%" stopColor="var(--c-gold)" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+
+            {ticks.map((t) => (
+              <g key={t}>
+                <line x1={m.l} x2={width - m.r} y1={y(t)} y2={y(t)} stroke="var(--c-line)" strokeWidth="1" />
+                <text x={m.l - 10} y={y(t)} dy="0.32em" textAnchor="end" className="tabular text-subtle" fill="currentColor" fontSize="11">
+                  {formatCount(t)}
+                </text>
+              </g>
+            ))}
+            {xTicks.map((d, i) => (
+              <text key={d} x={x(d)} y={H - 6} textAnchor={i === 0 ? "start" : i === xTicks.length - 1 ? "end" : "middle"} className="text-subtle" fill="currentColor" fontSize="11">
+                {d === 0 ? "Today" : shortDate(d - 1)}
+              </text>
+            ))}
+
+            <path d={area} fill="url(#bucks-fill)" />
+
+            {showGoal ? (
+              <g>
+                <line x1={m.l} x2={width - m.r} y1={y(state.bucksGoal)} y2={y(state.bucksGoal)} stroke="var(--c-gold)" strokeOpacity="0.6" strokeDasharray="5 5" />
+              </g>
+            ) : null}
+
+            <line x1={m.l} x2={width - m.r} y1={y(owned)} y2={y(owned)} stroke="var(--c-accent)" strokeWidth="2" strokeLinecap="round" />
+
+            <path d={line} fill="none" stroke="var(--c-gold)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+            {proj.markers.map((mk) => (
+              <circle key={mk.day} cx={x(mk.day)} cy={y(owned + mk.total)} r="4" fill="var(--c-surface-solid)" stroke="var(--c-gold)" strokeWidth="2" />
+            ))}
+            <circle cx={x(0)} cy={y(owned)} r="4.5" fill="var(--c-accent)" />
+            <circle cx={x(n)} cy={y(end)} r="5" fill="var(--c-gold)" />
+
+            {hp ? (
+              <g>
+                <line x1={x(hp.day)} x2={x(hp.day)} y1={m.t} y2={y(0)} stroke="var(--c-fg)" strokeOpacity="0.25" />
+                <circle cx={x(hp.day)} cy={y(owned + hp.total)} r="5" fill="var(--c-gold)" stroke="var(--c-fg)" strokeWidth="2" />
+              </g>
+            ) : null}
+          </svg>
+        ) : null}
+
+        {hp ? (
+          <div className="pointer-events-none absolute z-10 w-[156px] -translate-x-1/2 rounded-[7px] bg-surface-solid px-3 py-2 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.6),inset_0_0_0_1px_var(--c-line-strong)]" style={{ left: tipLeft, top: 0 }}>
+            <p className="eyebrow">{hp.day === 0 ? "Today" : `Day ${formatCount(hp.day)} · ${shortDate(hp.day - 1)}`}</p>
+            <p className="tabular mt-1 text-[15px] font-semibold text-fg">{formatCount(owned + hp.total)}</p>
+            <p className="tabular text-[11.5px] text-muted">{hp.total > 0 ? `+${formatCount(hp.total)} earned so far` : "What you have"}</p>
+            {hp.day > 0 && proj.daily[hp.day - 1] !== undefined ? <p className="tabular text-[11.5px] font-semibold text-gold">+{formatCount(proj.daily[hp.day - 1])} that day</p> : null}
+          </div>
+        ) : null}
+      </div>
+
+      {proj.daily.length > 0 && width > 0 ? (
+        <svg width={width} height={barH + 2} className="mt-2 block" role="img" aria-label="Atlas Bucks earned each day">
+          {proj.daily.map((v, i) => {
+            const day = i + 1;
+            const bw = Math.max(1, (iw / n) * 0.7);
+            const h = Math.max(2, (v / best) * barH);
+            const active = hp?.day === day;
+            return <rect key={day} x={x(day - 1) + (iw / n - bw) / 2} y={barH - h + 2} width={bw} height={h} rx={Math.min(2, bw / 2)} fill="var(--c-gold)" fillOpacity={active ? 1 : v > typical ? 0.9 : 0.35} />;
+          })}
+        </svg>
+      ) : null}
+
+      <div className="tabular mt-3 flex flex-wrap items-center justify-between gap-x-5 gap-y-1.5 text-[11.5px] text-subtle">
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-[3px] w-3.5 rounded-full bg-accent" /> You have {formatCount(owned)}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-[3px] w-3.5 rounded-full bg-gold" /> Day {formatCount(n)}: {formatCount(end)}
+          </span>
+          {showGoal ? (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3.5 border-t-2 border-dashed border-gold/70" /> Goal {formatCount(state.bucksGoal)}
+            </span>
+          ) : null}
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2 rounded-full border-2 border-gold" /> Big login day
+          </span>
+        </div>
+        {proj.daily.length > 0 ? (
+          <span>
+            Bars: earned each day · most days {formatCount(typical)}, best {formatCount(best)}
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------- result */
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="eyebrow truncate">{label}</dt>
+      <dd className="tabular mt-1 truncate text-[17px] font-semibold tracking-[-0.025em] text-fg">{value}</dd>
+    </div>
+  );
+}
+
+function Result({ state, mode, periodDays }: { state: AppState; mode: Mode; periodDays: number }) {
+  const adsPerDay = bucksFor(state.bucksHoursPerDay, MONTH_DAYS).day;
+  const out = outcome(state, mode, periodDays);
+  const done = mode === "goal" && out.needed === 0;
+  const days = Math.max(1, out.days);
+  const proj = useMemo(() => project(days, state.loginDay, state.explorerClub, adsPerDay, 1), [days, state.loginDay, state.explorerClub, adsPerDay]);
+  const months = days >= 2 * AVG_MONTH_DAYS ? ` · ${(days / AVG_MONTH_DAYS).toFixed(1)} months` : "";
+
+  const headline = mode === "goal" ? (done ? "Reached" : dayWord(out.days)) : formatCount(out.earned);
+  const eyebrow = mode === "goal" ? (done ? `Goal of ${formatCount(state.bucksGoal)}` : `Until you have ${formatCount(state.bucksGoal)}`) : `Atlas Bucks in ${dayWord(periodDays)}`;
+  const foot =
+    mode === "goal"
+      ? done
+        ? `You have ${formatCount(state.bucksOwned)}, ${formatCount(state.bucksOwned - state.bucksGoal)} over.`
+        : `Ready on ${dateIn(out.days - 1)}${months}`
+      : `You would have ${formatCount(state.bucksOwned + out.earned)} by ${dateIn(periodDays - 1)}.`;
+
+  const perDay = Math.round(proj.total / days);
+  const adsToWatch = bucksFor(state.bucksHoursPerDay, MONTH_DAYS).adsPerDay * days;
+  const bigDays = proj.markers.length;
+  const bigExtra = proj.markers.reduce((sum, mk) => sum + mk.bucks - LOGIN_BASE[state.explorerClub ? "explorer" : "free"], 0);
+  const details: { label: string; value: string; sub: string }[] =
+    mode === "goal"
+      ? [
+          { label: "Still needed", value: formatCount(out.needed), sub: `${formatCount(state.bucksGoal)} goal − ${formatCount(state.bucksOwned)} you have` },
+          { label: "Ads to watch", value: formatCount(adsToWatch), sub: `${formatCount(adsToWatch * BUCKS_PER_AD)} Atlas Bucks from ads` },
+          { label: "Over the goal by", value: formatCount(Math.max(0, proj.total - out.needed)), sub: "Left over once you get there" },
+          { label: "Big login days", value: formatCount(bigDays), sub: bigDays ? `+${formatCount(bigExtra)} extra on those days` : "None before your goal" },
+          { label: "Per week", value: formatCount(perDay * 7), sub: "At this pace" },
+          { label: "Per day", value: formatCount(perDay), sub: `${formatCount(Math.round(proj.ads / days))} ads + ${formatCount(Math.round(proj.login / days))} login` },
+        ]
+      : [
+          { label: "You will earn", value: formatCount(out.earned), sub: `In ${dayWord(periodDays)}` },
+          { label: "You will have", value: formatCount(state.bucksOwned + out.earned), sub: `${formatCount(state.bucksOwned)} now + ${formatCount(out.earned)}` },
+          { label: "Ads to watch", value: formatCount(adsToWatch), sub: `${formatCount(adsToWatch * BUCKS_PER_AD)} Atlas Bucks from ads` },
+          { label: "Big login days", value: formatCount(bigDays), sub: bigDays ? `+${formatCount(bigExtra)} extra on those days` : "None in this time frame" },
+          { label: "Per week", value: formatCount(perDay * 7), sub: "At this pace" },
+          { label: "Per day", value: formatCount(perDay), sub: `${formatCount(Math.round(proj.ads / days))} ads + ${formatCount(Math.round(proj.login / days))} login` },
+        ];
+
+  return (
+    <section className="panel tone-srb animate-fade-in">
+      <div className="p-5 sm:p-6">
+        <p className="mb-5 flex items-start gap-2 text-[12.5px] leading-relaxed text-muted">
+          <Info className="mt-0.5 size-3.5 shrink-0 text-gold" />
+          {mode === "goal"
+            ? "Reach a goal: pick how many Atlas Bucks you want. It counts the days it takes, adding your daily login bonus and every ad you watch, minus what you already have."
+            : "Earn over time: pick how many days to look ahead. It totals what the login bonus and your ads will pay in that time, and what your balance will be at the end."}
+        </p>
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+          <div className="min-w-0">
+            <p className="eyebrow">{eyebrow}</p>
+            <p key={`${mode}-${headline}`} className="animate-num tabular mt-2 text-[48px] font-semibold leading-none tracking-[-0.05em] text-fg sm:text-[60px]">
+              {headline}
+            </p>
+            <p className="mt-2.5 text-[13px] leading-snug text-muted">{foot}</p>
+          </div>
+          {!done ? (
+            <dl className="grid grid-cols-3 gap-x-7 border-l border-line pl-7 max-sm:border-l-0 max-sm:pl-0">
+              <Stat label="Login" value={formatCount(proj.login)} />
+              <Stat label="Ads" value={formatCount(proj.ads)} />
+              <Stat label="Per day" value={formatCount(Math.round(proj.total / days))} />
+            </dl>
+          ) : null}
+        </div>
+
+        {!done ? (
+          <div className="mt-6 border-t border-line pt-5">
+            <Chart state={state} mode={mode} days={days} adsPerDay={adsPerDay} />
+          </div>
+        ) : null}
+
+        {!done ? (
+        <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-[8px] bg-[var(--c-line)] shadow-[inset_0_0_0_1px_var(--c-line)] sm:grid-cols-3">
+          {details.map((d) => (
+            <div key={d.label} className="min-w-0 bg-surface-solid px-4 py-3">
+              <dt className="eyebrow truncate">{d.label}</dt>
+              <dd className="tabular mt-1 truncate text-[16px] font-semibold tracking-[-0.02em] text-fg">{d.value}</dd>
+              <p className="mt-0.5 truncate text-[11px] text-subtle">{d.sub}</p>
+            </div>
+          ))}
+        </dl>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function Pill({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={cx(
+        "tabular rounded-[5px] px-2.5 py-1 text-[12px] font-semibold transition-colors",
+        active ? "bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_40%,transparent)]" : "bg-elevated text-muted shadow-[inset_0_0_0_1px_var(--c-line)] hover:text-fg",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+/* ------------------------------------------------------------- plan + log */
+
+function ActionButton({ onClick, primary, title, sub, icon }: { onClick: () => void; primary?: boolean; title: ReactNode; sub: string; icon: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cx(
+        "flex min-w-0 flex-1 items-center gap-2.5 rounded-[7px] px-3 py-2.5 text-left transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+        primary
+          ? "bg-gradient-to-r from-[var(--c-gold)] to-[var(--c-gold-2)] text-[#1a1203] shadow-[0_8px_22px_-12px_var(--c-gold),inset_0_1px_0_rgba(255,255,255,0.35)] hover:brightness-105"
+          : "bg-elevated text-fg shadow-[inset_0_0_0_1px_var(--c-line)] hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)]",
+      )}
+    >
+      <span className={cx("grid size-8 shrink-0 place-items-center rounded-[6px]", primary ? "bg-black/15" : "bg-inset text-gold")}>{icon}</span>
+      <span className="min-w-0">
+        <span className="tabular block text-[15px] font-semibold leading-tight tracking-[-0.02em]">{title}</span>
+        <span className={cx("block truncate text-[11px] leading-snug", primary ? "opacity-70" : "text-subtle")}>{sub}</span>
+      </span>
+    </button>
+  );
+}
+
+function PlanPanel({ state, set, mode, periodDays, setPeriodDays }: { state: AppState; set: Set; mode: Mode; periodDays: number; setPeriodDays: (n: number) => void }) {
+  const [history, setHistory] = useState<{ bucksOwned: number; loginDay: number }[]>([]);
+  const ads = bucksFor(state.bucksHoursPerDay, MONTH_DAYS);
+  const daily = loginBonus(state.loginDay, state.explorerClub);
+  const apply = (changes: Partial<AppState>) => {
+    setHistory((h) => [...h.slice(-49), { bucksOwned: state.bucksOwned, loginDay: state.loginDay }]);
+    set(changes);
+  };
+  const undo = () => {
+    const last = history[history.length - 1];
+    if (!last) return;
+    setHistory(history.slice(0, -1));
+    set(last);
+  };
+
+  return (
+    <section className="panel animate-fade-in">
+      <div className="p-4 sm:p-5">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <p className="eyebrow">Your balance</p>
+            <p key={state.bucksOwned} className="animate-num tabular mt-1.5 flex items-baseline gap-2 text-[34px] font-semibold leading-none tracking-[-0.045em] text-fg">
+              {formatCount(state.bucksOwned)}
+              <Coins className="size-4 text-gold" />
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={undo}
+            disabled={history.length === 0}
+            className="inline-flex h-8 items-center gap-1.5 rounded-[6px] px-2.5 text-[12px] font-medium text-muted transition-colors hover:bg-elevated hover:text-fg disabled:pointer-events-none disabled:opacity-35"
+          >
+            <Undo2 className="size-3.5" /> Undo
+          </button>
+        </div>
+        <div className="mt-3.5 flex gap-2">
+          <ActionButton primary onClick={() => apply({ bucksOwned: Math.min(MAX_BUCKS_GOAL, state.bucksOwned + BUCKS_PER_AD) })} icon={<Plus className="size-4" strokeWidth={2.5} />} title={`+${BUCKS_PER_AD}`} sub="Watched an ad" />
+          <ActionButton
+            onClick={() => apply({ bucksOwned: Math.min(MAX_BUCKS_GOAL, state.bucksOwned + daily), loginDay: state.loginDay === LOGIN_CYCLE_DAYS ? 1 : state.loginDay + 1 })}
+            icon={<Gift className="size-4" />}
+            title={`+${formatCount(daily)}`}
+            sub={`Daily · day ${state.loginDay}`}
+          />
+        </div>
+      </div>
+
+      <div className="border-t border-line p-4 sm:p-5">
+        <Segmented
+          label="Account type"
+          size="sm"
+          value={state.explorerClub ? "explorer" : "free"}
+          onChange={(v) => set({ explorerClub: v === "explorer" })}
+          options={[
+            { value: "free", label: `Free · ${LOGIN_BASE.free}/day` },
+            { value: "explorer", label: `Explorer · ${LOGIN_BASE.explorer}/day` },
+          ]}
+        />
+        <div className="mt-3 divide-y divide-line overflow-hidden rounded-[7px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)]">
+          {mode === "goal" ? (
+            <div className="px-3.5 py-3">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[13px] font-medium text-fg">Goal</p>
+                <Stepper label="Atlas Bucks goal" value={state.bucksGoal} onChange={(bucksGoal) => set({ bucksGoal })} min={1} max={MAX_BUCKS_GOAL} step={50} />
+              </div>
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {GOAL_PRESETS.map((p) => (
+                  <Pill key={p} active={state.bucksGoal === p} onClick={() => set({ bucksGoal: p })}>
+                    {formatCount(p)}
+                  </Pill>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="px-3.5 py-3">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[13px] font-medium text-fg">Look ahead</p>
+                <Stepper label="Days to look ahead" value={periodDays} onChange={setPeriodDays} min={1} max={MAX_PERIOD} suffix="d" />
+              </div>
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {PERIOD_PRESETS.map((p) => (
+                  <Pill key={p} active={periodDays === p} onClick={() => setPeriodDays(p)}>
+                    {p} days
+                  </Pill>
+                ))}
+              </div>
+            </div>
+          )}
+          <Line label="Balance" sub="Fix it if it drifts">
+            <Stepper label="Atlas Bucks you have now" value={state.bucksOwned} onChange={(bucksOwned) => set({ bucksOwned })} min={0} max={MAX_BUCKS_GOAL} step={10} />
+          </Line>
+          <Line label="Ad time" sub={`${formatCount(ads.adsPerDay)} ads a day · 1 per ${AD_INTERVAL_MINUTES} min`}>
+            <Stepper label="Hours a day you watch the Atlas Bucks ad" value={state.bucksHoursPerDay} onChange={(bucksHoursPerDay) => set({ bucksHoursPerDay })} min={0} max={24} decimals={1} suffix="h" />
+          </Line>
+          <Line label="Login day" sub={`Day ${state.loginDay} of ${LOGIN_CYCLE_DAYS}`}>
+            <Stepper label="Login bonus day (1 to 90)" value={state.loginDay} onChange={(loginDay) => set({ loginDay })} min={1} max={LOGIN_CYCLE_DAYS} suffix={`/ ${LOGIN_CYCLE_DAYS}`} />
+          </Line>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Line({ label, sub, children }: { label: string; sub?: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+      <div className="min-w-0">
+        <p className="text-[13px] font-medium leading-tight text-fg">{label}</p>
+        {sub ? <p className="tabular mt-0.5 truncate text-[11px] text-subtle">{sub}</p> : null}
+      </div>
+      <div className="shrink-0">{children}</div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------- insights */
+
+function Levers({ state, mode, periodDays }: { state: AppState; mode: Mode; periodDays: number }) {
+  const base = outcome(state, mode, periodDays);
+  const options: { title: string; sub: string; result: ReturnType<typeof outcome> }[] = [];
+  if (state.bucksHoursPerDay < 24) options.push({ title: "Watch every ad", sub: "24 h a day, 72 ads", result: outcome(state, mode, periodDays, { hours: 24 }) });
+  if (state.bucksHoursPerDay <= 22) options.push({ title: "Two more hours a day", sub: `${state.bucksHoursPerDay + 2} h, 6 more ads`, result: outcome(state, mode, periodDays, { hours: state.bucksHoursPerDay + 2 }) });
+  if (!state.explorerClub) options.push({ title: "Join Explorer Club", sub: `${LOGIN_BASE.explorer} a day login`, result: outcome(state, mode, periodDays, { explorer: true }) });
+  const gain = (r: ReturnType<typeof outcome>) => (mode === "goal" ? base.days - r.days : r.earned - base.earned);
+  const rows = options.map((o) => ({ ...o, gain: gain(o.result) })).filter((o) => o.gain > 0);
+  const hidden = mode === "goal" && base.needed === 0;
+  return (
+    <section className="panel animate-fade-in">
+      <div className="flex items-center gap-2.5 px-5 pb-3 pt-4">
+        <Rocket className="size-4 text-gold" />
+        <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-fg">Do better</h2>
+      </div>
+      <div className="px-2 pb-2">
+        {hidden || rows.length === 0 ? (
+          <p className="px-3 pb-3 text-[12.5px] text-muted">{hidden ? "You have reached your goal." : "You are already getting the most you can. Log in every day."}</p>
+        ) : (
+          rows.map((o) => (
+            <div key={o.title} className="flex items-center justify-between gap-3 rounded-[6px] px-3 py-2.5 hover:bg-elevated">
+              <div className="min-w-0">
+                <p className="text-[13px] font-medium leading-tight text-fg">{o.title}</p>
+                <p className="mt-0.5 truncate text-[11px] text-subtle">{o.sub}</p>
+              </div>
+              <Chip tone="gold">{mode === "goal" ? `${formatCount(o.gain)} ${o.gain === 1 ? "day" : "days"} sooner` : `+${formatCount(o.gain)}`}</Chip>
+            </div>
+          ))
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Schedule({ state }: { state: AppState }) {
+  const explorer = state.explorerClub;
+  return (
+    <section className="panel animate-fade-in">
+      <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-4">
+        <div className="flex items-center gap-2.5">
+          <CalendarDays className="size-4 text-gold" />
+          <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-fg">Login bonus days</h2>
+        </div>
+        <span className="text-[11px] text-subtle">Other days {formatCount(LOGIN_BASE[explorer ? "explorer" : "free"])}</span>
+      </div>
+      <div className="px-2 pb-2">
+        {LOGIN_MILESTONES.map((m) => (
+          <div key={m.day} className="flex items-center justify-between gap-3 rounded-[6px] px-3 py-2 hover:bg-elevated">
+            <p className="text-[13px] font-medium text-fg">Day {m.day}</p>
+            <Chip tone={m.day === state.loginDay ? "accent" : "gold"}>{formatCount(explorer ? m.explorer : m.free)}</Chip>
+          </div>
+        ))}
+        <p className="px-3 pb-2 pt-1 text-[11px] text-subtle">The {LOGIN_CYCLE_DAYS}-day cycle then starts over.</p>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------- page */
+
+export function BucksPage({ state, set, dark, onToggleTheme }: { state: AppState; set: Set; dark: boolean; onToggleTheme: () => void }) {
+  const [mode, setMode] = useState<Mode>("goal");
+  const [periodDays, setPeriodDays] = useState(30);
+  return (
+    <div className="min-h-screen">
+      <SiteNav page="bucks" dark={dark} onToggleTheme={onToggleTheme} />
+      <main className="mx-auto w-full max-w-[1120px] px-4 pb-20 pt-6 sm:px-6 sm:pt-8">
+        <div className="mb-5 flex animate-fade-in flex-wrap items-end justify-between gap-x-6 gap-y-4">
+          <div>
+            <p className="eyebrow">Atlas Bucks</p>
+            <h1 className="mt-2 text-[24px] font-semibold leading-[1.1] tracking-[-0.04em] text-fg sm:text-[30px]">
+              Know your number, then beat it<span className="text-[var(--c-accent)]">.</span>
+            </h1>
+          </div>
+          <Segmented
+            label="What to work out"
+            size="sm"
+            value={mode}
+            onChange={setMode}
+            className="w-full sm:w-[300px]"
+            options={[
+              { value: "goal", label: "Reach a goal" },
+              { value: "period", label: "Earn over time" },
+            ]}
+          />
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-5">
+          {/* Phones: answer, then your numbers, then the extras. Desktop: answer and extras on the left, your numbers on the right. */}
+          <div className="contents lg:col-start-1 lg:row-start-1 lg:block lg:space-y-5">
+            <div className="order-1">
+              <Result state={state} mode={mode} periodDays={periodDays} />
+            </div>
+            <div className="order-3 grid gap-4 sm:grid-cols-2 lg:mt-5 lg:gap-5">
+              <Levers state={state} mode={mode} periodDays={periodDays} />
+              <Schedule state={state} />
+            </div>
+          </div>
+          <div className="order-2 lg:col-start-2 lg:row-start-1 lg:sticky lg:top-20">
+            <PlanPanel state={state} set={set} mode={mode} periodDays={periodDays} setPeriodDays={setPeriodDays} />
+          </div>
+        </div>
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}

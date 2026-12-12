@@ -33,6 +33,7 @@ export default defineConfig({
         ],
         shortcuts: [
           { name: "Calculator", url: "/calculator/", icons: [{ src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" }] },
+          { name: "Atlas Bucks", url: "/bucks/", icons: [{ src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" }] },
           { name: "Rates & tiers", url: "/rates/", icons: [{ src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" }] },
         ],
       },
@@ -65,10 +66,11 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      // Three pages: the product homepage, the calculator, and rates & tiers.
+      // Four pages: the product homepage, the calculator, Atlas Bucks, and rates & tiers.
       input: {
         home: "index.html",
         calculator: "calculator/index.html",
+        bucks: "bucks/index.html",
         rates: "rates/index.html",
       },
     },
