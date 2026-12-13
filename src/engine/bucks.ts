@@ -1,5 +1,5 @@
 /** Atlas Bucks from watching the ad: one every 20 minutes you are watching, 2 Atlas Bucks each. */
-import { ADS_PER_HOUR, BUCKS_RATE, BUCKS_PER_AD, LOGIN_BASE, LOGIN_CYCLE_DAYS, LOGIN_MILESTONES } from "../config/game";
+import { ADS_PER_HOUR, BUCKS_PACKS, BUCKS_RATE, type BucksPack, BUCKS_PER_AD, LOGIN_BASE, LOGIN_CYCLE_DAYS, LOGIN_MILESTONES } from "../config/game";
 
 export interface BucksResult {
   adsPerDay: number;
@@ -153,4 +153,31 @@ export function project(days: number, startDay: number, explorer: boolean, adBuc
     if (day % step === 0 || day === days) points.push({ day, total });
   }
   return { points, markers, daily, login, ads: days * adBucksPerDay, total };
+}
+
+export interface PatienceMatch {
+  pack: BucksPack;
+  /** Packs it takes to cover a goal bigger than the biggest pack (1 otherwise). */
+  count: number;
+  /** Dollars of packs the goal would have cost. */
+  saved: number;
+}
+
+/**
+ * The pack a goal would otherwise have been bought with: the pack nearest in Atlas Bucks (a tie goes to the larger
+ * pack). Under half the smallest pack there is nothing worth showing; past the biggest pack the biggest is
+ * stacked, goal ÷ pack rounded to the nearest whole pack.
+ */
+export function patienceMatch(goal: number, packs: BucksPack[] = BUCKS_PACKS): PatienceMatch | null {
+  if (!Number.isFinite(goal) || goal <= 0 || packs.length === 0) return null;
+  const sorted = [...packs].sort((a, b) => a.bucks - b.bucks);
+  if (goal < sorted[0].bucks / 2) return null;
+  const biggest = sorted[sorted.length - 1];
+  if (goal > biggest.bucks) {
+    const count = Math.max(1, Math.round(goal / biggest.bucks));
+    return { pack: biggest, count, saved: Math.round(biggest.price * count * 100) / 100 };
+  }
+  let best = sorted[0];
+  for (const p of sorted) if (Math.abs(p.bucks - goal) <= Math.abs(best.bucks - goal)) best = p;
+  return { pack: best, count: 1, saved: best.price };
 }

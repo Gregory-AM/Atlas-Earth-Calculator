@@ -3,7 +3,7 @@ import { Check, Coins, Gift, Info, Plus, Rocket, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AD_INTERVAL_MINUTES, BUCKS_PER_AD, BUCKS_RATE, LOGIN_BASE, LOGIN_CYCLE_DAYS, LOGIN_MILESTONES, MAX_BUCKS_GOAL } from "../config/game";
 import { AVG_MONTH_DAYS, MONTH_DAYS } from "../engine";
-import { bucksFor, bucksValue, daysToBucks, hoursToBucks, loginBonus, loginsBy, project, ratePerDollar } from "../engine/bucks";
+import { bucksFor, bucksValue, daysToBucks, hoursToBucks, loginBonus, loginsBy, patienceMatch, project, ratePerDollar } from "../engine/bucks";
 import type { AppState } from "../models/types";
 import { formatCount, formatUsdNumber } from "../utilities/money";
 import { SiteFooter, SiteNav } from "./home";
@@ -86,6 +86,13 @@ function Chart({ state, mode, days, span, adsPerDay }: { state: AppState; mode: 
   const n = showGoal ? Math.max(span, 1 / 72) : Math.max(1, days);
   const proj = useMemo(() => {
     if (!showGoal) return full;
+    // Ads alone finish the goal within the day: one ad every 20 minutes pays 2, so the balance climbs in steps.
+    const adsNeeded = Math.ceil(needed / BUCKS_PER_AD);
+    const adHours = AD_INTERVAL_MINUTES / 60;
+    if (n <= 1 && adsNeeded > 0 && Math.abs((adsNeeded * adHours) / 24 - n) < 1e-6) {
+      const points = Array.from({ length: adsNeeded + 1 }, (_, k) => ({ day: (k * adHours) / 24, total: Math.min(needed, k * BUCKS_PER_AD) }));
+      return { ...full, points, markers: [], daily: [], total: needed, stepped: true };
+    }
     if (n <= 1) {
       const points = Array.from({ length: 25 }, (_, i) => ({ day: (n * i) / 24, total: i === 24 ? needed : Math.min(needed, adsPerDay * ((n * i) / 24)) }));
       return { ...full, points, markers: [], daily: [], total: needed };
@@ -101,21 +108,45 @@ function Chart({ state, mode, days, span, adsPerDay }: { state: AppState; mode: 
   const top = ticks[ticks.length - 1];
 
   const H = width < 520 ? 170 : 190;
-  const m = { l: 40, r: 12, t: 8, b: 22 };
+  // Bars are centered under their day's point, so the last one needs room to the right of the line's end.
+  const m = { l: 40, r: proj.daily.length > 0 ? 36 : 12, t: 8, b: 22 };
   const iw = Math.max(1, width - m.l - m.r);
   const ih = H - m.t - m.b;
   const x = (d: number) => m.l + (d / n) * iw;
   const y = (v: number) => m.t + ih - (v / top) * ih;
 
-  const line = proj.points.map((p, i) => `${i ? "L" : "M"}${x(p.day).toFixed(1)},${y(owned + p.total).toFixed(1)}`).join(" ");
+  const stepped = "stepped" in proj && proj.stepped === true;
+  // Stepped: hold the balance flat until each ad lands, then jump.
+  const line = proj.points
+    .map((p, i) => {
+      const px = x(p.day).toFixed(1);
+      const py = y(owned + p.total).toFixed(1);
+      if (!i) return `M${px},${py}`;
+      return stepped ? `L${px},${y(owned + proj.points[i - 1].total).toFixed(1)} L${px},${py}` : `L${px},${py}`;
+    })
+    .join(" ");
   const area = `${line} L${x(n).toFixed(1)},${y(0)} L${x(0).toFixed(1)},${y(0)} Z`;
 
   const barH = 34;
+  // One width for every bar, narrow enough that the last (possibly partial) day's bar never touches the one before it.
+  const dayW = iw / n;
+  const lastFrac = Math.min(1, Math.max(0.05, n - (proj.daily.length - 1)));
+  const bw = Math.max(4, Math.min(64, dayW * 0.7, dayW * lastFrac * 0.85));
+  // The last bar also gives way to the one before it when its day is only a sliver.
+  // The goal is reached on the last bar's day; light that bar up when it takes half a day or more of collecting.
+  const finishDay = showGoal && proj.daily.length > 1 && n - (proj.daily.length - 1) >= 0.5 - 1e-9;
+  const bwLast =Math.max(2, Math.min(bw, 2 * (dayW * lastFrac - bw / 2 - 1)));
   const best = Math.max(1, ...proj.daily);
   const counts = new Map<number, number>();
   proj.daily.forEach((v) => counts.set(v, (counts.get(v) ?? 0) + 1));
   const typical = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
-  const xTicks = n <= 1 ? [0, 0.25, 0.5, 0.75, 1].map((f) => f * n) : Array.from(new Set([0, 1, 2, 3, 4].map((i) => Math.round((n * i) / 4))));
+  const rawTicks = n <= 1 ? [0, 0.25, 0.5, 0.75, 1].map((f) => f * n) : Array.from(new Set([0, 1, 2, 3, 4].map((i) => Math.round((n * i) / 4))));
+  // Drop date labels that would print on top of each other; the last one wins over its neighbour.
+  const xTicks = rawTicks.reduce<number[]>((kept, d, i) => {
+    if (!kept.length || x(d) - x(kept[kept.length - 1]) >= 56) kept.push(d);
+    else if (i === rawTicks.length - 1) kept[kept.length - 1] = d;
+    return kept;
+  }, []);
   const hp = hover === null ? null : proj.points[hover];
 
   const onMove = (clientX: number) => {
@@ -198,7 +229,7 @@ function Chart({ state, mode, days, span, adsPerDay }: { state: AppState; mode: 
             <p className="eyebrow">{hp.day === 0 ? "Today" : n <= 1 ? `In ${formatSpan(hp.day * 24)}` : `Day ${formatCount(Math.ceil(hp.day))} · ${showGoal ? dateAfter(hp.day) : shortDate(Math.ceil(hp.day) - 1)}`}</p>
             <p className="tabular mt-1 text-[15px] font-semibold text-fg">{formatCount(Math.round(owned + hp.total))}</p>
             <p className="tabular text-[11.5px] text-muted">{hp.total > 0 ? `+${formatCount(Math.round(hp.total))} earned so far` : "What you have"}</p>
-            {hp.day > 0 && Number.isInteger(hp.day) && proj.daily[hp.day - 1] !== undefined ? <p className="tabular text-[11.5px] font-semibold text-gold">+{formatCount(Math.round(proj.daily[hp.day - 1]))} that day</p> : null}
+            {hp.day > 0 && n > 1 && proj.daily[Math.ceil(hp.day - 1e-9) - 1] !== undefined ? <p className="tabular text-[11.5px] font-semibold text-gold">+{formatCount(Math.round(proj.daily[Math.ceil(hp.day - 1e-9) - 1]))} that day</p> : null}
           </div>
         ) : null}
       </div>
@@ -207,10 +238,30 @@ function Chart({ state, mode, days, span, adsPerDay }: { state: AppState; mode: 
         <svg width={width} height={barH + 2} className="mt-2 block" role="img" aria-label="Atlas Bucks earned each day">
           {proj.daily.map((v, i) => {
             const day = i + 1;
-            const bw = Math.max(1, (iw / n) * 0.7 * Math.min(1, n - (day - 1)));
+            // Each bar is centered under its day's point on the line (the end of that day); the last day can be partial and ends at the goal.
             const h = Math.max(2, (v / best) * barH);
-            const active = hp?.day === day;
-            return <rect key={day} x={x(day - 1) + (iw / n - bw) / 2} y={barH - h + 2} width={bw} height={h} rx={Math.min(2, bw / 2)} fill="var(--c-gold)" fillOpacity={active ? 1 : v > typical ? 0.9 : 0.35} />;
+            // The last point sits at a part-day (the goal), so match by the day it falls in, not by an exact whole day.
+            const active = hp !== null && hp.day > 0 && Math.ceil(hp.day - 1e-9) === day;
+            const isLast = day === proj.daily.length && proj.daily.length > 1;
+            // A last day that is only a sliver of a day sits on top of the bar before it: leave it out (the hover readout still has it).
+            if (isLast && dayW * (n - (day - 1)) < bw / 2 + 3) return null;
+            const w = isLast ? bwLast : bw;
+            const finish = isLast && finishDay;
+            return (
+              <rect
+                key={day}
+                x={x(Math.min(day, n)) - w / 2}
+                y={barH - h + 2}
+                width={w}
+                height={h}
+                rx={Math.min(2, w / 2)}
+                fill="var(--c-gold)"
+                fillOpacity={active || finish ? 1 : v > typical ? 0.9 : 0.35}
+                stroke={finish ? "var(--c-fg)" : "none"}
+                strokeOpacity={0.55}
+                strokeWidth={finish ? 1.5 : 0}
+              />
+            );
           })}
         </svg>
       ) : null}
@@ -235,6 +286,7 @@ function Chart({ state, mode, days, span, adsPerDay }: { state: AppState; mode: 
         {proj.daily.length > 0 ? (
           <span>
             Bars: earned each day · most days {formatCount(Math.round(typical))}, best {formatCount(Math.round(best))}
+            {finishDay ? " · outlined bar: the day you reach it" : ""}
           </span>
         ) : null}
       </div>
@@ -343,6 +395,39 @@ function TimeStrip({ eta, hours }: { eta: Date; hours: number }) {
         <p className="mt-0.5 text-[11px] text-subtle">Your collection time can be any time that day</p>
       </div>
     </div>
+  );
+}
+
+const packMoney = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
+
+/** "Your patience just saved you $X": the pack the goal would have cost, crossed out. A quiet section under the result, with room below for the follow-up variants. */
+function PatienceCard({ state }: { state: AppState }) {
+  const match = useMemo(() => patienceMatch(state.bucksGoal), [state.bucksGoal]);
+  const out = outcome(state, "goal", 0);
+  if (!match || out.needed === 0) return null;
+  const { pack, count, saved } = match;
+  const detail = `${count > 1 ? `${formatCount(count)} × the ${formatCount(pack.bucks)} AB pack` : `The ${formatCount(pack.bucks)} AB pack`}, earned free in ${dayWord(Math.max(1, out.days))}`;
+  return (
+    <section className="panel animate-fade-in" aria-label={`Your patience just saved you ${packMoney(saved)}!`}>
+      <div className="flex items-center gap-4 px-5 py-5 sm:gap-6 sm:px-6">
+        <div className="patience-pack" aria-hidden="true">
+          <span className="tabular text-[15px] font-semibold leading-none tracking-[-0.02em] text-muted">{formatCount(pack.bucks)}</span>
+          <span className="eyebrow mt-1">AB</span>
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="patience-x" fill="none" strokeLinecap="round">
+            <path pathLength="1" d="M8 8 L92 92" />
+            <path pathLength="1" d="M92 8 L8 92" style={{ animationDelay: "0.5s" }} />
+          </svg>
+        </div>
+        <div className="min-w-0">
+          <p className="text-[13px] leading-snug text-muted sm:text-[14px]">Your patience just saved you</p>
+          <p key={saved} className="animate-num tabular mt-0.5 text-[34px] font-semibold leading-none tracking-[-0.045em] text-gold sm:text-[44px]">
+            {packMoney(saved)}!
+          </p>
+          <p className="mt-2 text-[12px] leading-snug text-subtle">{detail}</p>
+        </div>
+      </div>
+      {/* Follow-ups go here: with and without conversion, and the "what you could have bought" line. */}
+    </section>
   );
 }
 
@@ -858,6 +943,11 @@ export function BucksPage({ state, set, dark, onToggleTheme }: { state: AppState
             <div className="order-1">
               <Result state={state} mode={mode} periodDays={periodDays} />
             </div>
+            {mode === "goal" ? (
+              <div className="order-1 lg:mt-6">
+                <PatienceCard state={state} />
+              </div>
+            ) : null}
             {SHOW_SAVING ? (
               <div className="order-3 lg:mt-6">
                 <Saving state={state} mode={mode} periodDays={periodDays} />

@@ -1,6 +1,6 @@
 /* Calculation tests. Run with `npm run verify`. Amounts worked out by hand are in the comments. */
 import { PASSPORT_TIERS, US_BOOST_TIERS, type ParcelId } from "../src/config/game";
-import { bucksFor, daysToBucks, hoursToBucks, loginBonus, loginsBy, project } from "../src/engine/bucks";
+import { bucksFor, daysToBucks, hoursToBucks, loginBonus, loginsBy, patienceMatch, project } from "../src/engine/bucks";
 import { calculate, currentMonthDays, daysToReach } from "../src/engine";
 import { boostTierFor, resolveRegularBoost } from "../src/engine/boost";
 import { passportPercent } from "../src/engine/passport";
@@ -274,6 +274,24 @@ check("project 2 days from day 29", project(2, 29, false, 144, 1).total, 144 * 2
     }
   }
   check("days, hours and projection agree", bad.slice(0, 400), "");
+}
+
+{
+  // Patience campaign: nearest pack by Atlas Bucks, ties to the larger pack, stacked past the biggest pack.
+  const pick = (goal: number) => {
+    const m = patienceMatch(goal);
+    return m && [m.pack.bucks, m.count, m.saved];
+  };
+  check("patience: no goal", pick(0), null);
+  check("patience: under half the smallest pack", pick(54), null);
+  check("patience: half the smallest pack", pick(55), [110, 1, 4.99]);
+  check("patience: 100 AB", pick(100), [110, 1, 4.99]);
+  check("patience: between packs, nearer the lower", pick(1_500), [990, 1, 39.99]);
+  check("patience: between packs, nearer the higher", pick(2_000), [2_550, 1, 99.99]);
+  check("patience: exact midpoint goes up", pick(550), [990, 1, 39.99]);
+  check("patience: 12,900 AB", pick(12_900), [12_900, 1, 499.99]);
+  check("patience: the biggest pack", pick(290_000), [290_000, 1, 9_999.99]);
+  check("patience: past the biggest pack", pick(600_000), [290_000, 2, 19_999.98]);
 }
 
 console.log(`${passes} passed, ${failures} failed`);

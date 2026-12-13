@@ -89,6 +89,25 @@ export const LOGIN_MILESTONES: { day: number; free: number; explorer: number }[]
 export const BUCKS_RATE = { base: 25, monthEnd: 33, december: 40 } as const;
 export const MAX_BUCKS_GOAL = 1_000_000;
 
+export interface BucksPack {
+  bucks: number;
+  /** Price in US dollars. */
+  price: number;
+}
+
+/** Atlas Bucks packs sold on the Atlas Earth website (the in-app store sells different amounts), smallest first. */
+export const BUCKS_PACKS: BucksPack[] = [
+  { bucks: 110, price: 4.99 },
+  { bucks: 990, price: 39.99 },
+  { bucks: 2_550, price: 99.99 },
+  { bucks: 5_150, price: 199.99 },
+  { bucks: 12_900, price: 499.99 },
+  { bucks: 26_000, price: 999.99 },
+  { bucks: 54_000, price: 1_999 },
+  { bucks: 140_000, price: 4_999.99 },
+  { bucks: 290_000, price: 9_999.99 },
+];
+
 export const DEFAULTS = {
   /** Hours a day the player watches the Atlas Bucks ad whenever it is available. */
   bucksHoursPerDay: 24,
