@@ -3,7 +3,7 @@ import { CalendarDays, Check, Coins, Gift, Info, Plus, Rocket, Undo2 } from "luc
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AD_INTERVAL_MINUTES, BUCKS_PER_AD, BUCKS_RATE, LOGIN_BASE, LOGIN_CYCLE_DAYS, LOGIN_MILESTONES, MAX_BUCKS_GOAL } from "../config/game";
 import { AVG_MONTH_DAYS, MONTH_DAYS } from "../engine";
-import { bucksFor, bucksValue, daysToBucks, hoursToBucks, loginBonus, project, ratePerDollar } from "../engine/bucks";
+import { bucksFor, bucksValue, daysToBucks, hoursToBucks, loginBonus, loginsBy, project, ratePerDollar } from "../engine/bucks";
 import type { AppState } from "../models/types";
 import { formatCount, formatUsdNumber } from "../utilities/money";
 import { SiteFooter, SiteNav } from "./home";
@@ -87,7 +87,8 @@ function Chart({ state, mode, days, span, adsPerDay }: { state: AppState; mode: 
   const proj = useMemo(() => {
     if (!showGoal) return full;
     if (n <= 1) {
-      const points = Array.from({ length: 25 }, (_, i) => ({ day: (n * i) / 24, total: i === 24 ? needed : Math.min(needed, adsPerDay * ((n * i) / 24)) }));
+      const login = loginBonus(state.loginDay, state.explorerClub);
+      const points = Array.from({ length: 25 }, (_, i) => ({ day: (n * i) / 24, total: i === 24 ? needed : Math.min(needed, login + adsPerDay * ((n * i) / 24)) }));
       return { ...full, points, markers: [], daily: [], total: needed };
     }
     const points = full.points.filter((p) => p.day < n);
@@ -353,7 +354,7 @@ function Result({ state, mode, periodDays }: { state: AppState; mode: Mode; peri
   // The finish time is fixed when the plan is set (or changed), so it holds still while the clock ticks.
   const eta = useMemo(() => {
     // Within one day's ads the wait is simply one ad every 20 minutes; longer plans spread the ads across each day.
-    const adsNeeded = Math.ceil(out.needed / BUCKS_PER_AD);
+    const adsNeeded = Math.max(0, Math.ceil((out.needed - loginBonus(state.loginDay, state.explorerClub)) / BUCKS_PER_AD));
     const hours = adsNeeded <= bucksFor(state.bucksHoursPerDay, MONTH_DAYS).adsPerDay ? (adsNeeded * AD_INTERVAL_MINUTES) / 60 : hoursToBucks(out.needed, state.loginDay, state.explorerClub, adsPerDay);
     return new Date(Date.now() + hours * 3_600_000);
   }, [out.needed, state.loginDay, state.explorerClub, adsPerDay]);
@@ -377,10 +378,11 @@ function Result({ state, mode, periodDays }: { state: AppState; mode: Mode; peri
   const adsPerDayCount = bucksFor(state.bucksHoursPerDay, MONTH_DAYS).adsPerDay;
   // Goal mode stops at the goal, which can be part-way through a day: count only the ads watched until then.
   const goalMode = mode === "goal";
-  const adsToWatch = goalMode ? Math.min(Math.ceil(out.needed / BUCKS_PER_AD), Math.ceil((etaHours / 24) * adsPerDayCount - 1e-9)) : adsPerDayCount * days;
-  const adsBucks = adsToWatch * BUCKS_PER_AD;
-  const shownAds = goalMode ? adsBucks : proj.ads;
-  const shownLogin = goalMode ? Math.max(0, out.needed - adsBucks) : proj.login;
+  // Logins that land before the goal is reached cover part of it; ads (2 each) cover the rest.
+  const goalLogin = goalMode ? Math.min(out.needed, loginsBy(etaHours, state.loginDay, state.explorerClub)) : 0;
+  const adsToWatch = goalMode ? Math.ceil((out.needed - goalLogin) / BUCKS_PER_AD) : adsPerDayCount * days;
+  const shownAds = goalMode ? out.needed - goalLogin : proj.ads;
+  const shownLogin = goalMode ? goalLogin : proj.login;
   const overGoal = Math.max(0, shownAds + shownLogin - out.needed);
   const bigDays = proj.markers.length;
   const bigExtra = proj.markers.reduce((sum, mk) => sum + mk.bucks - LOGIN_BASE[state.explorerClub ? "explorer" : "free"], 0);
@@ -388,7 +390,7 @@ function Result({ state, mode, periodDays }: { state: AppState; mode: Mode; peri
     mode === "goal"
       ? [
           { label: "Still needed", value: formatCount(out.needed), sub: `${formatCount(state.bucksGoal)} goal − ${formatCount(state.bucksOwned)} you have` },
-          { label: "Ads to watch", value: formatCount(adsToWatch), sub: `${formatCount(adsToWatch * BUCKS_PER_AD)} Atlas Bucks from ads` },
+          { label: "Ads to watch", value: formatCount(adsToWatch), sub: `${formatCount(shownAds)} Atlas Bucks from ads` },
           { label: "Over the goal by", value: formatCount(overGoal), sub: "Left over once you get there" },
           { label: "Big login days", value: formatCount(bigDays), sub: bigDays ? `+${formatCount(bigExtra)} extra on those days` : "None before your goal" },
           { label: "Per week", value: formatCount(perDay * 7), sub: "At this pace" },
@@ -454,8 +456,8 @@ function Result({ state, mode, periodDays }: { state: AppState; mode: Mode; peri
           </div>
           {!done ? (
             <dl className="grid grid-cols-3 gap-x-7 border-l border-line pl-7 max-sm:border-l-0 max-sm:pl-0">
-              <Stat label="Login" value={formatCount(shownLogin)} />
-              <Stat label="Ads" value={formatCount(shownAds)} />
+              <Stat label="From login" value={formatCount(shownLogin)} />
+              <Stat label="From ads" value={formatCount(shownAds)} />
               <Stat label="Per day" value={formatCount(Math.round(proj.total / days))} />
             </dl>
           ) : null}

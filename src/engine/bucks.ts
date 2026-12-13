@@ -35,18 +35,18 @@ export interface BucksGoalResult {
 const nextCycleDay = (day: number) => (day === LOGIN_CYCLE_DAYS ? 1 : day + 1);
 
 /**
- * Walks day by day (ads + login bonus) until the goal is reached. The login day you set is today's, already
- * collected, so the first bonus counted is tomorrow's, which lands at the end of each day.
+ * Walks day by day (login bonus + ads) until the goal is reached. The login day you set is today's, not yet
+ * collected, so it counts straight away; each later day's bonus lands when that day starts.
  */
 export function daysToBucks(goal: number, startDay: number, explorer: boolean, adBucksPerDay: number): BucksGoalResult {
-  let total = 0;
-  let fromLogin = 0;
-  let days = 0;
   let cycleDay = Math.min(LOGIN_CYCLE_DAYS, Math.max(1, Math.floor(startDay)));
+  let fromLogin = loginBonus(cycleDay, explorer);
+  let total = fromLogin;
+  let days = 1;
   while (total < goal) {
-    days++;
     total += adBucksPerDay;
     if (total >= goal) break;
+    days++;
     cycleDay = nextCycleDay(cycleDay);
     const login = loginBonus(cycleDay, explorer);
     fromLogin += login;
@@ -55,14 +55,25 @@ export function daysToBucks(goal: number, startDay: number, explorer: boolean, a
   return { days, fromLogin, fromAds: days * adBucksPerDay, lastCycleDay: cycleDay };
 }
 
+/** Login bonuses received `hours` from now: today's straight away, then one as each new day starts. */
+export function loginsBy(hours: number, startDay: number, explorer: boolean): number {
+  let cycleDay = Math.min(LOGIN_CYCLE_DAYS, Math.max(1, Math.floor(startDay)));
+  let sum = 0;
+  for (let t = 0; t <= hours + 1e-9; t += 24) {
+    sum += loginBonus(cycleDay, explorer);
+    cycleDay = nextCycleDay(cycleDay);
+  }
+  return sum;
+}
+
 /**
- * Hours from now until the goal is reached. Today's login is already collected: ads add up evenly across each
- * day, and the next day's login bonus lands when that day starts.
+ * Hours from now until the goal is reached. Today's login counts straight away; ads then add up evenly
+ * across each day, and the next day's login bonus lands when that day starts.
  */
 export function hoursToBucks(goal: number, startDay: number, explorer: boolean, adBucksPerDay: number): number {
-  let total = 0;
-  let hours = 0;
   let cycleDay = Math.min(LOGIN_CYCLE_DAYS, Math.max(1, Math.floor(startDay)));
+  let total = loginBonus(cycleDay, explorer);
+  let hours = 0;
   while (total < goal) {
     if (adBucksPerDay > 0 && total + adBucksPerDay >= goal) return hours + ((goal - total) / adBucksPerDay) * 24;
     total += adBucksPerDay;
@@ -133,13 +144,13 @@ export function project(days: number, startDay: number, explorer: boolean, adBuc
   let login = 0;
   let total = 0;
   for (let day = 1; day <= days; day++) {
-    cycleDay = cycleDay === LOGIN_CYCLE_DAYS ? 1 : cycleDay + 1;
     const bonus = loginBonus(cycleDay, explorer);
     login += bonus;
     total += bonus + adBucksPerDay;
     if (days <= 400) daily.push(bonus + adBucksPerDay);
     if (LOGIN_MILESTONES.some((m) => m.day === cycleDay) && markers.length < 30) markers.push({ day, total, bucks: bonus });
     if (day % step === 0 || day === days) points.push({ day, total });
+    cycleDay = cycleDay === LOGIN_CYCLE_DAYS ? 1 : cycleDay + 1;
   }
   return { points, markers, daily, login, ads: days * adBucksPerDay, total };
 }
