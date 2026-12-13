@@ -35,8 +35,8 @@ const SPAN_WORDS: Record<SpanId, string> = { hour: "every hour of the event", da
 
 function Metric({ label, value, tone, className }: { label: string; value: ReactNode; tone?: boolean; className?: string }) {
   return (
-    <div className={cx("min-w-0 rounded-[6px] bg-inset px-4 py-3 shadow-[inset_0_0_0_1px_var(--c-line)]", className)}>
-      <p className="eyebrow truncate">{label}</p>
+    <div className={cx("min-w-0 rounded-[10px] bg-inset px-3.5 py-3.5 shadow-[inset_0_0_0_1px_var(--c-line)]", className)}>
+      <p className="eyebrow">{label}</p>
       <p className={cx("mt-1.5 truncate text-[16px] font-semibold tracking-[-0.02em]", tone ? "tone-text" : "text-fg")}>
         {typeof value === "string" ? <Amount value={value} /> : value}
       </p>
@@ -70,9 +70,9 @@ function Hero({
 
   return (
     <section ref={heroRef} className={cx("panel hero animate-fade-in", srbMode ? "tone-srb" : "tone-normal")}>
-      <div className="relative z-10 p-5 sm:p-7">
+      <div className="relative z-10 p-5 sm:p-9">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="inline-flex items-center gap-2 rounded-[4px] bg-elevated py-1 pl-2.5 pr-3 text-[12px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)]">
+          <p className="inline-flex items-center gap-2 rounded-full bg-elevated py-1 pl-2.5 pr-3.5 text-[12px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)]">
             <span className="live-dot" />
             {srbMode ? "Super Rent Boost running" : boostOn ? "Boost running" : "Your rent"}
           </p>
@@ -102,7 +102,7 @@ function Hero({
 
         <div className="mt-8 sm:mt-11">
           <p className="eyebrow">{srbMode ? "Earned during the event" : "Estimated rent"}</p>
-          <p key={value.toString()} className="animate-num mt-2 break-all text-[44px] font-semibold leading-[1] tracking-[-0.045em] text-fg sm:text-[68px]">
+          <p key={value.toString()} className="animate-num mt-2 break-all text-[44px] font-semibold leading-[1] tracking-[-0.045em] text-fg sm:text-[84px]">
             <Amount value={money(value)} prefixClass="mr-[0.06em] inline-block -translate-y-[0.42em] text-[0.46em] font-medium tracking-normal text-muted" dimClass="text-subtle" />
           </p>
           <p className="mt-3 text-[13.5px] text-muted">
@@ -312,7 +312,7 @@ function GoalsBlock({ r }: { r: Results }) {
         )
       }
     >
-      <div className="mx-3 mb-3 overflow-hidden rounded-[8px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)]">
+      <div className="mx-3 mb-3 overflow-hidden rounded-[10px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)]">
         <div className="grid gap-5 p-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-8 sm:p-5">
           <div>
             <p className="eyebrow">Your goal</p>
@@ -434,7 +434,7 @@ function SrbBreakdown({ r, span, setSpan }: { r: Results; span: SpanId; setSpan:
 
 function RatesLink() {
   return (
-    <a href={RATES_URL} className="panel group flex items-center justify-between gap-4 p-5 transition-transform hover:-translate-y-0.5">
+    <a href={RATES_URL} className="panel group flex items-center justify-between gap-4 p-5 sm:p-6 transition-transform hover:-translate-y-0.5">
       <span className="flex items-center gap-3">
         <span className="grid size-8 shrink-0 place-items-center rounded-[6px] bg-elevated text-muted shadow-[inset_0_0_0_1px_var(--c-line)]">
           <BookOpen className="size-[15px]" strokeWidth={1.75} />
@@ -471,13 +471,13 @@ function HowItWorks({ state, r }: { state: AppState; r: Results }) {
 
   return (
     <details className="panel group animate-fade-in">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4.5 sm:px-6 [&::-webkit-details-marker]:hidden">
         <span className="text-[14px] font-semibold tracking-[-0.01em] text-fg">How it's worked out</span>
         <span className="grid size-7 place-items-center rounded-[5px] bg-elevated shadow-[inset_0_0_0_1px_var(--c-line)]">
           <ChevronDown className="size-3.5 text-muted transition-transform duration-300 group-open:rotate-180" />
         </span>
       </summary>
-      <ul className="space-y-2 px-5 pb-5 text-[12.5px] leading-relaxed text-muted">
+      <ul className="space-y-2.5 px-5 pb-6 text-[13px] sm:px-6 leading-relaxed text-muted">
         {lines.map((line) => (
           <li key={line} className="flex gap-2.5">
             <span className="mt-[7px] size-1 shrink-0 rounded-none bg-[var(--c-accent)]" />
@@ -515,28 +515,28 @@ export default function App() {
     <div className="min-h-screen">
       <SiteNav page="calculator" dark={dark} onToggleTheme={toggleTheme} />
 
-      <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-6 sm:px-6 sm:pt-10 lg:pb-20">
-        <div className="mb-6 flex animate-fade-in items-end justify-between gap-4 sm:mb-8">
+      <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-8 sm:px-6 sm:pt-14 lg:pb-20">
+        <div className="mb-8 flex animate-fade-in items-end justify-between gap-4 sm:mb-10">
           <div>
-          <p className="eyebrow">Calculator</p>
-          <h1 className="mt-2.5 text-[26px] font-semibold leading-[1.08] tracking-[-0.04em] text-fg sm:text-[36px]">
-            Run your numbers<span className="text-[var(--c-accent)]">.</span>
-          </h1>
-          <p className="mt-2.5 hidden max-w-[560px] text-[14.5px] leading-relaxed text-muted sm:block">
-            Every figure updates as you type and is saved on this device.
-          </p>
+            <p className="eyebrow inline-flex items-center gap-2">
+              <span className="live-dot tone-normal" /> Rent calculator
+            </p>
+            <h1 className="mt-3 text-[30px] font-semibold leading-[1.02] tracking-[-0.05em] text-fg sm:text-[48px]">
+              Run your numbers<span className="text-[var(--c-accent)]">.</span>
+            </h1>
+            <p className="mt-3 hidden max-w-[560px] text-[15px] leading-relaxed text-muted sm:block">Every figure updates as you type and is saved on this device.</p>
           </div>
           <button
             type="button"
             onClick={() => {
               if (window.confirm("Reset all parcels, badges and boost settings to the defaults?")) set({ ...createDefaultState(), theme: state.theme });
             }}
-            className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[6px] bg-elevated px-3 text-[12.5px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg"
+            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-elevated px-4 text-[12.5px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg"
           >
             <RotateCcw className="size-3.5" /> Reset
           </button>
         </div>
-        <div className="grid gap-4 lg:grid-cols-[400px_minmax(0,1fr)] lg:items-start lg:gap-5">
+        <div className="grid gap-4 lg:grid-cols-[400px_minmax(0,1fr)] lg:items-start lg:gap-6">
           {/* Phones: the answer first, then the three input steps, then the breakdown. Desktop: inputs on the left. */}
           <div className="contents lg:col-start-2 lg:row-start-1 lg:block lg:space-y-5">
             <div className="order-1">

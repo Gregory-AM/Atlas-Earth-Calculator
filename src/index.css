@@ -111,6 +111,16 @@
   color-scheme: light;
 }
 
+/* The Atlas Bucks page glows amber instead of green. */
+body.bucks-page {
+  --c-glow-1: rgba(246, 176, 70, 0.16);
+  --c-glow-2: rgba(243, 140, 75, 0.08);
+}
+[data-theme="light"] body.bucks-page {
+  --c-glow-1: rgba(245, 158, 11, 0.13);
+  --c-glow-2: rgba(251, 146, 60, 0.09);
+}
+
 @theme inline {
   --color-canvas: var(--c-canvas);
   --color-surface: var(--c-surface);

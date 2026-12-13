@@ -1,5 +1,5 @@
 /** The Atlas Bucks planner: work out what you will earn or when you reach a goal, log what you earn, and see what would get you there sooner. */
-import { CalendarDays, Check, Coins, Gift, Info, Plus, Rocket, Undo2 } from "lucide-react";
+import { Check, Coins, Gift, Info, Plus, Rocket, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AD_INTERVAL_MINUTES, BUCKS_PER_AD, BUCKS_RATE, LOGIN_BASE, LOGIN_CYCLE_DAYS, LOGIN_MILESTONES, MAX_BUCKS_GOAL } from "../config/game";
 import { AVG_MONTH_DAYS, MONTH_DAYS } from "../engine";
@@ -408,7 +408,7 @@ function Result({ state, mode, periodDays }: { state: AppState; mode: Mode; peri
         ];
 
   return (
-    <section className="panel tone-srb animate-fade-in">
+    <section className="panel hero tone-srb animate-fade-in">
       <div className="p-5 sm:p-6">
         <p className="mb-5 flex items-start gap-2 text-[12.5px] leading-relaxed text-muted">
           <Info className="mt-0.5 size-3.5 shrink-0 text-gold" />
@@ -451,7 +451,7 @@ function Result({ state, mode, periodDays }: { state: AppState; mode: Mode; peri
         <div className={cx("flex flex-wrap items-end justify-between gap-x-8 gap-y-5", done && "hidden")}>
           <div className="min-w-0">
             <p className="eyebrow">{eyebrow}</p>
-            <p key={`${mode}-${headline}`} className="animate-num tabular mt-2 text-[48px] font-semibold leading-none tracking-[-0.05em] text-fg sm:text-[60px]">
+            <p key={`${mode}-${headline}`} className="animate-num tabular tone-text mt-2 pb-1 text-[52px] font-semibold leading-none tracking-[-0.055em] sm:text-[68px]">
               {headline}
             </p>
             <p className="mt-2.5 text-[13px] leading-snug text-muted">{foot}</p>
@@ -534,6 +534,9 @@ function PlanPanel({ state, set, mode, periodDays, setPeriodDays }: { state: App
   // The login day set is today's, already collected, so the button logs the next day's bonus.
   const nextDay = state.loginDay === LOGIN_CYCLE_DAYS ? 1 : state.loginDay + 1;
   const daily = loginBonus(nextDay, state.explorerClub);
+  const baseOutcome = outcome(state, mode, periodDays);
+  const withExplorer = outcome(state, mode, periodDays, { explorer: true });
+  const explorerGain = mode === "goal" ? baseOutcome.days - withExplorer.days : withExplorer.earned - baseOutcome.earned;
   const apply = (changes: Partial<AppState>) => {
     setHistory((h) => [...h.slice(-49), { bucksOwned: state.bucksOwned, loginDay: state.loginDay }]);
     set(changes);
@@ -575,6 +578,25 @@ function PlanPanel({ state, set, mode, periodDays, setPeriodDays }: { state: App
           />
         </div>
       </div>
+
+      {!state.explorerClub && explorerGain > 0 ? (
+        <div className="border-t border-line px-4 py-3.5 sm:px-5">
+          <button
+            type="button"
+            onClick={() => set({ explorerClub: true })}
+            className="group flex w-full items-center gap-3 rounded-[8px] bg-gold-soft px-3 py-2.5 text-left shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_35%,transparent)] transition-all hover:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_60%,transparent)] focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
+          >
+            <span className="grid size-8 shrink-0 place-items-center rounded-[7px] bg-gold/15 text-gold">
+              <Gift className="size-4" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[13px] font-semibold leading-tight tracking-[-0.015em] text-fg">Join Explorer Club</span>
+              <span className="mt-0.5 block truncate text-[11px] text-muted">{LOGIN_BASE.explorer} a day login · tap to see it</span>
+            </span>
+            <Chip tone="gold">{mode === "goal" ? `${formatCount(explorerGain)} ${explorerGain === 1 ? "day" : "days"} sooner` : `+${formatCount(explorerGain)}`}</Chip>
+          </button>
+        </div>
+      ) : null}
 
       <div className="border-t border-line p-4 sm:p-5">
         <Segmented
@@ -689,60 +711,106 @@ function Saving({ state, mode, periodDays }: { state: AppState; mode: Mode; peri
   );
 }
 
+/** Three ways to get there sooner, as side-by-side tiles. */
 function Levers({ state, mode, periodDays }: { state: AppState; mode: Mode; periodDays: number }) {
   const base = outcome(state, mode, periodDays);
-  const options: { title: string; sub: string; result: ReturnType<typeof outcome> }[] = [];
-  if (state.bucksHoursPerDay < 24) options.push({ title: "Watch every ad", sub: "24 h a day, 72 ads", result: outcome(state, mode, periodDays, { hours: 24 }) });
-  if (state.bucksHoursPerDay <= 22) options.push({ title: "Two more hours a day", sub: `${state.bucksHoursPerDay + 2} h, 6 more ads`, result: outcome(state, mode, periodDays, { hours: state.bucksHoursPerDay + 2 }) });
-  if (!state.explorerClub) options.push({ title: "Join Explorer Club", sub: `${LOGIN_BASE.explorer} a day login`, result: outcome(state, mode, periodDays, { explorer: true }) });
+  const options: { title: string; sub: string; icon: ReactNode; result: ReturnType<typeof outcome> }[] = [];
+  if (state.bucksHoursPerDay < 24) options.push({ title: "Watch every ad", sub: "24 h a day · 72 ads", icon: <Rocket className="size-4" />, result: outcome(state, mode, periodDays, { hours: 24 }) });
+  if (state.bucksHoursPerDay <= 22) options.push({ title: "Two more hours a day", sub: `${state.bucksHoursPerDay + 2} h · 6 more ads`, icon: <Plus className="size-4" />, result: outcome(state, mode, periodDays, { hours: state.bucksHoursPerDay + 2 }) });
   const gain = (r: ReturnType<typeof outcome>) => (mode === "goal" ? base.days - r.days : r.earned - base.earned);
   const rows = options.map((o) => ({ ...o, gain: gain(o.result) })).filter((o) => o.gain > 0);
   const hidden = mode === "goal" && base.needed === 0;
+  if (hidden || rows.length === 0) return null;
   return (
-    <section className="panel animate-fade-in">
-      <div className="flex items-center gap-2.5 px-5 pb-3 pt-4">
-        <Rocket className="size-4 text-gold" />
-        <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-fg">Do better</h2>
+    <section className="order-3 animate-fade-in lg:mt-6">
+      <div className="mb-3 flex items-end justify-between gap-3">
+        <div>
+          <p className="eyebrow">Speed it up</p>
+          <h2 className="mt-1 text-[16px] font-semibold tracking-[-0.025em] text-fg">What would get you there sooner</h2>
+        </div>
       </div>
-      <div className="px-2 pb-2">
-        {hidden || rows.length === 0 ? (
-          <p className="px-3 pb-3 text-[12.5px] text-muted">{hidden ? "You have reached your goal." : "You are already getting the most you can. Log in every day."}</p>
-        ) : (
-          rows.map((o) => (
-            <div key={o.title} className="flex items-center justify-between gap-3 rounded-[6px] px-3 py-2.5 hover:bg-elevated">
-              <div className="min-w-0">
-                <p className="text-[13px] font-medium leading-tight text-fg">{o.title}</p>
-                <p className="mt-0.5 truncate text-[11px] text-subtle">{o.sub}</p>
-              </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {rows.map((o) => (
+          <div key={o.title} className="panel group p-4 transition-transform duration-200 hover:-translate-y-0.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="grid size-8 place-items-center rounded-[7px] bg-gold-soft text-gold">{o.icon}</span>
               <Chip tone="gold">{mode === "goal" ? `${formatCount(o.gain)} ${o.gain === 1 ? "day" : "days"} sooner` : `+${formatCount(o.gain)}`}</Chip>
             </div>
-          ))
-        )}
+            <p className="mt-3 text-[14px] font-semibold leading-tight tracking-[-0.02em] text-fg">{o.title}</p>
+            <p className="mt-1 text-[11.5px] text-subtle">{o.sub}</p>
+          </div>
+        ))}
       </div>
     </section>
   );
 }
 
-function Schedule({ state }: { state: AppState }) {
+/** Where you are in the 90-day login cycle, and the big days still to come. */
+function LoginCycle({ state }: { state: AppState }) {
   const explorer = state.explorerClub;
+  const day = state.loginDay;
+  const pct = (d: number) => `${(d / LOGIN_CYCLE_DAYS) * 100}%`;
+  // The next big day after the one already collected today.
+  let next: { day: number; bucks: number; inDays: number } | null = null;
+  for (let k = 1; k <= LOGIN_CYCLE_DAYS && !next; k++) {
+    const d = ((day - 1 + k) % LOGIN_CYCLE_DAYS) + 1;
+    const m = LOGIN_MILESTONES.find((x) => x.day === d);
+    if (m) next = { day: d, bucks: explorer ? m.explorer : m.free, inDays: k };
+  }
   return (
-    <section className="panel animate-fade-in">
-      <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-4">
-        <div className="flex items-center gap-2.5">
-          <CalendarDays className="size-4 text-gold" />
-          <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-fg">Login bonus days</h2>
+    <section className="panel animate-fade-in p-5 sm:p-6">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div>
+          <p className="eyebrow">Login bonus</p>
+          <h2 className="mt-1 text-[16px] font-semibold tracking-[-0.025em] text-fg">
+            Day {day} of {LOGIN_CYCLE_DAYS} <span className="font-normal text-muted">· collected today</span>
+          </h2>
         </div>
-        <span className="text-[11px] text-subtle">Other days {formatCount(LOGIN_BASE[explorer ? "explorer" : "free"])}</span>
-      </div>
-      <div className="px-2 pb-2">
-        {LOGIN_MILESTONES.map((m) => (
-          <div key={m.day} className="flex items-center justify-between gap-3 rounded-[6px] px-3 py-2 hover:bg-elevated">
-            <p className="text-[13px] font-medium text-fg">Day {m.day}</p>
-            <Chip tone={m.day === state.loginDay ? "accent" : "gold"}>{formatCount(explorer ? m.explorer : m.free)}</Chip>
+        {next ? (
+          <div className="text-right">
+            <p className="eyebrow">Next big day</p>
+            <p className="tabular mt-1 text-[14px] font-semibold text-gold">
+              Day {next.day} · +{formatCount(next.bucks)}
+            </p>
+            <p className="text-[11.5px] text-subtle">
+              {next.inDays === 1 ? "Tomorrow" : `In ${formatCount(next.inDays)} days`} · {dateIn(next.inDays)}
+            </p>
           </div>
-        ))}
-        <p className="px-3 pb-2 pt-1 text-[11px] text-subtle">The {LOGIN_CYCLE_DAYS}-day cycle then starts over.</p>
+        ) : null}
       </div>
+
+      <div className="relative mt-6 h-6">
+        <div className="absolute inset-x-0 top-1/2 h-[5px] -translate-y-1/2 rounded-full bg-inset shadow-[inset_0_0_0_1px_var(--c-line)]" />
+        <div className="absolute left-0 top-1/2 h-[5px] -translate-y-1/2 rounded-full bg-gradient-to-r from-[var(--c-gold-2)] to-[var(--c-gold)]" style={{ width: pct(day) }} />
+        {LOGIN_MILESTONES.map((m) => {
+          const reached = m.day <= day;
+          const isNext = next?.day === m.day;
+          return (
+            <span
+              key={m.day}
+              className={cx("absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2", reached ? "border-gold bg-gold" : isNext ? "border-gold bg-surface-solid shadow-[0_0_0_4px_var(--c-gold-soft)]" : "border-line-strong bg-surface-solid")}
+              style={{ left: pct(m.day) }}
+            />
+          );
+        })}
+        <span className="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface-solid bg-accent shadow-[0_0_0_3px_var(--c-accent-soft)]" style={{ left: pct(day) }} />
+      </div>
+
+      <div className="mt-5 grid grid-cols-5 gap-2">
+        {LOGIN_MILESTONES.map((m) => {
+          const reached = m.day <= day;
+          const isNext = next?.day === m.day;
+          return (
+            <div key={m.day} className={cx("rounded-[8px] px-2 py-2.5 text-center shadow-[inset_0_0_0_1px_var(--c-line)]", isNext ? "bg-gold-soft shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_45%,transparent)]" : "bg-inset", reached && "opacity-55")}>
+              <p className="eyebrow">Day {m.day}</p>
+              <p className={cx("tabular mt-1 text-[15px] font-semibold tracking-[-0.02em]", isNext ? "text-gold" : "text-fg")}>{formatCount(explorer ? m.explorer : m.free)}</p>
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-3 text-[11.5px] text-subtle">
+        Every other day pays {formatCount(LOGIN_BASE[explorer ? "explorer" : "free"])}. After day {LOGIN_CYCLE_DAYS} the cycle starts over.
+      </p>
     </section>
   );
 }
@@ -752,16 +820,24 @@ function Schedule({ state }: { state: AppState }) {
 export function BucksPage({ state, set, dark, onToggleTheme }: { state: AppState; set: Set; dark: boolean; onToggleTheme: () => void }) {
   const [mode, setMode] = useState<Mode>("goal");
   const [periodDays, setPeriodDays] = useState(30);
+  // Tints the page background amber (see index.css) while this page is open.
+  useEffect(() => {
+    document.body.classList.add("bucks-page");
+    return () => document.body.classList.remove("bucks-page");
+  }, []);
   return (
     <div className="min-h-screen">
       <SiteNav page="bucks" dark={dark} onToggleTheme={onToggleTheme} />
-      <main className="mx-auto w-full max-w-[1120px] px-4 pb-20 pt-6 sm:px-6 sm:pt-8">
-        <div className="mb-5 flex animate-fade-in flex-wrap items-end justify-between gap-x-6 gap-y-4">
-          <div>
-            <p className="eyebrow">Atlas Bucks</p>
-            <h1 className="mt-2 text-[24px] font-semibold leading-[1.1] tracking-[-0.04em] text-fg sm:text-[30px]">
-              Know your number, then beat it<span className="text-[var(--c-accent)]">.</span>
+      <main className="mx-auto w-full max-w-[1180px] px-4 pb-24 pt-8 sm:px-6 sm:pt-12">
+        <header className="mb-8 flex animate-fade-in flex-wrap items-end justify-between gap-x-8 gap-y-5">
+          <div className="max-w-[640px]">
+            <p className="eyebrow inline-flex items-center gap-2">
+              <span className="live-dot tone-srb" /> Atlas Bucks planner
+            </p>
+            <h1 className="mt-3 text-[30px] font-semibold leading-[1.04] tracking-[-0.045em] text-fg sm:text-[44px]">
+              Know your number, then beat it<span className="text-[var(--c-gold)]">.</span>
             </h1>
+            <p className="mt-3 max-w-[520px] text-[14px] leading-relaxed text-muted">See when you reach a goal or what you will earn, count every ad and login bonus, and find what gets you there sooner.</p>
           </div>
           <Segmented
             label="What to work out"
@@ -774,22 +850,22 @@ export function BucksPage({ state, set, dark, onToggleTheme }: { state: AppState
               { value: "period", label: "Earn over time" },
             ]}
           />
-        </div>
+        </header>
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-5">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_372px] lg:items-start lg:gap-6">
           {/* Phones: answer, then your numbers, then the extras. Desktop: answer and extras on the left, your numbers on the right. */}
-          <div className="contents lg:col-start-1 lg:row-start-1 lg:block lg:space-y-5">
+          <div className="contents lg:col-start-1 lg:row-start-1 lg:block lg:space-y-6">
             <div className="order-1">
               <Result state={state} mode={mode} periodDays={periodDays} />
             </div>
             {SHOW_SAVING ? (
-              <div className="order-3 lg:mt-5">
+              <div className="order-3 lg:mt-6">
                 <Saving state={state} mode={mode} periodDays={periodDays} />
               </div>
             ) : null}
-            <div className="order-4 grid gap-4 sm:grid-cols-2 lg:mt-5 lg:gap-5">
-              <Levers state={state} mode={mode} periodDays={periodDays} />
-              <Schedule state={state} />
+            <Levers state={state} mode={mode} periodDays={periodDays} />
+            <div className="order-4 lg:mt-6">
+              <LoginCycle state={state} />
             </div>
           </div>
           <div className="order-2 lg:col-start-2 lg:row-start-1 lg:sticky lg:top-20">

@@ -31,7 +31,7 @@ export function PanelHeader({ icon, title, aside, className }: { icon?: ReactNod
 
 /** A grouped list, like a settings screen. */
 export function Group({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx("mx-3 mb-3 divide-y divide-line overflow-hidden rounded-[6px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)]", className)}>{children}</div>;
+  return <div className={cx("mx-3 mb-3 divide-y divide-line overflow-hidden rounded-[10px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)]", className)}>{children}</div>;
 }
 
 export function Row({ label, sub, leading, children, className }: { label: ReactNode; sub?: ReactNode; leading?: ReactNode; children?: ReactNode; className?: string }) {
@@ -359,16 +359,16 @@ export function Block({
 }) {
   return (
     <Panel className={cx("animate-fade-in", srb && "tone-srb", className)}>
-      <div className="flex items-start justify-between gap-3 px-5 pb-4 pt-5">
-        <div className="flex min-w-0 items-start gap-3">
+      <div className="flex items-start justify-between gap-3 px-5 pb-4 pt-5 sm:px-6 sm:pt-6">
+        <div className="flex min-w-0 items-start gap-3.5">
           {step ? (
-            <span className="tabular grid size-8 shrink-0 place-items-center rounded-[6px] bg-accent-soft font-mono text-[12.5px] font-semibold text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_28%,transparent)]">
+            <span className="tabular grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft font-mono text-[12.5px] font-semibold text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_28%,transparent)]">
               {step}
             </span>
           ) : (
             <span
               className={cx(
-                "grid size-8 shrink-0 place-items-center rounded-[6px] shadow-[inset_0_0_0_1px_var(--c-line)] [&>svg]:size-[15px] [&>svg]:stroke-[1.75]",
+                "grid size-9 shrink-0 place-items-center rounded-full shadow-[inset_0_0_0_1px_var(--c-line)] [&>svg]:size-[16px] [&>svg]:stroke-[1.75]",
                 srb ? "bg-gold-soft text-gold" : "bg-elevated text-muted",
               )}
             >
@@ -376,7 +376,7 @@ export function Block({
             </span>
           )}
           <div className="min-w-0 pt-px">
-            <h2 className="text-[14.5px] font-semibold leading-tight tracking-[-0.01em] text-fg">{title}</h2>
+            <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.02em] text-fg">{title}</h2>
             {desc ? <p className="mt-1 text-[12.5px] leading-snug text-muted">{desc}</p> : null}
           </div>
         </div>
@@ -387,7 +387,7 @@ export function Block({
   );
 }
 
-export const tileBase = "relative min-w-0 rounded-[6px] bg-inset px-3.5 py-3.5 sm:px-4 text-left shadow-[inset_0_0_0_1px_var(--c-line)]";
+export const tileBase = "relative min-w-0 rounded-[10px] bg-inset px-3.5 py-3.5 sm:px-4 text-left shadow-[inset_0_0_0_1px_var(--c-line)]";
 export const goldTile = "bg-gold-soft shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]";
 
 /** A small figure: label, value, and an optional line under it. Clickable tiles pick what the headline shows. */
