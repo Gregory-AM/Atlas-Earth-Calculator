@@ -26,14 +26,14 @@ const range = (from: number, nextFrom?: number) =>
   nextFrom === undefined ? `${formatCount(from)}+` : from === nextFrom - 1 ? formatCount(from) : `${formatCount(from)}–${formatCount(nextFrom - 1)}`;
 
 /** Highlights the section being read in the jump bar. */
-function useActiveSection() {
+function useActiveSection(offset: number) {
   const [active, setActive] = useState<string>(SECTIONS[0].id);
   useEffect(() => {
     const update = () => {
       let current: string = SECTIONS[0].id;
       for (const s of SECTIONS) {
         const el = document.getElementById(s.id);
-        if (el && el.getBoundingClientRect().top <= 190) current = s.id;
+        if (el && el.getBoundingClientRect().top <= offset + 90) current = s.id;
       }
       setActive(current);
     };
@@ -44,13 +44,28 @@ function useActiveSection() {
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
     };
-  }, []);
+  }, [offset]);
   return active;
 }
 
-function JumpBar({ active }: { active: string }) {
+/** The site header is taller on phones (page tabs sit under the bar), so stick to its real bottom edge. */
+function useHeaderHeight() {
+  const [height, setHeight] = useState(64);
+  useEffect(() => {
+    const header = document.querySelector("header.sticky");
+    if (!header) return;
+    const measure = () => setHeight(header.getBoundingClientRect().height);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
+  return height;
+}
+
+function JumpBar({ active, top }: { active: string; top: number }) {
   return (
-    <nav aria-label="Sections" className="sticky top-16 z-20 -mx-4 mt-10 bg-[color-mix(in_oklab,var(--c-canvas)_72%,transparent)] px-4 backdrop-blur-xl backdrop-saturate-150 sm:-mx-6 sm:px-6">
+    <nav aria-label="Sections" style={{ top: top - 1 }} className="sticky z-20 -mx-4 mt-10 bg-[color-mix(in_oklab,var(--c-canvas)_72%,transparent)] px-4 backdrop-blur-xl backdrop-saturate-150 sm:-mx-6 sm:px-6">
       <div className="flex gap-1.5 overflow-x-auto py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {SECTIONS.map((s, i) => (
           <a
@@ -75,7 +90,7 @@ function JumpBar({ active }: { active: string }) {
 /** One topic as a card: a numbered header with a short explanation, then the facts below. */
 function Section({ id, n, icon, title, lead, tone, children }: { id: string; n: string; icon: ReactNode; title: string; lead: ReactNode; tone?: "gold"; children: ReactNode }) {
   return (
-    <section id={id} className={cx("panel scroll-mt-36 overflow-hidden", tone === "gold" ? "tone-srb" : "tone-normal")}>
+    <section id={id} className={cx("panel scroll-mt-44 lg:scroll-mt-36 overflow-hidden", tone === "gold" ? "tone-srb" : "tone-normal")}>
       <div className="flex flex-col gap-5 border-b border-line p-5 sm:flex-row sm:items-start sm:justify-between sm:gap-10 sm:p-7">
         <div className="flex items-start gap-4">
           <IconTile tone={tone ?? "accent"}>{icon}</IconTile>
@@ -130,7 +145,8 @@ function BoostLadder({ r }: { r: Results }) {
 }
 
 export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; r: Results; dark: boolean; onToggleTheme: () => void }) {
-  const active = useActiveSection();
+  const headerHeight = useHeaderHeight();
+  const active = useActiveSection(headerHeight);
   const srb = r.srbCapped ? formatMultiplier(Number(r.srbMultiplier.toFixed(2))) : formatMultiplier(SRB_MULTIPLIER);
   const next = r.nextPassport;
   const passportFactor = String(Number((1 + r.passport / 100).toFixed(2)));
@@ -175,7 +191,7 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
           </div>
         </section>
 
-        <JumpBar active={active} />
+        <JumpBar active={active} top={headerHeight} />
 
         <div className="mt-8 space-y-6">
           <Section
