@@ -592,7 +592,7 @@ function PlanPanel({ state, set, mode, periodDays, setPeriodDays }: { state: App
             <div className="px-3.5 py-3">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-[13px] font-medium text-fg">Goal</p>
-                <Stepper label="Atlas Bucks goal" value={state.bucksGoal} onChange={(bucksGoal) => set({ bucksGoal })} min={1} max={MAX_BUCKS_GOAL} step={50} />
+                <Stepper label="Atlas Bucks goal" value={state.bucksGoal} onChange={(bucksGoal) => set({ bucksGoal })} min={1} max={MAX_BUCKS_GOAL} step={BUCKS_PER_AD} />
               </div>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {GOAL_PRESETS.map((p) => (
@@ -618,7 +618,7 @@ function PlanPanel({ state, set, mode, periodDays, setPeriodDays }: { state: App
             </div>
           )}
           <Line label="Balance" sub="Fix it if it drifts">
-            <Stepper label="Atlas Bucks you have now" value={state.bucksOwned} onChange={(bucksOwned) => set({ bucksOwned })} min={0} max={MAX_BUCKS_GOAL} step={10} />
+            <Stepper label="Atlas Bucks you have now" value={state.bucksOwned} onChange={(bucksOwned) => set({ bucksOwned })} min={0} max={MAX_BUCKS_GOAL} step={BUCKS_PER_AD} />
           </Line>
           <Line label="Ad time" sub={`${formatCount(ads.adsPerDay)} ads a day · 1 per ${AD_INTERVAL_MINUTES} min`}>
             <Stepper label="Hours a day you watch the Atlas Bucks ad" value={state.bucksHoursPerDay} onChange={(bucksHoursPerDay) => set({ bucksHoursPerDay })} min={0} max={24} decimals={1} suffix="h" />
