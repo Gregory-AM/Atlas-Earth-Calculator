@@ -413,6 +413,7 @@ function PatienceCard({ state }: { state: AppState }) {
         <div className="patience-pack" aria-hidden="true">
           <span className="tabular text-[15px] font-semibold leading-none tracking-[-0.02em] text-muted">{formatCount(pack.bucks)}</span>
           <span className="eyebrow mt-1">AB</span>
+          {count > 1 ? <span className="tabular absolute -right-2 -top-2 rounded-full bg-surface-solid px-2 py-0.5 text-[11px] font-semibold text-fg shadow-[inset_0_0_0_1px_var(--c-line-strong)]">×{formatCount(count)}</span> : null}
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="patience-x" fill="none" strokeLinecap="round">
             <path pathLength="1" d="M8 8 L92 92" />
             <path pathLength="1" d="M92 8 L8 92" style={{ animationDelay: "0.5s" }} />

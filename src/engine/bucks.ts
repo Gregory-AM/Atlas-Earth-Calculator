@@ -165,19 +165,16 @@ export interface PatienceMatch {
 
 /**
  * The pack a goal would otherwise have been bought with: the pack nearest in Atlas Bucks (a tie goes to the larger
- * pack). Under half the smallest pack there is nothing worth showing; past the biggest pack the biggest is
- * stacked, goal ÷ pack rounded to the nearest whole pack.
+ * pack). Under half the smallest pack there is nothing worth showing. The pack is counted as bought as many
+ * times as it takes to reach the goal: goal ÷ pack, rounded to the nearest whole pack, at least one.
  */
 export function patienceMatch(goal: number, packs: BucksPack[] = BUCKS_PACKS): PatienceMatch | null {
   if (!Number.isFinite(goal) || goal <= 0 || packs.length === 0) return null;
   const sorted = [...packs].sort((a, b) => a.bucks - b.bucks);
   if (goal < sorted[0].bucks / 2) return null;
-  const biggest = sorted[sorted.length - 1];
-  if (goal > biggest.bucks) {
-    const count = Math.max(1, Math.round(goal / biggest.bucks));
-    return { pack: biggest, count, saved: Math.round(biggest.price * count * 100) / 100 };
-  }
   let best = sorted[0];
   for (const p of sorted) if (Math.abs(p.bucks - goal) <= Math.abs(best.bucks - goal)) best = p;
-  return { pack: best, count: 1, saved: best.price };
+  // How many times that pack would be bought to reach the goal (500 AB is five 110 AB packs).
+  const count = Math.max(1, Math.round(goal / best.bucks));
+  return { pack: best, count, saved: Math.round(best.price * count * 100) / 100 };
 }

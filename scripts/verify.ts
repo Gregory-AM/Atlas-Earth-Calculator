@@ -286,7 +286,9 @@ check("project 2 days from day 29", project(2, 29, false, 144, 1).total, 144 * 2
   check("patience: under half the smallest pack", pick(54), null);
   check("patience: half the smallest pack", pick(55), [110, 1, 4.99]);
   check("patience: 100 AB", pick(100), [110, 1, 4.99]);
-  check("patience: between packs, nearer the lower", pick(1_500), [990, 1, 39.99]);
+  check("patience: 500 AB is five of the smallest pack", pick(500), [110, 5, 24.95]);
+  check("patience: 300 AB is three of the smallest pack", pick(300), [110, 3, 14.97]);
+  check("patience: between packs, nearer the lower, bought twice", pick(1_500), [990, 2, 79.98]);
   check("patience: between packs, nearer the higher", pick(2_000), [2_550, 1, 99.99]);
   check("patience: exact midpoint goes up", pick(550), [990, 1, 39.99]);
   check("patience: 12,900 AB", pick(12_900), [12_900, 1, 499.99]);
