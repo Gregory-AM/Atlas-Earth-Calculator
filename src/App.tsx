@@ -508,6 +508,17 @@ export default function App() {
     return () => observer.disconnect();
   }, []);
 
+  // The floating bar gives way to the footer: nothing should sit over it.
+  const [footerVisible, setFooterVisible] = useState(false);
+  useEffect(() => {
+    const footer = document.querySelector("footer");
+    if (!footer || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => setFooterVisible(entry.isIntersecting), { threshold: 0 });
+    observer.observe(footer);
+    return () => observer.disconnect();
+  }, []);
+  const barHidden = heroVisible || footerVisible;
+
   const barValue = srbMode ? r.srbNow.srb[span] : r.withBoosts[period];
   const barLabel = srbMode ? `SRB · ${SPAN_SHORT[span].toLowerCase()}` : `Per ${PERIOD_SHORT[period] === "Sec" ? "second" : PERIOD_SHORT[period].toLowerCase()}`;
 
@@ -570,12 +581,12 @@ export default function App() {
       <button
         type="button"
         onClick={() => heroRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-        aria-hidden={heroVisible}
-        tabIndex={heroVisible ? -1 : 0}
+        aria-hidden={barHidden}
+        tabIndex={barHidden ? -1 : 0}
         className={cx(
           "panel fixed inset-x-3 bottom-3 z-20 flex items-center justify-between gap-3 rounded-[10px] bg-surface-solid/90 py-2 pl-4 pr-2 text-left transition-all duration-300 lg:hidden",
           srbMode ? "tone-srb" : "tone-normal",
-          heroVisible ? "pointer-events-none translate-y-[140%] opacity-0" : "translate-y-0 opacity-100",
+          barHidden ? "pointer-events-none translate-y-[140%] opacity-0" : "translate-y-0 opacity-100",
         )}
       >
         <span className="min-w-0">
