@@ -87,8 +87,7 @@ function Chart({ state, mode, days, span, adsPerDay }: { state: AppState; mode: 
   const proj = useMemo(() => {
     if (!showGoal) return full;
     if (n <= 1) {
-      const login = loginBonus(state.loginDay, state.explorerClub);
-      const points = Array.from({ length: 25 }, (_, i) => ({ day: (n * i) / 24, total: i === 24 ? needed : Math.min(needed, login + adsPerDay * ((n * i) / 24)) }));
+      const points = Array.from({ length: 25 }, (_, i) => ({ day: (n * i) / 24, total: i === 24 ? needed : Math.min(needed, adsPerDay * ((n * i) / 24)) }));
       return { ...full, points, markers: [], daily: [], total: needed };
     }
     const points = full.points.filter((p) => p.day < n);
@@ -352,12 +351,13 @@ function Result({ state, mode, periodDays }: { state: AppState; mode: Mode; peri
   const out = outcome(state, mode, periodDays);
   useNow(); // re-renders every 20 seconds so the countdown keeps up
   // The finish time is fixed when the plan is set (or changed), so it holds still while the clock ticks.
-  const eta = useMemo(() => {
+  const plan = useMemo(() => {
     // Within one day's ads the wait is simply one ad every 20 minutes; longer plans spread the ads across each day.
-    const adsNeeded = Math.max(0, Math.ceil((out.needed - loginBonus(state.loginDay, state.explorerClub)) / BUCKS_PER_AD));
+    const adsNeeded = Math.ceil(out.needed / BUCKS_PER_AD);
     const hours = adsNeeded <= bucksFor(state.bucksHoursPerDay, MONTH_DAYS).adsPerDay ? (adsNeeded * AD_INTERVAL_MINUTES) / 60 : hoursToBucks(out.needed, state.loginDay, state.explorerClub, adsPerDay);
-    return new Date(Date.now() + hours * 3_600_000);
+    return { hours, eta: new Date(Date.now() + hours * 3_600_000) };
   }, [out.needed, state.loginDay, state.explorerClub, adsPerDay]);
+  const { eta, hours: planHours } = plan;
   const step = AD_INTERVAL_MINUTES / 60;
   const etaHours = Math.ceil(Math.max(0, (eta.getTime() - Date.now()) / 3_600_000) / step - 1e-9) * step;
   const done = mode === "goal" && out.needed === 0;
@@ -379,13 +379,15 @@ function Result({ state, mode, periodDays }: { state: AppState; mode: Mode; peri
   // Goal mode stops at the goal, which can be part-way through a day: count only the ads watched until then.
   const goalMode = mode === "goal";
   // Logins that land before the goal is reached cover part of it; ads (2 each) cover the rest.
-  const goalLogin = goalMode ? Math.min(out.needed, loginsBy(etaHours, state.loginDay, state.explorerClub)) : 0;
+  const goalLogin = goalMode ? Math.min(out.needed, loginsBy(planHours, state.loginDay, state.explorerClub)) : 0;
   const adsToWatch = goalMode ? Math.ceil((out.needed - goalLogin) / BUCKS_PER_AD) : adsPerDayCount * days;
   const shownAds = goalMode ? out.needed - goalLogin : proj.ads;
   const shownLogin = goalMode ? goalLogin : proj.login;
   const overGoal = Math.max(0, shownAds + shownLogin - out.needed);
-  const bigDays = proj.markers.length;
-  const bigExtra = proj.markers.reduce((sum, mk) => sum + mk.bucks - LOGIN_BASE[state.explorerClub ? "explorer" : "free"], 0);
+  // A big login day only counts if it lands before the goal is reached.
+  const bigList = goalMode ? proj.markers.filter((mk) => mk.day * 24 <= planHours + 1e-6) : proj.markers;
+  const bigDays = bigList.length;
+  const bigExtra = bigList.reduce((sum, mk) => sum + mk.bucks - LOGIN_BASE[state.explorerClub ? "explorer" : "free"], 0);
   const details: { label: string; value: string; sub: string }[] =
     mode === "goal"
       ? [
@@ -394,7 +396,7 @@ function Result({ state, mode, periodDays }: { state: AppState; mode: Mode; peri
           { label: "Over the goal by", value: formatCount(overGoal), sub: "Left over once you get there" },
           { label: "Big login days", value: formatCount(bigDays), sub: bigDays ? `+${formatCount(bigExtra)} extra on those days` : "None before your goal" },
           { label: "Per week", value: formatCount(perDay * 7), sub: "At this pace" },
-          { label: "Per day", value: formatCount(perDay), sub: `${formatCount(Math.round(proj.ads / days))} ads + ${formatCount(Math.round(proj.login / days))} login` },
+          { label: "Per day", value: formatCount(perDay), sub: `${formatCount(Math.round(proj.ads / days))} from ads + ${formatCount(Math.round(proj.login / days))} login` },
         ]
       : [
           { label: "You will earn", value: formatCount(out.earned), sub: `In ${dayWord(periodDays)}` },
@@ -402,7 +404,7 @@ function Result({ state, mode, periodDays }: { state: AppState; mode: Mode; peri
           { label: "Ads to watch", value: formatCount(adsToWatch), sub: `${formatCount(adsToWatch * BUCKS_PER_AD)} Atlas Bucks from ads` },
           { label: "Big login days", value: formatCount(bigDays), sub: bigDays ? `+${formatCount(bigExtra)} extra on those days` : "None in this time frame" },
           { label: "Per week", value: formatCount(perDay * 7), sub: "At this pace" },
-          { label: "Per day", value: formatCount(perDay), sub: `${formatCount(Math.round(proj.ads / days))} ads + ${formatCount(Math.round(proj.login / days))} login` },
+          { label: "Per day", value: formatCount(perDay), sub: `${formatCount(Math.round(proj.ads / days))} from ads + ${formatCount(Math.round(proj.login / days))} login` },
         ];
 
   return (
@@ -467,7 +469,7 @@ function Result({ state, mode, periodDays }: { state: AppState; mode: Mode; peri
 
         {!done ? (
           <div className="mt-6 border-t border-line pt-5">
-            <Chart state={state} mode={mode} days={days} span={mode === "goal" ? etaHours / 24 : days} adsPerDay={adsPerDay} />
+            <Chart state={state} mode={mode} days={days} span={mode === "goal" ? planHours / 24 : days} adsPerDay={adsPerDay} />
           </div>
         ) : null}
 
@@ -529,7 +531,9 @@ function ActionButton({ onClick, primary, title, sub, icon }: { onClick: () => v
 function PlanPanel({ state, set, mode, periodDays, setPeriodDays }: { state: AppState; set: Set; mode: Mode; periodDays: number; setPeriodDays: (n: number) => void }) {
   const [history, setHistory] = useState<{ bucksOwned: number; loginDay: number }[]>([]);
   const ads = bucksFor(state.bucksHoursPerDay, MONTH_DAYS);
-  const daily = loginBonus(state.loginDay, state.explorerClub);
+  // The login day set is today's, already collected, so the button logs the next day's bonus.
+  const nextDay = state.loginDay === LOGIN_CYCLE_DAYS ? 1 : state.loginDay + 1;
+  const daily = loginBonus(nextDay, state.explorerClub);
   const apply = (changes: Partial<AppState>) => {
     setHistory((h) => [...h.slice(-49), { bucksOwned: state.bucksOwned, loginDay: state.loginDay }]);
     set(changes);
@@ -564,10 +568,10 @@ function PlanPanel({ state, set, mode, periodDays, setPeriodDays }: { state: App
         <div className="mt-3.5 flex gap-2">
           <ActionButton primary onClick={() => apply({ bucksOwned: Math.min(MAX_BUCKS_GOAL, state.bucksOwned + BUCKS_PER_AD) })} icon={<Plus className="size-4" strokeWidth={2.5} />} title={`+${BUCKS_PER_AD}`} sub="Watched an ad" />
           <ActionButton
-            onClick={() => apply({ bucksOwned: Math.min(MAX_BUCKS_GOAL, state.bucksOwned + daily), loginDay: state.loginDay === LOGIN_CYCLE_DAYS ? 1 : state.loginDay + 1 })}
+            onClick={() => apply({ bucksOwned: Math.min(MAX_BUCKS_GOAL, state.bucksOwned + daily), loginDay: nextDay })}
             icon={<Gift className="size-4" />}
             title={`+${formatCount(daily)}`}
-            sub={`Daily · day ${state.loginDay}`}
+            sub={`Next daily · day ${nextDay}`}
           />
         </div>
       </div>
@@ -619,7 +623,7 @@ function PlanPanel({ state, set, mode, periodDays, setPeriodDays }: { state: App
           <Line label="Ad time" sub={`${formatCount(ads.adsPerDay)} ads a day · 1 per ${AD_INTERVAL_MINUTES} min`}>
             <Stepper label="Hours a day you watch the Atlas Bucks ad" value={state.bucksHoursPerDay} onChange={(bucksHoursPerDay) => set({ bucksHoursPerDay })} min={0} max={24} decimals={1} suffix="h" />
           </Line>
-          <Line label="Login day" sub={`Day ${state.loginDay} of ${LOGIN_CYCLE_DAYS}`}>
+          <Line label="Login day" sub={`Day ${state.loginDay} of ${LOGIN_CYCLE_DAYS} · collected today`}>
             <Stepper label="Login bonus day (1 to 90)" value={state.loginDay} onChange={(loginDay) => set({ loginDay })} min={1} max={LOGIN_CYCLE_DAYS} suffix={`/ ${LOGIN_CYCLE_DAYS}`} />
           </Line>
         </div>

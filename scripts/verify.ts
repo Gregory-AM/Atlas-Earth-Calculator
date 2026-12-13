@@ -1,6 +1,6 @@
 /* Calculation tests. Run with `npm run verify`. Amounts worked out by hand are in the comments. */
 import { PASSPORT_TIERS, US_BOOST_TIERS, type ParcelId } from "../src/config/game";
-import { bucksFor } from "../src/engine/bucks";
+import { bucksFor, daysToBucks, hoursToBucks, loginBonus, loginsBy, project } from "../src/engine/bucks";
 import { calculate, currentMonthDays, daysToReach } from "../src/engine";
 import { boostTierFor, resolveRegularBoost } from "../src/engine/boost";
 import { passportPercent } from "../src/engine/passport";
@@ -213,7 +213,7 @@ check("help center: 150,010 parcels", srbMultiplierFactor(150_010, 2), { num: 75
     rent: { sync: { balance: "2.5", at: 1 } },
     settings: { theme: "light" },
   });
-  check("v2 migrated", v2, { version: 4, counts: bigCounts, badges: 40, boostEnabled: true, boostedHoursPerDay: 12, srbEventsPerMonth: 0, bucksHoursPerDay: 24, srbActive: false, theme: "light" });
+  check("v2 migrated", v2, { version: 4, counts: bigCounts, badges: 40, boostEnabled: true, boostedHoursPerDay: 12, srbEventsPerMonth: 0, bucksHoursPerDay: 24, bucksGoal: 500, bucksOwned: 0, explorerClub: false, loginDay: 1, srbActive: false, theme: "light" });
   check("v3 12 a year → 2 a month", sanitizeState({ version: 3, srbEventsPerYear: 12 }).srbEventsPerMonth, 2);
   check("v3 0 a year stays off", sanitizeState({ version: 3, srbEventsPerYear: 0 }).srbEventsPerMonth, 0);
   const v4 = { ...v2, srbEventsPerMonth: 3, srbActive: true };
@@ -236,6 +236,45 @@ check("12 h = 72 Atlas Bucks a day", bucksFor(12, 30).day, 72);
 check("0 h = nothing", bucksFor(0, 30).day, 0);
 check("part hour counts whole ads (1.5 h = 4 ads)", bucksFor(1.5, 30).adsPerDay, 4);
 check("0.1 h = no ad yet", bucksFor(0.1, 30).day, 0);
+
+/* Atlas Bucks login bonus and goal timing. Today's login is already collected: the next one lands as each new day starts. */
+check("free base day", loginBonus(1, false), 1);
+check("free day 7", loginBonus(7, false), 8);
+check("free day 90", loginBonus(90, false), 200);
+check("explorer base day", loginBonus(2, true), 90);
+check("explorer day 30", loginBonus(30, true), 500);
+check("2 Atlas Bucks is one 20-minute ad (144 a day)", hoursToBucks(2, 1, false, 144), 1 / 3);
+check("a full day of ads", hoursToBucks(144, 1, false, 144), 24);
+check("144 + tomorrow's login lands at 24 h", hoursToBucks(145, 1, false, 144), 24);
+check("146 needs a little into day 2", hoursToBucks(146, 1, false, 144), 24 + (1 / 144) * 24);
+check("goal inside day 1 is 1 day", daysToBucks(100, 1, false, 144).days, 1);
+check("login on day 6 → 7 is 8", daysToBucks(145 + 7, 6, false, 144).fromLogin, 8);
+check("logins in 24 h (day 29 → 30 free)", loginsBy(24, 29, false), 50);
+check("logins in 23.9 h", loginsBy(23.9, 29, false), 0);
+check("cycle wraps 90 → 1", loginsBy(24, 90, false), 1);
+check("cycle wraps 89 → 90 free", loginsBy(24, 89, false), 200);
+check("project 2 days from day 29", project(2, 29, false, 144, 1).total, 144 * 2 + 50 + 1);
+// days, hours and the day-by-day projection must agree for every goal, start day and account type.
+{
+  let bad = "";
+  for (const explorer of [false, true]) {
+    for (const start of [1, 6, 13, 29, 59, 89, 90]) {
+      for (const ads of [0, 2, 48, 144]) {
+        for (let goal = 1; goal <= 1500; goal += 7) {
+          if (ads === 0 && goal > 1) continue;
+          const days = daysToBucks(goal, start, explorer, ads).days;
+          const hours = hoursToBucks(goal, start, explorer, ads);
+          const total = (n: number) => (n === 0 ? 0 : project(n, start, explorer, ads, 1).total);
+          const enough = total(days) >= goal; // the goal is met by the end of its day
+          const minimal = total(days - 1) < goal; // and not already met when that day began
+          const inDays = Math.ceil(hours / 24 - 1e-9) === days || (hours === 0 && days === 1);
+          if (!enough || !minimal || !inDays) bad += ` [${explorer ? "E" : "F"} start ${start} ads ${ads} goal ${goal}: days ${days}, hours ${hours}]`;
+        }
+      }
+    }
+  }
+  check("days, hours and projection agree", bad.slice(0, 400), "");
+}
 
 console.log(`${passes} passed, ${failures} failed`);
 if (failures) (globalThis as unknown as { process: { exit(code: number): void } }).process.exit(1);
