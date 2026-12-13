@@ -628,7 +628,7 @@ export function SiteFooter() {
           <p className="max-w-[640px] text-[11.5px] leading-relaxed text-subtle">
             Unofficial and not affiliated with Atlas Reality. Estimates use Atlas Earth's published base rates, your passport tier and the ad boost for your parcel count, so in-game amounts may differ slightly.
           </p>
-          <div className="flex items-center gap-4 text-[12px] text-subtle">
+          <div className="flex w-full items-center justify-between gap-4 text-[12px] text-subtle sm:w-auto sm:justify-start">
             <span>© {new Date().getFullYear()} GregoryAM</span>
             <button
               type="button"
