@@ -52,5 +52,9 @@ export interface AppState {
   loginDay: number;
   /** A Super Rent Boost event is running now: show what it earns. */
   srbActive: boolean;
+  /** The rent period the calculator headline shows. */
+  period: "second" | "hour" | "day" | "week" | "month" | "year";
+  /** The span shown while a Super Rent Boost is running. */
+  span: "hour" | "day" | "event";
   theme: "dark" | "light";
 }

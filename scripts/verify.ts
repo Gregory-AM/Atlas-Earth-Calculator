@@ -213,7 +213,7 @@ check("help center: 150,010 parcels", srbMultiplierFactor(150_010, 2), { num: 75
     rent: { sync: { balance: "2.5", at: 1 } },
     settings: { theme: "light" },
   });
-  check("v2 migrated", v2, { version: 4, counts: bigCounts, badges: 40, boostEnabled: true, boostedHoursPerDay: 12, srbEventsPerMonth: 0, bucksHoursPerDay: 24, bucksGoal: 500, bucksOwned: 0, explorerClub: false, loginDay: 1, srbActive: false, theme: "light" });
+  check("v2 migrated", v2, { version: 4, counts: bigCounts, badges: 40, boostEnabled: true, boostedHoursPerDay: 12, srbEventsPerMonth: 0, bucksHoursPerDay: 24, bucksGoal: 500, bucksOwned: 0, explorerClub: false, loginDay: 1, srbActive: false, period: "day", span: "event", theme: "light" });
   check("v3 12 a year → 2 a month", sanitizeState({ version: 3, srbEventsPerYear: 12 }).srbEventsPerMonth, 2);
   check("v3 0 a year stays off", sanitizeState({ version: 3, srbEventsPerYear: 0 }).srbEventsPerMonth, 0);
   const v4 = { ...v2, srbEventsPerMonth: 3, srbActive: true };

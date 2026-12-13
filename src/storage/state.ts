@@ -26,9 +26,16 @@ export function createDefaultState(): AppState {
     bucksHoursPerDay: DEFAULTS.bucksHoursPerDay,
     ...bucksGoalDefaults(),
     srbActive: false,
+    ...viewDefaults(),
     theme: "dark",
   };
 }
+
+const viewDefaults = () => ({ period: "day" as AppState["period"], span: "event" as AppState["span"] });
+const PERIODS_OK = ["second", "hour", "day", "week", "month", "year"];
+const SPANS_OK = ["hour", "day", "event"];
+const readPeriod = (value: unknown): AppState["period"] => (PERIODS_OK.includes(value as string) ? (value as AppState["period"]) : "day");
+const readSpan = (value: unknown): AppState["span"] => (SPANS_OK.includes(value as string) ? (value as AppState["span"]) : "event");
 
 const bucksGoalDefaults = () => ({ bucksGoal: DEFAULTS.bucksGoal, bucksOwned: DEFAULTS.bucksOwned, explorerClub: DEFAULTS.explorerClub as boolean, loginDay: DEFAULTS.loginDay });
 
@@ -68,6 +75,8 @@ export function sanitizeState(input: unknown): AppState {
     explorerClub: bool(raw.explorerClub, base.explorerClub),
     loginDay: Math.floor(num(raw.loginDay, base.loginDay, 1, LOGIN_CYCLE_DAYS)),
     srbActive: bool(raw.srbActive, false),
+    period: readPeriod(raw.period),
+    span: readSpan(raw.span),
     theme: readTheme(raw.theme),
   };
 }
@@ -86,6 +95,7 @@ function fromV1(raw: Raw): AppState {
     bucksHoursPerDay: DEFAULTS.bucksHoursPerDay,
     ...bucksGoalDefaults(),
     srbActive: false,
+    ...viewDefaults(),
     theme: readTheme(obj(raw.settings).theme),
   };
 }
@@ -104,6 +114,7 @@ function fromV2(raw: Raw): AppState {
     bucksHoursPerDay: DEFAULTS.bucksHoursPerDay,
     ...bucksGoalDefaults(),
     srbActive: false,
+    ...viewDefaults(),
     theme: readTheme(obj(raw.settings).theme),
   };
 }
@@ -120,6 +131,7 @@ function fromV3(raw: Raw): AppState {
     bucksHoursPerDay: DEFAULTS.bucksHoursPerDay,
     ...bucksGoalDefaults(),
     srbActive: false,
+    ...viewDefaults(),
     theme: readTheme(raw.theme),
   };
 }

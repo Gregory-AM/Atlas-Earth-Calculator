@@ -493,8 +493,9 @@ function HowItWorks({ state, r }: { state: AppState; r: Results }) {
 
 export default function App() {
   const { state, set, r, dark, toggleTheme } = useAppState();
-  const [period, setPeriod] = useState<PeriodId>("day");
-  const [span, setSpan] = useState<SpanId>("event");
+  const { period, span } = state;
+  const setPeriod = (period: PeriodId) => set({ period });
+  const setSpan = (span: SpanId) => set({ span });
   const srbMode = state.boostEnabled && state.srbActive;
 
   const heroRef = useRef<HTMLElement | null>(null);
