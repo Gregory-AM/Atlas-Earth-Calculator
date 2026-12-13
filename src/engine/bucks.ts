@@ -1,5 +1,5 @@
 /** Atlas Bucks from watching the ad: one every 20 minutes you are watching, 2 Atlas Bucks each. */
-import { ADS_PER_HOUR, BUCKS_PER_AD, LOGIN_BASE, LOGIN_CYCLE_DAYS, LOGIN_MILESTONES } from "../config/game";
+import { ADS_PER_HOUR, BUCKS_RATE, BUCKS_PER_AD, LOGIN_BASE, LOGIN_CYCLE_DAYS, LOGIN_MILESTONES } from "../config/game";
 
 export interface BucksResult {
   adsPerDay: number;
@@ -32,7 +32,12 @@ export interface BucksGoalResult {
   lastCycleDay: number;
 }
 
-/** Walks day by day (login bonus + ads) until the goal is reached. Today counts as the first day. */
+const nextCycleDay = (day: number) => (day === LOGIN_CYCLE_DAYS ? 1 : day + 1);
+
+/**
+ * Walks day by day (ads + login bonus) until the goal is reached. The login day you set is today's, already
+ * collected, so the first bonus counted is tomorrow's, which lands at the end of each day.
+ */
 export function daysToBucks(goal: number, startDay: number, explorer: boolean, adBucksPerDay: number): BucksGoalResult {
   let total = 0;
   let fromLogin = 0;
@@ -40,31 +45,30 @@ export function daysToBucks(goal: number, startDay: number, explorer: boolean, a
   let cycleDay = Math.min(LOGIN_CYCLE_DAYS, Math.max(1, Math.floor(startDay)));
   while (total < goal) {
     days++;
+    total += adBucksPerDay;
+    if (total >= goal) break;
+    cycleDay = nextCycleDay(cycleDay);
     const login = loginBonus(cycleDay, explorer);
     fromLogin += login;
-    total += login + adBucksPerDay;
-    if (total >= goal) break;
-    cycleDay = cycleDay === LOGIN_CYCLE_DAYS ? 1 : cycleDay + 1;
+    total += login;
   }
   return { days, fromLogin, fromAds: days * adBucksPerDay, lastCycleDay: cycleDay };
 }
 
 /**
- * Hours from now until the goal is reached. The login bonus lands at the start of each day
- * (today's is already collected), and ads then add up evenly across that day.
+ * Hours from now until the goal is reached. Today's login is already collected: ads add up evenly across each
+ * day, and the next day's login bonus lands when that day starts.
  */
 export function hoursToBucks(goal: number, startDay: number, explorer: boolean, adBucksPerDay: number): number {
   let total = 0;
   let hours = 0;
   let cycleDay = Math.min(LOGIN_CYCLE_DAYS, Math.max(1, Math.floor(startDay)));
   while (total < goal) {
-    const login = loginBonus(cycleDay, explorer);
-    const start = total + login;
-    if (start >= goal) return hours;
-    if (start + adBucksPerDay >= goal) return hours + ((goal - start) / adBucksPerDay) * 24;
-    total = start + adBucksPerDay;
+    if (adBucksPerDay > 0 && total + adBucksPerDay >= goal) return hours + ((goal - total) / adBucksPerDay) * 24;
+    total += adBucksPerDay;
     hours += 24;
-    cycleDay = cycleDay === LOGIN_CYCLE_DAYS ? 1 : cycleDay + 1;
+    cycleDay = nextCycleDay(cycleDay);
+    total += loginBonus(cycleDay, explorer);
   }
   return hours;
 }
@@ -86,6 +90,25 @@ export function milestonesWithin(startDay: number, days: number, explorer: boole
     cycleDay = cycleDay === LOGIN_CYCLE_DAYS ? 1 : cycleDay + 1;
   }
   return hits;
+}
+
+/** The last Thursday of a month (month is 0-11): the last SRB event of that month. */
+export function lastThursday(year: number, month: number): Date {
+  const d = new Date(year, month + 1, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 7 - 4) % 7));
+  return d;
+}
+
+/** Atlas Bucks per $1 in force on a date: 25 until the last Thursday of the month, then 33 (40 in December). */
+export function ratePerDollar(date: Date): number {
+  const after = date.getDate() > lastThursday(date.getFullYear(), date.getMonth()).getDate();
+  if (!after) return BUCKS_RATE.base;
+  return date.getMonth() === 11 ? BUCKS_RATE.december : BUCKS_RATE.monthEnd;
+}
+
+/** Dollars an amount of Atlas Bucks is worth when `rate` Atlas Bucks = $1. */
+export function bucksValue(bucks: number, rate: number): number {
+  return bucks / rate;
 }
 
 export interface Projection {
@@ -110,13 +133,13 @@ export function project(days: number, startDay: number, explorer: boolean, adBuc
   let login = 0;
   let total = 0;
   for (let day = 1; day <= days; day++) {
+    cycleDay = cycleDay === LOGIN_CYCLE_DAYS ? 1 : cycleDay + 1;
     const bonus = loginBonus(cycleDay, explorer);
     login += bonus;
     total += bonus + adBucksPerDay;
     if (days <= 400) daily.push(bonus + adBucksPerDay);
     if (LOGIN_MILESTONES.some((m) => m.day === cycleDay) && markers.length < 30) markers.push({ day, total, bucks: bonus });
     if (day % step === 0 || day === days) points.push({ day, total });
-    cycleDay = cycleDay === LOGIN_CYCLE_DAYS ? 1 : cycleDay + 1;
   }
   return { points, markers, daily, login, ads: days * adBucksPerDay, total };
 }

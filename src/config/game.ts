@@ -85,6 +85,8 @@ export const LOGIN_MILESTONES: { day: number; free: number; explorer: number }[]
   { day: 60, free: 80, explorer: 650 },
   { day: 90, free: 200, explorer: 1200 },
 ];
+/** Atlas Bucks per $1: 25 normally, 33 after the last Thursday SRB event of a month, 40 after it in December. */
+export const BUCKS_RATE = { base: 25, monthEnd: 33, december: 40 } as const;
 export const MAX_BUCKS_GOAL = 1_000_000;
 
 export const DEFAULTS = {
