@@ -66,18 +66,18 @@ function useHeaderHeight() {
 function JumpBar({ active, top }: { active: string; top: number }) {
   return (
     <nav aria-label="Sections" style={{ top: top - 1 }} className="sticky z-20 -mx-4 mt-10 bg-[color-mix(in_oklab,var(--c-canvas)_72%,transparent)] px-4 backdrop-blur-xl backdrop-saturate-150 sm:-mx-6 sm:px-6">
-      <div className="flex gap-1.5 overflow-x-auto py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex gap-1 overflow-x-auto py-3 sm:gap-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {SECTIONS.map((s, i) => (
           <a
             key={s.id}
             href={`#${s.id}`}
             aria-current={active === s.id ? "true" : undefined}
             className={cx(
-              "tabular inline-flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-[12.5px] font-medium transition-colors",
+              "tabular inline-flex h-9 shrink-0 items-center gap-2 rounded-full px-2.5 text-[12px] sm:px-3.5 sm:text-[12.5px] font-medium transition-colors",
               active === s.id ? "bg-elevated text-fg shadow-[inset_0_0_0_1px_var(--c-line-strong)]" : "text-muted shadow-[inset_0_0_0_1px_var(--c-line)] hover:text-fg",
             )}
           >
-            <span className={cx("font-mono text-[10.5px]", active === s.id ? (s.id === "super-rent-boost" ? "text-gold" : "text-accent") : "text-subtle")}>{`0${i + 1}`}</span>
+            <span className={cx("hidden font-mono text-[10.5px] sm:inline", active === s.id ? (s.id === "super-rent-boost" ? "text-gold" : "text-accent") : "text-subtle")}>{`0${i + 1}`}</span>
             {s.label}
           </a>
         ))}
