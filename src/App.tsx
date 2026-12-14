@@ -759,7 +759,6 @@ export default function App() {
           <div className="order-2 lg:sticky lg:top-24 lg:col-start-1 lg:row-start-1">
             <div className="mb-2.5 flex items-center justify-between gap-3 px-1">
               <Label className="text-muted">Your numbers</Label>
-              {loaded ? <Label className="text-subtle">{formatCount(r.totalParcels)} total</Label> : null}
             </div>
             <div className="panel divide-y divide-line rounded-[14px]">
               <ParcelsStep state={state} set={set} r={r} />
