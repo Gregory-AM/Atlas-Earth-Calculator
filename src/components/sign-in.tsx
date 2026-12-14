@@ -9,7 +9,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { proxyAnswers, signInProgress, startSignIn, type SignInState } from "../leaderboard/auth";
 import { connectUrl } from "../leaderboard/auth";
-import { API_BASE, LOCAL_PROXY, canSignIn, isHosted, isMobile, setLocalProxy, sharedSession } from "../leaderboard/client";
+import { API_BASE, LOCAL_PROXY, canSignIn, helperSignIn, isHosted, isMobile, setLocalProxy, sharedSession } from "../leaderboard/client";
 import { cx } from "./ui";
 
 /** Set before a reload so the window opens by itself once the page is talking to the helper. */
@@ -49,7 +49,9 @@ function stopWatching() {
 function apply(next: { state: SignInState; detail: string }) {
   if (next.state === "done") {
     stopWatching();
-    location.reload(); // so the map and board ask again with the new session
+    // A shared-session page reads saved parcels, so nothing there changes; the session is for collecting more of them.
+    if (sharedSession && helperSignIn) set({ kind: "info", text: "Signed in. The session is saved on this computer. Run npm run parcels:collect to save parcels for the site, then npm run pages:deploy." });
+    else location.reload(); // so the map and board ask again with the new session
   } else if (next.state === "waiting") {
     set({ kind: "waiting" });
   } else if (next.state === "idle") {
@@ -63,6 +65,14 @@ function apply(next: { state: SignInState; detail: string }) {
 
 /** Pops out Atlas Earth's sign-in window and watches it until the player is signed in. */
 async function signIn() {
+  // The owner, on a page open on this computer: the helper opens Atlas Earth's sign-in, whatever feed the page reads from.
+  if (helperSignIn && (sharedSession || isHosted)) {
+    set({ kind: "waiting" });
+    stopWatching();
+    apply(await startSignIn(false));
+    if (flow.kind === "waiting") timer = window.setInterval(() => void signInProgress().then(apply), POLL_MS);
+    return;
+  }
   // A hosted proxy with per-player sign-in: off to Atlas Earth, and back here signed in.
   if (isHosted && !sharedSession) {
     location.href = connectUrl();
@@ -148,7 +158,7 @@ export function SignInButton({ label = "Sign in", className, shrink = false }: {
     }
   }, []);
   const waiting = current.kind === "waiting";
-  if (!canSignIn || sharedSession) return null; // a shared-session site has nothing to sign in to
+  if (!canSignIn) return null; // the published shared-session site has nothing to sign in to
   return (
     <button type="button" onClick={() => void signIn()} disabled={waiting} className={className ?? cx(primary, "pointer-events-auto h-8 px-3 text-[12px]")}>
       {waiting ? <LoaderCircle className="size-3.5 animate-spin" /> : <LogIn className="size-3.5" />} <span className={shrink ? "hidden sm:inline" : undefined}>{waiting ? "Signing in…" : label}</span>

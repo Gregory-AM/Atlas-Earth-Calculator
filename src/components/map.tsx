@@ -329,14 +329,27 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
       (map.getSource("parcels") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features });
     };
     // Live mode: a tile the proxy cannot serve (no credential, expired session, an outage) must say so.
+    // A failure that signing in cannot fix is retried on its own, backing off from 3s to 30s.
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let attempts = 0;
     if (tilesAvailable) {
       map.on("error", (event) => {
         if ((event as { sourceId?: string }).sourceId !== "parcels") return;
         const status = (event.error as { status?: number } | undefined)?.status;
-        setFailed({ text: failureReason(status), signIn: needsSignIn(status) });
+        const signIn = needsSignIn(status);
+        setFailed({ text: failureReason(status), signIn });
+        if (signIn || retryTimer) return;
+        retryTimer = setTimeout(() => {
+          retryTimer = undefined;
+          attempts += 1;
+          (map.getSource("parcels") as unknown as { reload?: () => void } | undefined)?.reload?.();
+        }, Math.min(3000 * 2 ** attempts, 30_000));
       });
       map.on("sourcedata", (event: MapSourceDataEvent) => {
-        if (event.sourceId === "parcels" && event.isSourceLoaded) setFailed(null);
+        if (event.sourceId === "parcels" && event.isSourceLoaded) {
+          attempts = 0;
+          setFailed(null);
+        }
       });
     }
     if (!tilesAvailable) {
@@ -398,6 +411,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
 
     return () => {
       cancelAnimationFrame(frame);
+      clearTimeout(retryTimer);
       me.remove();
       map.remove();
       mapRef.current = null;

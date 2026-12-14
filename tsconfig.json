@@ -19,5 +19,5 @@
     "types": ["vite/client"]
   },
   "include": ["src", "scripts", "server", "functions", "vite.config.ts"],
-  "exclude": ["scripts/dev-proxy.ts", "scripts/browser-login.ts", "scripts/browser-check.ts"]
+  "exclude": ["scripts/dev-proxy.ts", "scripts/browser-login.ts", "scripts/browser-check.ts", "scripts/collect-parcels.ts"]
 }

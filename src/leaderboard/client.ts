@@ -37,6 +37,12 @@ export const API_BASE = isMobile || SHARED ? (onThisComputer(BUILT_IN) ? undefin
 /** The page itself is open on this computer (a dev server). A published site cannot reach the helper that runs here, so it has no local sign-in. */
 export const onThisComputerPage = typeof location !== "undefined" && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 
+/**
+ * The site owner signs in from a page open on their own computer, through the helper (`npm run proxy`): that session is what
+ * `npm run parcels:collect` uses to save parcels for everyone. It works on every local page, shared-session or not.
+ */
+export const helperSignIn = onThisComputerPage && !isMobile;
+
 /** The feed is a hosted proxy, not the helper on the player's own computer. There each player signs in with their own Atlas Earth account. */
 export const isHosted = Boolean(API_BASE) && !onThisComputer(API_BASE);
 
@@ -44,10 +50,10 @@ export const isHosted = Boolean(API_BASE) && !onThisComputer(API_BASE);
 export const sharedSession = isHosted && import.meta.env.VITE_SHARED_SESSION === "true";
 
 /**
- * Whether this device can sign in to Atlas Earth for live data. Only a hosted feed that asks each player for their own
- * login has a sign-in page. The local dev server, this computer's helper and the shared-session site show no sign-in.
+ * Whether this device can sign in to Atlas Earth for live data. A hosted feed that asks each player for their own
+ * login has a sign-in page, and so does any page open on this computer (the owner's sign-in, via the helper). The published shared-session site shows none.
  */
-export const canSignIn = isHosted && !sharedSession;
+export const canSignIn = (isHosted && !sharedSession) || helperSignIn;
 
 export const isLive = Boolean(API_BASE);
 

@@ -2,7 +2,7 @@
  * The page's side of "Connect your Atlas Earth account". The sign-in itself happens on Atlas Earth's own page
  * and the tokens stay on the proxy, so there is nothing secret in the browser: only these three calls.
  */
-import { API_BASE, LOCAL_PROXY } from "./client";
+import { API_BASE, LOCAL_PROXY, helperSignIn } from "./client";
 import type { PlayerStats } from "./types";
 
 /** Sign-in needs the live proxy; with the built-in snapshot there is nothing to connect to. */
@@ -29,11 +29,15 @@ export interface CredentialStatus {
   checkedAt: string | null;
 }
 
+/** Where the session is kept: the helper on this computer when the page is open here (the owner), else the page's own proxy. */
+const sessionBase = () => (helperSignIn ? LOCAL_PROXY : API_BASE);
+
 /** The proxy's credential status, or "unreachable" when the proxy itself does not answer. */
 export async function loadStatus(signal?: AbortSignal): Promise<CredentialStatus | "unreachable"> {
-  if (!API_BASE) return "unreachable";
+  const base = sessionBase();
+  if (!base) return "unreachable";
   try {
-    const response = await fetch(`${API_BASE}/auth/status`, { signal, cache: "no-store", headers: { accept: "application/json" } });
+    const response = await fetch(`${base}/auth/status`, { signal, cache: "no-store", headers: { accept: "application/json" } });
     return response.ok ? ((await response.json()) as CredentialStatus) : "unreachable";
   } catch {
     return "unreachable";
@@ -66,9 +70,12 @@ export interface SignInProgress {
 
 export const EMBED_VIEW = { width: 400, height: 560 } as const;
 
+/** The helper the sign-in window runs in: always the one on this computer when the page is open here, even if the page reads parcels from elsewhere. */
+const signInBase = () => (helperSignIn ? LOCAL_PROXY : (API_BASE ?? LOCAL_PROXY));
+
 async function signInCall(path: string, method: "GET" | "POST"): Promise<SignInProgress> {
   try {
-    const response = await fetch(`${API_BASE ?? LOCAL_PROXY}${path}`, { method, cache: "no-store", ...(method === "POST" ? { headers: { "content-type": "application/json" }, body: "{}" } : {}) });
+    const response = await fetch(`${signInBase()}${path}`, { method, cache: "no-store", ...(method === "POST" ? { headers: { "content-type": "application/json" }, body: "{}" } : {}) });
     if (response.status === 404) return { state: "unsupported", detail: "" };
     if (!response.ok) return { state: "error", detail: "The helper refused to open the sign-in window." };
     return (await response.json()) as SignInProgress;
@@ -84,7 +91,7 @@ const EMBED = { "x-ae-embed": "1" };
 /** A picture of the sign-in page the helper is showing in the dialog, or null when there is none. */
 export async function signInFrame(): Promise<Blob | null> {
   try {
-    const response = await fetch(`${API_BASE ?? LOCAL_PROXY}/auth/browser/frame`, { cache: "no-store", headers: EMBED });
+    const response = await fetch(`${signInBase()}/auth/browser/frame`, { cache: "no-store", headers: EMBED });
     return response.ok ? await response.blob() : null;
   } catch {
     return null;
@@ -92,7 +99,7 @@ export async function signInFrame(): Promise<Blob | null> {
 }
 /** A click, scroll, key or paste for that page. */
 export function signInInput(event: object): void {
-  void fetch(`${API_BASE ?? LOCAL_PROXY}/auth/browser/input`, { method: "POST", cache: "no-store", headers: { ...EMBED, "content-type": "application/json" }, body: JSON.stringify(event) }).catch(() => undefined);
+  void fetch(`${signInBase()}/auth/browser/input`, { method: "POST", cache: "no-store", headers: { ...EMBED, "content-type": "application/json" }, body: JSON.stringify(event) }).catch(() => undefined);
 }
 /** Where that window has got to: waiting for the player, done (the session is saved), closed, or timed out. */
 export const signInProgress = () => signInCall("/auth/browser/status", "GET");
@@ -100,7 +107,7 @@ export const signInProgress = () => signInCall("/auth/browser/status", "GET");
 /** Hands the pasted Cookie header to the proxy, which checks it with Atlas Earth before keeping it. */
 export async function submitCookie(cookie: string): Promise<CookieResult> {
   try {
-    const response = await post(API_BASE ?? LOCAL_PROXY, "/auth/cookie", { cookie });
+    const response = await post(sessionBase() ?? LOCAL_PROXY, "/auth/cookie", { cookie });
     if (response.ok) return "ok";
     if (response.status === 401) return "rejected";
     if (response.status === 400) return "invalid";
@@ -112,7 +119,8 @@ export async function submitCookie(cookie: string): Promise<CookieResult> {
 }
 
 export async function forgetCookie(): Promise<void> {
-  if (API_BASE) await post(API_BASE, "/auth/cookie/clear").catch(() => undefined);
+  const base = sessionBase();
+  if (base) await post(base, "/auth/cookie/clear").catch(() => undefined);
 }
 
 export async function disconnect(): Promise<void> {

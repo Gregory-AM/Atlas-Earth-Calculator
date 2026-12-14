@@ -2,7 +2,7 @@
 import { ChevronDown, LogOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { disconnect, forgetCookie, loadMe } from "../leaderboard/auth";
-import { API_BASE, canSignIn, proxyChosenByPlayer, setLocalProxy, sharedSession } from "../leaderboard/client";
+import { API_BASE, canSignIn, helperSignIn, proxyChosenByPlayer, setLocalProxy, sharedSession } from "../leaderboard/client";
 import type { PlayerStats } from "../leaderboard/types";
 import { useCredentialStatus } from "./use-credential-status";
 import { SignInButton } from "./sign-in";
@@ -39,10 +39,10 @@ export function AccountButton() {
   }, [open]);
 
   if (!canSignIn) return null;
-  // A site that serves everyone from one shared session has nothing to sign in to.
-  if (sharedSession) return null;
+  // A site that serves everyone from one shared session has nothing to sign in to, except for its owner on their own
+  // computer: that session (kept by the helper) is what `npm run parcels:collect` uses to save parcels for everyone.
   // No helper connected: signing in starts with connecting to it.
-  if (!API_BASE) return <SignInButton label="Sign in" shrink className={cx(quiet, "pointer-events-auto")} />;
+  if (!API_BASE && !helperSignIn) return <SignInButton label="Sign in" shrink className={cx(quiet, "pointer-events-auto")} />;
   if (status === null) return <span className={cx(base, "pointer-events-none text-subtle")} aria-hidden>…</span>;
   if (perPlayer && me === undefined) return <span className={cx(base, "pointer-events-none text-subtle")} aria-hidden>…</span>;
   if (perPlayer && me === null) return <SignInButton label="Sign in" shrink className={cx(quiet, "pointer-events-auto")} />;
@@ -69,7 +69,7 @@ export function AccountButton() {
       </button>
       {open ? (
         <div role="menu" className="map-glass absolute right-0 top-full z-50 mt-2 w-[230px] p-2 animate-fade-in">
-          <p className="px-2.5 pb-2 pt-1.5 text-[12px] leading-relaxed text-muted">Signed in to Atlas Earth. Live parcels and leaderboards use your session.</p>
+          <p className="px-2.5 pb-2 pt-1.5 text-[12px] leading-relaxed text-muted">{sharedSession ? "Signed in to Atlas Earth on this computer. npm run parcels:collect uses this session." : "Signed in to Atlas Earth. Live parcels and leaderboards use your session."}</p>
           <button type="button" role="menuitem" onClick={signOut} disabled={leaving} className="flex h-9 w-full items-center gap-2 rounded-[6px] px-2.5 text-[13px] font-medium text-fg hover:bg-elevated disabled:opacity-50">
             <LogOut className="size-4 text-muted" /> {leaving ? "Signing out…" : "Sign out"}
           </button>

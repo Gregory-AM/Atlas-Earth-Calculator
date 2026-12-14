@@ -66,3 +66,15 @@ The session expires every few days. To refresh it:
 
 When the session runs out, the live site shows the saved leaderboard and a "live parcels are paused" note until it is refreshed.
 Switching to per-player OAuth later: set `LEADERBOARD_REQUIRES_LOGIN = "true"`, remove `VITE_SHARED_SESSION`, and remove the `ATLAS_COOKIE` secret.
+
+## Saved parcels (what the live map shows)
+
+A shared-session site (`VITE_SHARED_SESSION=true`) draws parcels from static files in `public/parcels/`, not from live tiles, so
+the map works for everyone even when the owner's session has expired. Collect or refresh them on your computer, with the session
+saved by `npm run proxy` + Sign in:
+
+    npm run parcels:collect                           refresh every tile already saved
+    npm run parcels:collect -- --around 32.78,-96.8   add the area around a point (--radius N tiles, default 2)
+    npm run parcels:collect -- --bbox west,south,east,north
+
+Then `npm run pages:deploy`. A tile not collected shows "No parcel data for this area yet." These files hold no owner names.

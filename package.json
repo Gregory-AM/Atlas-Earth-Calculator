@@ -20,7 +20,8 @@
     "pages:deploy": "npm run build && npx wrangler pages deploy dist --project-name atlas-earth-calculator",
     "verify:grid": "esbuild scripts/grid-check.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/grid-check.mjs && node node_modules/.cache/grid-check.mjs",
     "verify:auth": "esbuild scripts/auth-check.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/auth-check.mjs && node node_modules/.cache/auth-check.mjs",
-    "verify": "esbuild scripts/verify.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/verify.mjs && node node_modules/.cache/verify.mjs"
+    "verify": "esbuild scripts/verify.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/verify.mjs && node node_modules/.cache/verify.mjs",
+    "parcels:collect": "esbuild scripts/collect-parcels.ts --bundle --platform=node --format=esm --log-level=warning --define:import.meta.env.BASE_URL=\"\\\"/\\\"\" --outfile=node_modules/.cache/collect-parcels.mjs && node node_modules/.cache/collect-parcels.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.475.0",

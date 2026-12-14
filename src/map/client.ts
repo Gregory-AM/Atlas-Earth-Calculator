@@ -3,7 +3,7 @@
  * Where parcels are taken, their rarity and their owner are game data, read through the proxy
  * (server/map-proxy.ts), because Atlas Earth's tiles need its credentials.
  */
-import { API_BASE } from "../leaderboard/client";
+import { API_BASE, sharedSession } from "../leaderboard/client";
 
 export const MIN_ZOOM = 2;
 export const MAX_ZOOM = 20;
@@ -58,8 +58,12 @@ export function saveView(view: View): void {
   }
 }
 
-/** True when a proxy is configured. The map then reads every parcel live, anywhere; otherwise it uses the static snapshot. */
-export const tilesAvailable = Boolean(API_BASE);
+/**
+ * True when the map reads every parcel live through a proxy, anywhere; otherwise it uses the saved parcels in `public/parcels`.
+ * A site on one shared Atlas Earth session always uses the saved parcels: that session expires every few days, and
+ * a visitor should not need a login to see the map (see scripts/collect-parcels.ts).
+ */
+export const tilesAvailable = Boolean(API_BASE) && !sharedSession;
 
 /** Atlas Earth publishes parcels at one zoom only: tiles are fetched at 14 and drawn from there in. */
 export const TILE_ZOOM = 14;
