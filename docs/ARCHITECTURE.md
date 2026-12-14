@@ -95,8 +95,8 @@ only in a sealed cookie the page's scripts cannot read. The page polls every 60 
 the tab regains focus or the network returns, so a connected player's stats and the board stay current.
 
 **Going live** (the data half works today; the sign-in half waits on Atlas Earth enabling OAuth):
-1. Deploy `server/` on a host that runs fetch handlers (e.g. Cloudflare Workers) **on the same site as the page**
-   (e.g. `api.yoursite.com` for `yoursite.com`): the session cookie is `SameSite=Lax`, so a different site would not send it.
+1. Deploy `server/` **on the same site as the page**: the session cookie is `SameSite=Lax`, so a different site would not send it.
+   The ready-made way is Cloudflare Pages: the site plus `functions/api/[[path]].ts` (the proxy under `/api`), see `docs/DEPLOY_PROXY.md`.
 2. Set the secrets on the host: every field of `Env` in `server/http.ts` (`SESSION_SECRET` = 32+ random characters,
    `ATLAS_API_BASE=https://app.atlasearth.com/api`), and one credential:
    * `ATLAS_API_TOKEN`: a bearer token, if Atlas Earth ever issues one. Atlas Earth's own site authenticates with a session cookie, not a bearer header, so this has not been shown to work.
@@ -109,7 +109,7 @@ the tab regains focus or the network returns, so a connected player's stats and 
      with `npm run proxy`). With no proxy configured, the popout switches the page to `http://localhost:8787` (stored in `localStorage`).
      The endpoint is off unless `ALLOW_COOKIE_PASTE=true`, which only `scripts/dev-proxy.ts` sets: the cookie is one shared login, so never
      enable it on a deployed proxy.
-3. Build the site with `VITE_LEADERBOARD_API=https://api.yoursite.com`.
+3. Build the site with `VITE_LEADERBOARD_API=https://yoursite.com/api` (on Pages, put it in `.env.production`).
 4. For "Connect your Atlas Earth account", get the OAuth settings from Atlas Earth (client ID and secret, the
    authorize and token URLs, the scope, the "me" path), set them, and give them the redirect URL
    `${PUBLIC_BASE}/auth/callback`. Then fill in the one remaining `TODO` (`toPlayerStats` in auth.ts).

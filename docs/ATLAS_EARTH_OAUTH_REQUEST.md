@@ -21,7 +21,7 @@ phones to be able to do this without me handling their password, PIN or session 
 **How I would use it**
 
 - The authorization-code flow with PKCE (S256), from a small server I run (not from the browser).
-- Redirect URI: `https://<api.yoursite.com>/auth/callback`
+- Redirect URI: `https://<yoursite.com>/api/auth/callback`
 - Read-only. I would only read: the signed-in player's basic profile, the leaderboard pages
   (`/places/globalleaderboard`, country, state and city), and map tiles (`/places/tiles/{z}/{x}/{y}.mvt`).
 - I would not buy, sell, change, or write anything, and I would not store passwords.

@@ -1,0 +1,19 @@
+# The site and its proxy on Cloudflare Pages: the static pages come from `dist`, the proxy from functions/api.
+# Only non-secret settings live here; secrets are set with `npx wrangler pages secret put <NAME> --project-name atlas-earth-calculator`.
+name = "atlas-earth-calculator"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-01"
+
+[vars]
+ATLAS_API_BASE = "https://app.atlasearth.com/api"
+ATLAS_ME_PATH = "/players/me"
+# The site's own address (no trailing slash). The proxy lives on the same site, under /api:
+ALLOWED_ORIGIN = "https://yoursite.com"
+PUBLIC_BASE = "https://yoursite.com/api"
+# Each player reads with their own Atlas Earth sign-in; nothing is shared. Needs the OAuth settings from Atlas Earth.
+LEADERBOARD_REQUIRES_LOGIN = "true"
+OAUTH_AUTHORIZE_URL = ""
+OAUTH_TOKEN_URL = ""
+OAUTH_SCOPE = ""
+
+# Secrets (never put these here): SESSION_SECRET, OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET

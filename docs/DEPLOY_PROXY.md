@@ -9,37 +9,41 @@ OAuth. Until then phones use the saved snapshots. Read "Going live" in ARCHITECT
       (see `ATLAS_EARTH_OAUTH_REQUEST.md`).
 - [ ] You know whether their access token works against `/api` (bearer) or not. If it does not, per-player sign-in cannot
       work and the deploy below is pointless; ask them what the supported way is.
-- [ ] The site and the proxy share a registrable domain, e.g. `yoursite.com` and `api.yoursite.com`. The session cookie is
-      `SameSite=Lax`; a different site would not send it.
+- [ ] The site is on Cloudflare Pages, so the proxy and the site share one address.
 
-## Deploy (Cloudflare Workers shown; any host that runs fetch handlers works)
+## Deploy on Cloudflare Pages (the files are ready: `functions/api/[[path]].ts`, `wrangler.toml`)
 
-1. Wrap the handler: `export default { fetch: (request, env) => handle(request, env) };` using `handle` from `server/index.ts`.
-2. Set these on the host (secrets for the first four):
+One Pages project serves both the site (`dist`) and the proxy (as a Pages Function under `/api`). Same site, so there is no CORS and
+the sign-in cookie always comes along. The function runs the same `handle()` as the local helper, minus the sign-in browser window
+and cookie paste, which need your own computer (the function forces cookie paste off).
 
-   | Name | Value |
-   |---|---|
-   | `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET` | from Atlas Earth |
-   | `SESSION_SECRET` | 32+ random characters (rotating it signs everyone out) |
-   | `OAUTH_AUTHORIZE_URL`, `OAUTH_TOKEN_URL`, `OAUTH_SCOPE` | from Atlas Earth |
-   | `ATLAS_API_BASE` | `https://app.atlasearth.com/api` |
-   | `ATLAS_ME_PATH` | the "who am I" path they give you |
-   | `ALLOWED_ORIGIN` | `https://yoursite.com` (no trailing slash) |
-   | `PUBLIC_BASE` | `https://api.yoursite.com` |
-   | `LEADERBOARD_REQUIRES_LOGIN` | `true` |
+1. `npx wrangler login` (your Cloudflare account; `npx` fetches wrangler, nothing is added to the project).
+2. Create the project once: `npx wrangler pages project create atlas-earth-calculator --production-branch main`.
+3. Edit `wrangler.toml`: `ALLOWED_ORIGIN` = your site (e.g. `https://atlas-earth-calculator.pages.dev` or your own domain, no trailing
+   slash), `PUBLIC_BASE` = that plus `/api`, and `OAUTH_AUTHORIZE_URL`, `OAUTH_TOKEN_URL`, `OAUTH_SCOPE` from Atlas Earth.
+4. Set the secrets (each asks for the value; they are never in the repo):
 
-3. Do **not** set `ATLAS_COOKIE`, `ATLAS_API_TOKEN` or `ALLOW_COOKIE_PASTE` on the hosted proxy. They make one shared login for
-   every visitor.
-4. Give Atlas Earth the redirect URL `https://api.yoursite.com/auth/callback`.
-5. Finish `toPlayerStats` in `server/auth.ts` (the one `TODO`) against the real "me" reply, so the navbar can show the name.
-6. Build the site with `VITE_LEADERBOARD_API=https://api.yoursite.com` and deploy it.
+   ```
+   npx wrangler pages secret put SESSION_SECRET --project-name atlas-earth-calculator
+   npx wrangler pages secret put OAUTH_CLIENT_ID --project-name atlas-earth-calculator
+   npx wrangler pages secret put OAUTH_CLIENT_SECRET --project-name atlas-earth-calculator
+   ```
+
+   `SESSION_SECRET` is 32+ random characters; rotating it signs everyone out.
+5. Tell the site where its proxy is: create `.env.production` with `VITE_LEADERBOARD_API=https://yoursite.com/api` (the same address as `PUBLIC_BASE`).
+6. `npm run pages:check` (does the function bundle?), then `npm run pages:deploy` (builds, then publishes the site and the function).
+7. Give Atlas Earth the redirect URL `https://yoursite.com/api/auth/callback`.
+8. Finish `toPlayerStats` in `server/auth.ts` (the one `TODO`) against the real "me" reply.
+
+Do **not** set `ATLAS_COOKIE`, `ATLAS_API_TOKEN` or `ALLOW_COOKIE_PASTE` on the project. They make one shared login for every
+visitor, which expires and shows one account's data to everyone.
 
 ## Check it works (use a phone on mobile data, not your home Wi-Fi)
 
 - [ ] The map opens and shows the **Sign in** button (it is hidden on phones when no hosted feed is set).
 - [ ] Tapping it goes to Atlas Earth's page; signing in with the PIN and with Google/Facebook/Apple both return to `/map/`.
 - [ ] The navbar shows your name; the leaderboard and parcels are live; Sign out returns to the snapshots.
-- [ ] `GET https://api.yoursite.com/auth/status` says `"mode":"login"`.
+- [ ] `GET https://yoursite.com/api/auth/status` says `"mode":"login"`.
 - [ ] Opening the site in a private window shows a signed-out state (nothing shared between visitors).
 - [ ] The tile and leaderboard calls from a signed-out visitor answer 401, not data.
 
