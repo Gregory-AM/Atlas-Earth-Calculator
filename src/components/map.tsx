@@ -1,0 +1,491 @@
+/**
+ * The Map page, built as a full-screen app: the map fills the window, and everything else floats over it as
+ * glass panels (top bar, layer dock, parcel inspector, leaderboard). It opens where the player is.
+ */
+import { Map as MapLibreMap, Marker, type FilterSpecification, type GeoJSONSource, type LayerSpecification, type MapSourceDataEvent, type StyleSpecification } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import type { Feature, FeatureCollection, Polygon } from "geojson";
+import { Check, Copy, ExternalLink, Grid3x3, Layers, LocateFixed, MapPin, Minus, Plus, X, ZoomIn } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { PARCELS } from "../config/game";
+import { GRID_MIN_ZOOM, LOCATED_ZOOM, MAX_ZOOM, MIN_ZOOM, TILE_ZOOM, WORLD, saveView, savedView, tilesAvailable, tileTemplate, viewFromUrl } from "../map/client";
+import { DATA_ZOOM, EMPTY_PARCELS, loadCoverage, loadTile, tilesInView, type Coverage } from "../map/parcels";
+import { gridLines, parcelAt, parcelCenter, parcelRing } from "../map/grid";
+import { MapTopBar } from "./map-chrome";
+import { MapLeaderboard } from "./map-leaderboard";
+import { SignInButton, SignInNote } from "./sign-in";
+import { cx } from "./ui";
+
+const EMPTY: FeatureCollection = { type: "FeatureCollection", features: [] };
+
+/** Common first, so a parcel's colour matches the calculator's rarity colours. */
+const rarities = PARCELS.map((p) => p.color);
+
+/** How the street map and the overlays look in each theme. The street tiles are the same; their colours are remapped on the GPU. */
+function look(dark: boolean) {
+  return {
+    street: dark
+      ? { "raster-brightness-min": 0.9, "raster-brightness-max": 0.07, "raster-saturation": -0.72, "raster-contrast": 0.1, "raster-hue-rotate": 180 }
+      : { "raster-brightness-min": 0.03, "raster-brightness-max": 0.98, "raster-saturation": -0.3, "raster-contrast": 0.04, "raster-hue-rotate": 0 },
+    grid: dark ? { "line-color": "#9ad8c4", "line-opacity": 0.2, "line-width": 0.6 } : { "line-color": "#0b4f3a", "line-opacity": 0.26, "line-width": 0.6 },
+    edge: dark ? "rgba(255,255,255,0.28)" : "rgba(10,20,15,0.28)",
+    fill: dark ? 0.74 : 0.7,
+  };
+}
+
+// Atlas Earth sends rarity as 0 common … 3 legendary; anything else gets the common colour. Owners are
+// removed by the proxy, so the map never has them.
+function makeStyle(dark: boolean): StyleSpecification {
+  const l = look(dark);
+  const sourceLayer = tilesAvailable ? { "source-layer": "parcels" } : {};
+  const parcelLayers: LayerSpecification[] = [
+    {
+      id: "parcels-fill",
+      type: "fill",
+      source: "parcels",
+      ...sourceLayer,
+      minzoom: DATA_ZOOM,
+      paint: { "fill-color": ["match", ["get", "rarity"], 0, rarities[0], 1, rarities[1], 2, rarities[2], 3, rarities[3], rarities[0]], "fill-opacity": l.fill },
+    },
+    { id: "parcels-line", type: "line", source: "parcels", ...sourceLayer, minzoom: DATA_ZOOM, paint: { "line-color": l.edge, "line-width": 0.5 } },
+  ];
+  return {
+    version: 8,
+    sources: {
+      streets: {
+        type: "raster",
+        tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+        tileSize: 256,
+        maxzoom: 19,
+        attribution: "© OpenStreetMap contributors",
+      },
+      // Live: Atlas Earth's own tiles through the proxy (owners removed there), anywhere in the world.
+      // Otherwise: the static snapshot, loaded below as the view reaches it.
+      parcels: tilesAvailable ? { type: "vector", tiles: [tileTemplate()], minzoom: TILE_ZOOM, maxzoom: TILE_ZOOM } : { type: "geojson", data: EMPTY_PARCELS },
+      grid: { type: "geojson", data: EMPTY },
+      hover: { type: "geojson", data: EMPTY },
+      picked: { type: "geojson", data: EMPTY },
+    },
+    layers: [
+      { id: "streets", type: "raster", source: "streets", paint: l.street },
+      ...parcelLayers,
+      { id: "grid-lines", type: "line", source: "grid", paint: l.grid },
+      { id: "hover-line", type: "line", source: "hover", paint: { "line-color": "#3ee0a1", "line-width": 1.6 } },
+      { id: "picked-fill", type: "fill", source: "picked", paint: { "fill-color": "#f6c453", "fill-opacity": 0.4 } },
+      { id: "picked-line", type: "line", source: "picked", paint: { "line-color": "#f6c453", "line-width": 2 } },
+    ],
+  };
+}
+
+/** Says why live parcels failed, from the HTTP status the proxy (or the network) gave. */
+function failureReason(status: number | undefined): string {
+  if (status === undefined || status === 0) return "The proxy can't be reached. Is `npm run proxy` running?";
+  if (status === 503) return "The proxy has no Atlas Earth session yet.";
+  if (status === 401) return "You are not signed in to Atlas Earth, or the session has expired.";
+  if (status === 403) return "Atlas Earth refused the request.";
+  return `The proxy could not get the parcels (error ${status}).`;
+}
+
+/** Whether signing in again would fix a failure. */
+const needsSignIn = (status: number | undefined) => status === 503 || status === 401 || status === 403;
+
+/** The rarities left switched on, as a layer filter (null shows everything). */
+function rarityFilter(active: number[]): FilterSpecification | null {
+  if (active.length === PARCELS.length) return null;
+  if (!active.length) return ["==", 1, 0];
+  return ["match", ["get", "rarity"], active, true, false];
+}
+
+const edit = (fn: () => void) => {
+  try {
+    fn();
+  } catch {
+    // The style is still loading; the next change (or the load event) applies it.
+  }
+};
+
+type Locating = "locating" | "denied" | "unavailable" | null;
+
+/** A parcel the player clicked. `rarity` is null when the game has no record of it at this spot. */
+interface Picked {
+  x: number;
+  y: number;
+  lat: number;
+  lng: number;
+  rarity: number | null;
+}
+
+function DockToggle({ on, onClick, icon, children }: { on: boolean; onClick: () => void; icon: ReactNode; children: string }) {
+  return (
+    <button type="button" aria-pressed={on} onClick={onClick} className={cx("inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[8px] px-2.5 text-[12px] font-medium transition-colors", on ? "bg-elevated text-fg" : "text-subtle hover:text-muted")}>
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+function RarityChip({ on, color, label, onClick }: { on: boolean; color: string; label: string; onClick: () => void }) {
+  return (
+    <button type="button" aria-pressed={on} onClick={onClick} className={cx("inline-flex h-8 shrink-0 items-center gap-2 rounded-[8px] px-2.5 text-[12px] font-medium transition-colors", on ? "text-fg hover:bg-elevated" : "text-subtle hover:text-muted")}>
+      <span className={cx("size-2.5 rounded-[3px] transition-opacity", !on && "opacity-30")} style={{ backgroundColor: color }} />
+      {label}
+    </button>
+  );
+}
+
+const roundButton = "grid size-10 place-items-center text-muted transition-colors hover:bg-elevated hover:text-fg disabled:opacity-40";
+
+export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => void }) {
+  const holder = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<MapLibreMap | null>(null);
+  const locateRef = useRef<() => void>(() => undefined);
+  const readout = useRef<HTMLSpanElement>(null);
+  const [zoomedOut, setZoomedOut] = useState(true);
+  const [coverage, setCoverage] = useState<Coverage | null>(null);
+  const [uncovered, setUncovered] = useState(false);
+  const [failed, setFailed] = useState<{ text: string; signIn: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [locating, setLocating] = useState<Locating>(null);
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [lbOpen, setLbOpen] = useState(() => (typeof window === "undefined" ? true : window.matchMedia("(min-width: 1024px)").matches));
+  const [showParcels, setShowParcels] = useState(true);
+  const [showGrid, setShowGrid] = useState(true);
+  const [active, setActive] = useState<number[]>(() => PARCELS.map((_, i) => i));
+  const darkNow = useRef(dark);
+  darkNow.current = dark;
+
+  useEffect(() => {
+    if (!holder.current) return;
+    // Where to start: a shared link, else wherever the player left off (until their position arrives), else the world.
+    const fromLink = viewFromUrl(location.search);
+    const start = fromLink ?? savedView() ?? WORLD;
+    const map = new MapLibreMap({
+      container: holder.current,
+      style: makeStyle(darkNow.current),
+      center: [start.lng, start.lat],
+      zoom: start.zoom,
+      minZoom: MIN_ZOOM,
+      maxZoom: MAX_ZOOM,
+      attributionControl: { compact: true },
+      dragRotate: false,
+    });
+    mapRef.current = map;
+
+    // The player's own position, marked on the map.
+    const dot = document.createElement("div");
+    dot.className = "ae-me";
+    const me = new Marker({ element: dot });
+    locateRef.current = () => {
+      if (!("geolocation" in navigator)) return setLocating("unavailable");
+      setLocating("locating");
+      navigator.geolocation.getCurrentPosition(
+        ({ coords }) => {
+          me.setLngLat([coords.longitude, coords.latitude]).addTo(map);
+          map.flyTo({ center: [coords.longitude, coords.latitude], zoom: Math.max(map.getZoom(), LOCATED_ZOOM), duration: 1800, essential: true });
+          setLocating(null);
+        },
+        (error) => setLocating(error.code === error.PERMISSION_DENIED ? "denied" : "unavailable"),
+        { enableHighAccuracy: false, timeout: 12_000, maximumAge: 300_000 },
+      );
+    };
+    // Open on the player's own surroundings, unless they followed a link to somewhere in particular.
+    if (!fromLink) locateRef.current();
+
+    const drawGrid = () => {
+      const source = map.getSource("grid") as GeoJSONSource | undefined;
+      if (!source) return;
+      const bounds = map.getBounds();
+      const lines = map.getZoom() >= GRID_MIN_ZOOM ? gridLines({ west: bounds.getWest(), east: bounds.getEast(), north: bounds.getNorth(), south: bounds.getSouth() }) : null;
+      source.setData(lines ?? EMPTY);
+      setZoomedOut(!lines);
+    };
+    // Parcels come from static files, one per zoom-14 tile, loaded as the view reaches them.
+    const loaded = new Set<string>();
+    const features: Feature<Polygon>[] = [];
+    let covered: Coverage | null = null;
+    const loadParcels = async () => {
+      if (!covered || map.getZoom() < DATA_ZOOM) return setUncovered(false);
+      const b = map.getBounds();
+      const wanted = tilesInView(b.getWest(), b.getSouth(), b.getEast(), b.getNorth()).filter(({ tx, ty }) => `${tx}_${ty}` in covered!.tiles);
+      setUncovered(wanted.length === 0);
+      const fresh = wanted.filter(({ tx, ty }) => !loaded.has(`${tx}_${ty}`));
+      if (!fresh.length) return;
+      fresh.forEach(({ tx, ty }) => loaded.add(`${tx}_${ty}`));
+      for (const tile of await Promise.all(fresh.map(({ tx, ty }) => loadTile(tx, ty)))) features.push(...tile);
+      (map.getSource("parcels") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features });
+    };
+    // Live mode: a tile the proxy cannot serve (no credential, expired session, an outage) must say so.
+    if (tilesAvailable) {
+      map.on("error", (event) => {
+        if ((event as { sourceId?: string }).sourceId !== "parcels") return;
+        const status = (event.error as { status?: number } | undefined)?.status;
+        setFailed({ text: failureReason(status), signIn: needsSignIn(status) });
+      });
+      map.on("sourcedata", (event: MapSourceDataEvent) => {
+        if (event.sourceId === "parcels" && event.isSourceLoaded) setFailed(null);
+      });
+    }
+    if (!tilesAvailable) {
+      void loadCoverage().then((c) => {
+        covered = c;
+        setCoverage(c);
+        if (map.loaded()) void loadParcels();
+      });
+      map.on("load", () => void loadParcels());
+      map.on("moveend", () => void loadParcels());
+    }
+    map.on("load", drawGrid);
+    map.on("move", drawGrid);
+
+    // A thin progress line while tiles are on their way.
+    map.on("dataloading", () => setBusy(true));
+    map.on("idle", () => setBusy(false));
+
+    // The parcel under the pointer: outlined on the map, named in the corner readout.
+    let hovered = "";
+    let frame = 0;
+    map.on("mousemove", (event) => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const close = map.getZoom() >= GRID_MIN_ZOOM;
+        map.getCanvas().style.cursor = close ? "crosshair" : "";
+        const { lat, lng } = event.lngLat;
+        const parcel = close ? parcelAt(lng, lat) : null;
+        if (readout.current) readout.current.textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}  ·  z${map.getZoom().toFixed(1)}${parcel ? `  ·  parcel ${parcel.x} · ${parcel.y}` : ""}`;
+        const id = parcel ? `${parcel.x}_${parcel.y}` : "";
+        if (id === hovered) return;
+        hovered = id;
+        (map.getSource("hover") as GeoJSONSource | undefined)?.setData(parcel ? { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [parcelRing(parcel)] } } : EMPTY);
+      });
+    });
+    map.on("mouseout", () => {
+      hovered = "";
+      (map.getSource("hover") as GeoJSONSource | undefined)?.setData(EMPTY);
+    });
+
+    map.on("click", (event) => {
+      if (!map.getSource("grid") || map.getZoom() < GRID_MIN_ZOOM) return;
+      const parcel = parcelAt(event.lngLat.lng, event.lngLat.lat);
+      const centre = parcelCenter(parcel);
+      // The game's own record of this parcel, when the tile has it: parcels the game lists are taken.
+      const taken = map.queryRenderedFeatures(event.point, { layers: ["parcels-fill"] }).find((f) => Number(f.properties?.x) === parcel.x && Number(f.properties?.y) === parcel.y);
+      setCopied(false);
+      setPicked({ x: parcel.x, y: parcel.y, lat: centre.lat, lng: centre.lng, rarity: taken ? Math.min(Math.max(Number(taken.properties?.rarity) || 0, 0), PARCELS.length - 1) : null });
+    });
+
+    // Keep the address bar in step, so the current view can be shared, and remember it for next time.
+    map.on("moveend", () => {
+      const { lat, lng } = map.getCenter();
+      const zoom = Math.round(map.getZoom() * 100) / 100;
+      history.replaceState(null, "", `?lat=${lat.toFixed(4)}&lng=${lng.toFixed(4)}&z=${zoom}`);
+      saveView({ lat, lng, zoom });
+    });
+
+    return () => {
+      cancelAnimationFrame(frame);
+      me.remove();
+      map.remove();
+      mapRef.current = null;
+    };
+  }, []);
+
+  // The theme: street colours, grid and outline colours follow it.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const l = look(dark);
+    const apply = () =>
+      edit(() => {
+        for (const [k, v] of Object.entries(l.street)) map.setPaintProperty("streets", k as "raster-opacity", v);
+        map.setPaintProperty("grid-lines", "line-color", l.grid["line-color"]);
+        map.setPaintProperty("grid-lines", "line-opacity", l.grid["line-opacity"]);
+        map.setPaintProperty("parcels-line", "line-color", l.edge);
+        map.setPaintProperty("parcels-fill", "fill-opacity", l.fill);
+        map.triggerRepaint();
+      });
+    if (map.getLayer("streets")) apply();
+    else map.once("load", apply);
+  }, [dark]);
+
+  // The layer switches: parcels on or off, the grid on or off, and which rarities show.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const apply = () =>
+      edit(() => {
+        const vis = (on: boolean) => (on ? "visible" : "none");
+        map.setLayoutProperty("parcels-fill", "visibility", vis(showParcels));
+        map.setLayoutProperty("parcels-line", "visibility", vis(showParcels));
+        map.setLayoutProperty("grid-lines", "visibility", vis(showGrid));
+        const filter = rarityFilter(active);
+        map.setFilter("parcels-fill", filter);
+        map.setFilter("parcels-line", filter);
+      });
+    if (map.getLayer("streets")) apply();
+    else map.once("load", apply);
+  }, [showParcels, showGrid, active]);
+
+  // The clicked parcel is outlined on the map for as long as its card is open.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const apply = () => (map.getSource("picked") as GeoJSONSource | undefined)?.setData(picked ? { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [parcelRing({ x: picked.x, y: picked.y })] } } : EMPTY);
+    if (map.getSource("picked")) apply();
+    else map.once("load", apply);
+  }, [picked]);
+
+  // Escape closes the parcel card; a note about the player's position fades after a few seconds.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setPicked(null);
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, []);
+  useEffect(() => {
+    if (locating !== "denied" && locating !== "unavailable") return;
+    const id = window.setTimeout(() => setLocating(null), 8000);
+    return () => window.clearTimeout(id);
+  }, [locating]);
+
+  const go = (lat: number, lng: number, zoom: number) => mapRef.current?.flyTo({ center: [lng, lat], zoom, duration: 1600, essential: true });
+  const toggleRarity = (i: number) => setActive((now) => (now.includes(i) ? now.filter((n) => n !== i) : [...now, i].sort()));
+  const zoomBy = (delta: number) => mapRef.current?.easeTo({ zoom: mapRef.current.getZoom() + delta, duration: 250 });
+  const zoomToGrid = () => mapRef.current?.easeTo({ zoom: GRID_MIN_ZOOM + 0.5, duration: 700 });
+
+  const copy = async () => {
+    if (!picked) return;
+    try {
+      await navigator.clipboard.writeText(`${picked.lat.toFixed(6)}, ${picked.lng.toFixed(6)}`);
+      setCopied(true);
+    } catch {
+      // Clipboard blocked: nothing to copy to.
+    }
+  };
+
+  // One short message at a time, most important first.
+  const notice: { text: string; warn: boolean; action: ReactNode } | null = failed
+    ? { text: failed.text, warn: true, action: failed.signIn ? <SignInButton label="Sign in" /> : null }
+    : uncovered
+      ? { text: "No parcel data for this area yet.", warn: true, action: !tilesAvailable ? <SignInButton label="Sign in for live data" /> : null }
+      : locating === "locating"
+        ? { text: "Finding your location…", warn: false, action: null }
+        : locating === "denied"
+          ? { text: "Location is blocked for this site. Search for a place, or allow location in your browser.", warn: true, action: null }
+          : locating === "unavailable"
+            ? { text: "Couldn't find your location. Search for a place instead.", warn: true, action: null }
+            : zoomedOut && !picked
+              ? {
+                  text: "Zoom in to see the parcel grid.",
+                  warn: false,
+                  action: (
+                    <button type="button" onClick={zoomToGrid} className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-elevated px-3 text-[12px] font-semibold text-fg shadow-[inset_0_0_0_1px_var(--c-line-strong)] hover:bg-[var(--c-line)]">
+                      <ZoomIn className="size-3.5" /> Zoom in
+                    </button>
+                  ),
+                }
+              : null;
+
+  const rarity = picked && picked.rarity !== null ? PARCELS[picked.rarity] : null;
+
+  return (
+    <div className="map-app fixed inset-0 overflow-hidden bg-canvas">
+      <h1 className="sr-only">Atlas Earth parcel map</h1>
+      <div className="absolute inset-0">
+        <div ref={holder} className="h-full w-full" role="application" aria-label="Atlas Earth parcel map" />
+      </div>
+      {busy ? <div className="map-progress" aria-hidden /> : null}
+
+      <SignInNote />
+      <MapTopBar dark={dark} onToggleTheme={onToggleTheme} onGo={go} leaderboardOpen={lbOpen} onToggleLeaderboard={() => setLbOpen(!lbOpen)} />
+
+      {/* What needs saying, under the top bar. */}
+      {notice ? (
+        <div className={cx("pointer-events-none absolute inset-x-3 top-[4.75rem] z-20 flex justify-center", lbOpen && "lg:right-[22.25rem]")}>
+          <div role={notice.warn ? "alert" : "status"} className="map-glass pointer-events-auto flex max-w-[640px] flex-wrap items-center justify-center gap-x-3 gap-y-2 px-4 py-2.5 text-[12.5px] text-fg animate-fade-in">
+            <span className="inline-flex items-center gap-2">
+              <MapPin className={cx("size-3.5 shrink-0", notice.warn ? "text-gold" : "text-muted")} /> {notice.text}
+            </span>
+            {notice.action}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Right: the leaderboard (a sheet over the map on phones). */}
+      {lbOpen ? (
+        <aside aria-label="Leaderboard" className="map-glass absolute inset-x-3 bottom-[4.25rem] z-20 flex h-[50%] flex-col overflow-hidden animate-fade-in lg:inset-x-auto lg:bottom-[3.25rem] lg:right-3 lg:top-[4.75rem] lg:h-auto lg:w-[340px]">
+          <MapLeaderboard onClose={() => setLbOpen(false)} mapCentre={() => mapRef.current?.getCenter() ?? null} />
+        </aside>
+      ) : null}
+
+      {/* Left: zoom and locate. */}
+      <div className="map-glass absolute bottom-[4.25rem] left-3 z-10 flex flex-col overflow-hidden">
+        <button type="button" onClick={() => zoomBy(1)} aria-label="Zoom in" className={cx(roundButton, "hidden sm:grid")}>
+          <Plus className="size-4" />
+        </button>
+        <button type="button" onClick={() => zoomBy(-1)} aria-label="Zoom out" className={cx(roundButton, "hidden border-t border-line sm:grid")}>
+          <Minus className="size-4" />
+        </button>
+        <button type="button" onClick={() => locateRef.current()} aria-label="Show my location" className={cx(roundButton, "sm:border-t sm:border-line")}>
+          <LocateFixed className={cx("size-4", locating === "locating" && "animate-pulse text-[var(--c-accent)]")} />
+        </button>
+      </div>
+
+      {/* The parcel that was clicked. */}
+      {picked ? (
+        <section aria-label="Parcel details" className="map-glass absolute bottom-[4.25rem] left-[3.75rem] right-3 z-20 p-4 animate-fade-in sm:right-auto sm:w-[300px]">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="size-3 rounded-[4px]" style={{ backgroundColor: rarity?.color ?? "var(--c-subtle)" }} />
+              <h2 className="text-[15px] font-semibold tracking-[-0.02em] text-fg">{rarity ? `${rarity.label} parcel` : "Open parcel"}</h2>
+            </div>
+            <button type="button" onClick={() => setPicked(null)} aria-label="Close parcel details" className="-mr-1.5 -mt-1.5 grid size-8 place-items-center rounded-[6px] text-muted hover:bg-elevated hover:text-fg">
+              <X className="size-4" />
+            </button>
+          </div>
+          <dl className="mt-3 space-y-2 text-[12.5px]">
+            <div className="flex justify-between gap-4">
+              <dt className="text-subtle">Grid</dt>
+              <dd className="font-mono text-muted">
+                {picked.x} · {picked.y}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-subtle">Location</dt>
+              <dd className="font-mono text-muted">
+                {picked.lat.toFixed(6)}, {picked.lng.toFixed(6)}
+              </dd>
+            </div>
+          </dl>
+          {!rarity && (tilesAvailable || coverage) ? <p className="mt-2.5 text-[12px] text-subtle">No parcel placed here.</p> : null}
+          <div className="mt-3.5 grid grid-cols-2 gap-2">
+            <button type="button" onClick={copy} className="inline-flex h-9 items-center justify-center gap-2 rounded-[8px] bg-elevated text-[12.5px] font-semibold text-fg shadow-[inset_0_0_0_1px_var(--c-line-strong)] hover:bg-[var(--c-line)]">
+              {copied ? <Check className="size-3.5 text-[var(--c-accent)]" /> : <Copy className="size-3.5" />} {copied ? "Copied" : "Copy"}
+            </button>
+            <a href={`https://www.google.com/maps?q=${picked.lat.toFixed(6)},${picked.lng.toFixed(6)}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center justify-center gap-2 rounded-[8px] text-[12.5px] font-semibold text-muted shadow-[inset_0_0_0_1px_var(--c-line)] hover:text-fg">
+              <ExternalLink className="size-3.5" /> Open in Maps
+            </a>
+          </div>
+        </section>
+      ) : null}
+
+      {/* Bottom: what is drawn on the map. */}
+      <div className="map-glass absolute bottom-3 left-3 z-10 flex max-w-[calc(100%-1.5rem)] items-center gap-0.5 overflow-x-auto p-1.5">
+        <DockToggle on={showParcels} onClick={() => setShowParcels(!showParcels)} icon={<Layers className="size-3.5" />}>
+          Parcels
+        </DockToggle>
+        <DockToggle on={showGrid} onClick={() => setShowGrid(!showGrid)} icon={<Grid3x3 className="size-3.5" />}>
+          Grid
+        </DockToggle>
+        <span className="mx-1 h-5 w-px shrink-0 bg-line-strong" />
+        {PARCELS.map((parcel, i) => (
+          <RarityChip key={parcel.id} on={active.includes(i)} color={parcel.color} label={parcel.label} onClick={() => toggleRarity(i)} />
+        ))}
+      </div>
+
+      {/* Bottom right: where the pointer is. */}
+      <div className="map-glass pointer-events-none absolute bottom-3 right-12 z-10 hidden px-3 py-1.5 font-mono text-[11px] text-muted lg:block">
+        <span ref={readout}>Move over the map</span>
+      </div>
+    </div>
+  );
+}

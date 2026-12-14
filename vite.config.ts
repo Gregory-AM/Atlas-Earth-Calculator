@@ -33,6 +33,7 @@ export default defineConfig({
         ],
         shortcuts: [
           { name: "Calculator", url: "/calculator/", icons: [{ src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" }] },
+          { name: "Map", url: "/map/", icons: [{ src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" }] },
           { name: "Atlas Bucks", url: "/bucks/", icons: [{ src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" }] },
           { name: "Rates & tiers", url: "/rates/", icons: [{ src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" }] },
         ],
@@ -64,14 +65,19 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 5173,
   },
+  // MapLibre starts its parser in a worker next to its own file; pre-bundling would leave that worker behind.
+  optimizeDeps: {
+    exclude: ["maplibre-gl"],
+  },
   build: {
     rollupOptions: {
-      // Four pages: the product homepage, the calculator, Atlas Bucks, and rates & tiers.
+      // Five pages: the product homepage, the calculator, Atlas Bucks, rates & tiers, and the map (which carries the leaderboard).
       input: {
         home: "index.html",
         calculator: "calculator/index.html",
         bucks: "bucks/index.html",
         rates: "rates/index.html",
+        map: "map/index.html",
       },
     },
   },

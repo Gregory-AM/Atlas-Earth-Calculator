@@ -1,0 +1,69 @@
+/**
+ * The map's settings. The parcel grid is plain arithmetic (see ./grid.ts), so it needs no server.
+ * Where parcels are taken and their rarity is game data, read through the proxy (server/map-proxy.ts,
+ * which also removes the owner), because Atlas Earth's tiles need its credentials.
+ */
+import { API_BASE } from "../leaderboard/client";
+
+export const MIN_ZOOM = 2;
+export const MAX_ZOOM = 20;
+
+/** The grid is drawn from here in, where a parcel is wide enough on screen to tell apart. */
+export const GRID_MIN_ZOOM = 17;
+
+export interface View {
+  lat: number;
+  lng: number;
+  zoom: number;
+}
+
+/** Where the map is while it waits to learn where the player is: the whole world, not any one town. */
+export const WORLD: View = { lat: 25, lng: 10, zoom: 2 };
+
+/** How close to fly in once the player's position is known: a few streets, parcels clearly visible. */
+export const LOCATED_ZOOM = 17;
+
+const parse = (lat: number, lng: number, zoom: number | null): View | null => {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 85 || Math.abs(lng) > 180) return null;
+  return { lat, lng, zoom: zoom !== null && Number.isFinite(zoom) ? Math.min(Math.max(zoom, MIN_ZOOM), MAX_ZOOM) : LOCATED_ZOOM };
+};
+
+/** The view in the address bar, so a place can be shared. Null when the address names no place. */
+export function viewFromUrl(search: string): View | null {
+  const params = new URLSearchParams(search);
+  const latRaw = params.get("lat");
+  const lngRaw = params.get("lng");
+  if (latRaw === null || lngRaw === null) return null;
+  const zoomRaw = params.get("z");
+  return parse(Number(latRaw), Number(lngRaw), zoomRaw === null ? null : Number(zoomRaw));
+}
+
+const VIEW_KEY = "ae-map-view";
+
+/** The last view the player left the map at, for when their position is not available. */
+export function savedView(): View | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(VIEW_KEY) ?? "null") as Partial<View> | null;
+    return raw ? parse(Number(raw.lat), Number(raw.lng), Number(raw.zoom)) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveView(view: View): void {
+  try {
+    localStorage.setItem(VIEW_KEY, JSON.stringify(view));
+  } catch {
+    // Storage blocked: the map just starts from the world next time.
+  }
+}
+
+/** True when a proxy is configured. The map then reads every parcel live, anywhere; otherwise it uses the static snapshot. */
+export const tilesAvailable = Boolean(API_BASE);
+
+/** Atlas Earth publishes parcels at one zoom only: tiles are fetched at 14 and drawn from there in. */
+export const TILE_ZOOM = 14;
+
+export function tileTemplate(): string {
+  return `${API_BASE}/map/tiles/{z}/{x}/{y}.mvt`;
+}

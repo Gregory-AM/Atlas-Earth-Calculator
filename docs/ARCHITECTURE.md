@@ -1,6 +1,6 @@
 # Atlas Earth Calculator: architecture
 
-Four static pages (React, TypeScript, Vite, Tailwind), all built by `vite build`:
+Five static pages (React, TypeScript, Vite, Tailwind), all built by `vite build`:
 
 * `/` (`index.html` → `src/home-main.tsx`): the product homepage. It explains the calculator, shows
   a live preview from the player's saved numbers and an FAQ.
@@ -11,8 +11,16 @@ Four static pages (React, TypeScript, Vite, Tailwind), all built by `vite build`
 * `/rates/` (`rates/index.html` → `src/rates-main.tsx` → `components/rates.tsx`): base rates, ad
   boost tiers, passport bonuses and SRB rules, one topic per section, with the player's tier marked.
 
+* `/map/` (`map/index.html` → `src/map-main.tsx` → `components/map.tsx`): the parcel map, a full-screen app. The map fills the
+  window and everything floats over it: a top bar (page menu, place search, leaderboard switch, account), a layer dock,
+  zoom/locate buttons, a parcel card and the **leaderboard** (the biggest landowners, global down to city, docked on
+  the right). It opens on the player's own location (browser geolocation), else a shared link, else the last view, else
+  the world. The parcels are Atlas Earth's own vector tiles, read through the proxy; the leaderboard needs it too
+  (`VITE_LEADERBOARD_API`, see "Leaderboard data" below), and both fall back to dated snapshots. Place search asks
+  OpenStreetMap's Nominatim, only on Enter.
+
 It is also an installable PWA (`vite-plugin-pwa`, configured in `vite.config.ts`): the installed app
-opens on `/calculator/`, and a service worker precaches all four pages so they work offline. App
+opens on `/calculator/`, and a service worker precaches every page so they work offline. App
 icons are generated from `public/favicon.svg` with `npx pwa-assets-generator` (`pwa-assets.config.ts`).
 
 All pages share the saved state through `storage/useAppState.ts`. On the calculator the player types parcels, badges, boosted hours a day
@@ -37,6 +45,78 @@ src/
   App.tsx           the calculator page
 scripts/verify.ts   calculation tests (`npm run verify`)
 ```
+
+## Leaderboard data
+
+```
+src/leaderboard/types.ts   LeaderboardPage / LeaderboardEntry: the only shape the page reads
+src/leaderboard/snapshot.ts  four real boards read from the API on 2026-12-14 (Global, United States, Texas,
+                             Cedar Park, 25 rows each); any other place is empty
+src/leaderboard/client.ts  loadLeaderboard(): the snapshot, or GET {VITE_LEADERBOARD_API}/leaderboard/{scope}/…?page=n
+src/map/client.ts          tile template, zoom limits and the shared view in the address bar
+server/atlas.ts            the Atlas Earth base URL, the X-CSRF header and which credential to use
+server/leaderboard-proxy.ts  Request → Response handler (not deployed): /places/{scope}leaderboard/… then one
+                             public profile per row, maps it to LeaderboardPage, caches it for 60 s
+server/map-proxy.ts        /map/tiles/{z}/{x}/{y}.mvt → /places/tiles/{z}/{x}/{y}.mvt, cached for 60 s in memory
+scripts/api-check.ts       `npm run verify:api`: both routes against a pretend Atlas Earth (24 checks)
+```
+
+The game's endpoints need a login, so the browser never calls Atlas Earth: the proxy holds the credential and
+the site only talks to the proxy.
+
+What the game answers, read from its own web client (`app.atlasearth.com`) on 2026-12-14:
+
+```
+GET /api/places/globalleaderboard/{page}                [{ rank, playerId, parcelCount, lastPurchaseAt }]
+GET /api/places/countryleaderboard/{country}/{page}     same rows; country "usa"
+GET /api/places/stateleaderboard/{country}/{state}/{page}
+GET /api/places/cityleaderboard/{country}/{state}/{city}/{page}
+GET /api/players/profile/{playerId}                     { id, username, profileImageUrl, parcelCount, highestTitle }
+GET /api/places/tiles/{z}/{x}/{y}.mvt                   vector tile, layer "parcels": x, y, rarity (0-3), owner, model
+```
+
+25 rows a page, so the Global board is page 1 to 20 (top 500); a later page answers 204 with no body. Every
+call needs `X-CSRF: 1` plus `Authorization: Bearer <token>` (the web client's own way), or the browser's
+session Cookie header instead of the token.
+
+### Connecting an account (OAuth, needs Atlas Earth to enable it)
+
+```
+server/index.ts              router: /auth/login, /auth/callback, /auth/me, /auth/logout, /leaderboard/…
+server/auth.ts               OAuth 2.0 authorization code + PKCE; tokens kept server-side, renewed with the refresh token
+server/session.ts            AES-GCM sealed cookies (HttpOnly, Secure, SameSite=Lax), PKCE helpers
+server/http.ts               Env settings, CORS for the one allowed origin, safe return paths
+src/leaderboard/auth.ts      the page's three calls: connectUrl(), loadMe(), disconnect()
+scripts/auth-check.ts        `npm run verify:auth`: the whole flow against a pretend Atlas Earth (26 checks)
+```
+
+Players sign in on Atlas Earth's own page, so the site never sees a password. The access and refresh tokens live
+only in a sealed cookie the page's scripts cannot read. The page polls every 60 s while visible, and again when
+the tab regains focus or the network returns, so a connected player's stats and the board stay current.
+
+**Going live** (the data half works today; the sign-in half waits on Atlas Earth enabling OAuth):
+1. Deploy `server/` on a host that runs fetch handlers (e.g. Cloudflare Workers) **on the same site as the page**
+   (e.g. `api.yoursite.com` for `yoursite.com`): the session cookie is `SameSite=Lax`, so a different site would not send it.
+2. Set the secrets on the host: every field of `Env` in `server/http.ts` (`SESSION_SECRET` = 32+ random characters,
+   `ATLAS_API_BASE=https://app.atlasearth.com/api`), and one credential:
+   * `ATLAS_API_TOKEN`: a bearer token, if Atlas Earth ever issues one. Atlas Earth's own site authenticates with a session cookie, not a bearer header, so this has not been shown to work.
+     (DevTools → Network → request headers). It stops working when that session ends.
+   * `ATLAS_COOKIE`: the whole `Cookie` header of a signed-in `/api/` request (DevTools → Network). This is what the site itself uses, and it works with `X-CSRF: 1`. It expires and is your own login.
+   * Locally: `npm run proxy` runs the proxy on port 8787, reading `ATLAS_COOKIE` from the git-ignored `.env.proxy.local`. Start the site with `VITE_LEADERBOARD_API=http://localhost:8787`.
+   * **Sign-in popout** (`src/components/sign-in.tsx`, `server/cookie.ts`): "Sign in for live data" on the map and leaderboard. A page cannot read
+     Atlas Earth's cookies, so the player signs in on Atlas Earth's own page, pastes the `Cookie` header, and the page POSTs it to
+     `/auth/cookie` on the proxy, which checks it against Atlas Earth before keeping it (and writes it to `.env.proxy.local` when run
+     with `npm run proxy`). With no proxy configured, the popout switches the page to `http://localhost:8787` (stored in `localStorage`).
+     The endpoint is off unless `ALLOW_COOKIE_PASTE=true`, which only `scripts/dev-proxy.ts` sets: the cookie is one shared login, so never
+     enable it on a deployed proxy.
+3. Build the site with `VITE_LEADERBOARD_API=https://api.yoursite.com`.
+4. For "Connect your Atlas Earth account", get the OAuth settings from Atlas Earth (client ID and secret, the
+   authorize and token URLs, the scope, the "me" path), set them, and give them the redirect URL
+   `${PUBLIC_BASE}/auth/callback`. Then fill in the one remaining `TODO` (`toPlayerStats` in auth.ts).
+
+`LEADERBOARD_REQUIRES_LOGIN=true` makes the leaderboard and the map read with the signed-in player's own token
+(nothing cached or shared between visitors). Without it the proxy uses the server credential above and shares a
+60-second cache. Be considerate: the boards and tiles are Atlas Earth's data.
 
 ## Rent model
 

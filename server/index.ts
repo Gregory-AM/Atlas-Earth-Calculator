@@ -1,0 +1,35 @@
+/**
+ * The proxy's single entry point: `handle(request, env)`. Wrap it for your host, e.g. on Cloudflare Workers:
+ *
+ *   import { handle } from "./server";
+ *   export default { fetch: (request: Request, env: Env) => handle(request, env) };
+ */
+import { credentialHealth, credentialKind } from "./atlas";
+import { handleCookie } from "./cookie";
+import { handleCallback, handleLogin, handleLogout, handleMe } from "./auth";
+import { corsHeaders, json, type Env } from "./http";
+import { handleLeaderboard } from "./leaderboard-proxy";
+import { handleMapTile } from "./map-proxy";
+
+export async function handle(request: Request, env: Env): Promise<Response> {
+  const { pathname } = new URL(request.url);
+
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: { ...corsHeaders(env), "access-control-allow-methods": "GET, POST", "access-control-allow-headers": "content-type" } });
+  }
+  if (pathname === "/auth/status") {
+    const kind = credentialKind(env);
+    const state = kind === "none" ? "missing" : credentialHealth.state;
+    return json(env, { mode: env.LEADERBOARD_REQUIRES_LOGIN === "true" ? "login" : "server", kind, state, checkedAt: credentialHealth.at ? new Date(credentialHealth.at).toISOString() : null }, 200, { "cache-control": "no-store" });
+  }
+  if (pathname === "/auth/cookie" || pathname === "/auth/cookie/clear") return handleCookie(request, env);
+  if (pathname === "/auth/login") return handleLogin(request, env);
+  if (pathname === "/auth/callback") return handleCallback(request, env);
+  if (pathname === "/auth/me") return handleMe(request, env);
+  if (pathname === "/auth/logout") return handleLogout(request, env);
+  if (pathname.startsWith("/leaderboard/")) return handleLeaderboard(request, env);
+  if (pathname.startsWith("/map/tiles/")) return handleMapTile(request, env);
+  return json(env, { error: "not found" }, 404);
+}
+
+export type { Env } from "./http";

@@ -19,6 +19,7 @@ import { MAX_SRB_EVENTS_PER_MONTH, PARCELS, PASSPORT_TIERS, SRB_EVENT_HOURS, SRB
 import { MONTH_DAYS, MONTH_NOTE, type Results } from "../engine";
 import type { AppState } from "../models/types";
 import { formatAmount, formatCount, formatMultiplier } from "../utilities/money";
+import { AccountButton } from "./account";
 import { Amount, IconButton, InfoTip, cx } from "./ui";
 
 const TOP_PASSPORT = PASSPORT_TIERS[PASSPORT_TIERS.length - 1].percent;
@@ -28,13 +29,16 @@ export const CALCULATOR_URL = "/calculator/";
 export const RATES_URL = "/rates/";
 export const BUCKS_URL = "/bucks/";
 
-export type Page = "home" | "calculator" | "bucks" | "rates";
+export const MAP_URL = "/map/";
+
+export type Page = "home" | "calculator" | "bucks" | "rates" | "map";
 
 export const PAGES: { page: Page; href: string; label: string }[] = [
   { page: "home", href: "/", label: "Home" },
   { page: "calculator", href: CALCULATOR_URL, label: "Calculator" },
   { page: "bucks", href: BUCKS_URL, label: "Atlas Bucks" },
   { page: "rates", href: RATES_URL, label: "Rates & tiers" },
+  { page: "map", href: MAP_URL, label: "Map" },
 ];
 
 /** Homepage sections, shown in the nav on the homepage only. */
@@ -139,6 +143,7 @@ export function SiteNav({ page, dark, onToggleTheme }: { page: Page; dark: boole
           <IconButton aria-label="Toggle light or dark theme" onClick={onToggleTheme}>
             {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
           </IconButton>
+          {page === "map" ? <AccountButton /> : null}
           {page !== "calculator" ? (
             <PrimaryLink href={CALCULATOR_URL} className="h-9 px-3.5 text-[13px]">
               <Calculator className="size-4" /> <span className="hidden sm:inline">Open calculator</span>
@@ -542,6 +547,7 @@ const FOOTER_TOOLS = [
   { href: CALCULATOR_URL, label: "Rent calculator", note: "Rent per second, day, month and year" },
   { href: BUCKS_URL, label: "Atlas Bucks planner", note: "Goals, ads and login bonuses" },
   { href: RATES_URL, label: "Rates & tiers", note: "Base rates, boosts and passport" },
+  { href: MAP_URL, label: "Parcel map", note: "Every parcel and the biggest landowners" },
 ];
 
 const FOOTER_LEARN = [
