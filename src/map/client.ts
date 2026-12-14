@@ -65,5 +65,7 @@ export const tilesAvailable = Boolean(API_BASE);
 export const TILE_ZOOM = 14;
 
 export function tileTemplate(): string {
-  return `${API_BASE}/map/tiles/{z}/{x}/{y}.mvt`;
+  // MapLibre fetches tiles from a worker, which needs an absolute address.
+  const base = API_BASE?.startsWith("/") ? location.origin + API_BASE : API_BASE;
+  return `${base}/map/tiles/{z}/{x}/{y}.mvt`;
 }

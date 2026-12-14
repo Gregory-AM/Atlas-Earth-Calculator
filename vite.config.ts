@@ -75,6 +75,8 @@ export default defineConfig({
   server: {
     host: "127.0.0.1",
     port: 5173,
+    // The same /api the live site has, forwarded to it, so the dev page shows live data with nothing else running (no CORS either).
+    proxy: { "/api": { target: "https://atlasearthcalc.gregoryam.com", changeOrigin: true, headers: { origin: "https://atlasearthcalc.gregoryam.com" } } },
   },
   // MapLibre starts its parser in a worker next to its own file; pre-bundling would leave that worker behind.
   optimizeDeps: {

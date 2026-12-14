@@ -119,7 +119,15 @@ interface Picked {
 
 function DockToggle({ on, onClick, icon, children }: { on: boolean; onClick: () => void; icon: ReactNode; children: string }) {
   return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={cx("flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[8px] text-[11px] font-medium transition-colors sm:inline-flex sm:h-8 sm:flex-none sm:flex-row sm:gap-1.5 sm:px-2.5 sm:text-[12px]", on ? "bg-elevated text-fg" : "text-subtle hover:text-muted")}>
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cx(
+        "flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[6px] px-1.5 text-[11.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none sm:h-8 sm:flex-none sm:px-2.5",
+        on ? "bg-elevated text-fg shadow-[inset_0_0_0_1px_var(--c-line)]" : "text-subtle hover:text-muted",
+      )}
+    >
       {icon}
       {children}
     </button>
@@ -128,14 +136,22 @@ function DockToggle({ on, onClick, icon, children }: { on: boolean; onClick: () 
 
 function RarityChip({ on, color, label, onClick }: { on: boolean; color: string; label: string; onClick: () => void }) {
   return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={cx("flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-[8px] text-[11px] font-medium transition-colors sm:inline-flex sm:h-8 sm:flex-none sm:flex-row sm:gap-2 sm:px-2.5 sm:text-[12px]", on ? "text-fg hover:bg-elevated" : "text-subtle hover:text-muted")}>
-      <span className={cx("size-2.5 rounded-[3px] transition-opacity", !on && "opacity-30")} style={{ backgroundColor: color }} />
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cx(
+        "flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[6px] px-1.5 text-[11.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none sm:h-8 sm:flex-none sm:px-2.5",
+        on ? "text-fg hover:bg-elevated" : "text-subtle hover:text-muted",
+      )}
+    >
+      <span className={cx("size-2 shrink-0 rounded-[1px] transition-opacity", !on && "opacity-30")} style={{ backgroundColor: color }} />
       <span className="truncate">{label}</span>
     </button>
   );
 }
 
-const roundButton = "grid size-10 place-items-center text-muted transition-colors hover:bg-elevated hover:text-fg disabled:opacity-40";
+const roundButton = "grid size-9 place-items-center text-muted transition-colors hover:bg-elevated hover:text-fg disabled:opacity-40";
 
 export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => void }) {
   const holder = useRef<HTMLDivElement>(null);
@@ -380,7 +396,11 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
                   text: "Zoom in to see the parcel grid.",
                   warn: false,
                   action: (
-                    <button type="button" onClick={zoomToGrid} className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-elevated px-3 text-[12px] font-semibold text-fg shadow-[inset_0_0_0_1px_var(--c-line-strong)] hover:bg-[var(--c-line)]">
+                    <button
+                      type="button"
+                      onClick={zoomToGrid}
+                      className="inline-flex h-7 items-center gap-1.5 rounded-[6px] bg-fg px-2.5 text-[11.5px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-88"
+                    >
                       <ZoomIn className="size-3.5" /> Zoom in
                     </button>
                   ),
@@ -403,9 +423,9 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
       {/* What needs saying, under the top bar. */}
       {notice ? (
         <div className={cx("pointer-events-none absolute inset-x-3 top-[4.75rem] z-20 flex justify-center", lbOpen && "lg:right-[22.25rem]")}>
-          <div role={notice.warn ? "alert" : "status"} className="map-glass pointer-events-auto flex max-w-[640px] flex-wrap items-center justify-center gap-x-3 gap-y-2 px-4 py-2.5 text-[12.5px] text-fg animate-fade-in">
+          <div role={notice.warn ? "alert" : "status"} className="map-glass pointer-events-auto flex max-w-[600px] flex-wrap items-center justify-center gap-x-3 gap-y-2 px-3.5 py-2 text-[12px] text-fg animate-fade-in">
             <span className="inline-flex items-center gap-2">
-              <MapPin className={cx("size-3.5 shrink-0", notice.warn ? "text-gold" : "text-muted")} /> {notice.text}
+              <MapPin className={cx("size-3.5 shrink-0", notice.warn ? "text-gold" : "text-subtle")} /> {notice.text}
             </span>
             {notice.action}
           </div>
@@ -414,56 +434,73 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
 
       {/* Right: the leaderboard (a sheet over the map on phones). */}
       {lbOpen ? (
-        <aside aria-label="Leaderboard" className="map-glass absolute inset-x-3 bottom-[5.25rem] sm:bottom-[4.25rem] z-20 flex h-[50%] flex-col overflow-hidden animate-fade-in lg:inset-x-auto lg:bottom-[3.25rem] lg:right-3 lg:top-[4.75rem] lg:h-auto lg:w-[340px]">
+        <aside aria-label="Leaderboard" className="map-glass absolute inset-x-3 bottom-[7.5rem] z-20 flex h-[46%] flex-col overflow-hidden animate-fade-in sm:bottom-[4.25rem] lg:inset-x-auto lg:bottom-[3.25rem] lg:right-3 lg:top-[4.75rem] lg:h-auto lg:w-[340px]">
           <MapLeaderboard onClose={() => setLbOpen(false)} mapCentre={() => mapRef.current?.getCenter() ?? null} />
         </aside>
       ) : null}
 
       {/* Left: zoom and locate. */}
-      <div className="map-glass absolute bottom-[5.25rem] sm:bottom-[4.25rem] left-3 z-10 flex flex-col overflow-hidden">
+      <div className="map-glass absolute bottom-[7.5rem] left-3 z-10 flex flex-col overflow-hidden sm:bottom-[4.25rem]">
         <button type="button" onClick={() => zoomBy(1)} aria-label="Zoom in" className={cx(roundButton, "hidden sm:grid")}>
           <Plus className="size-4" />
         </button>
         <button type="button" onClick={() => zoomBy(-1)} aria-label="Zoom out" className={cx(roundButton, "hidden border-t border-line sm:grid")}>
           <Minus className="size-4" />
         </button>
-        <button type="button" onClick={() => locateRef.current()} aria-label="Show my location" className={cx(roundButton, "sm:border-t sm:border-line")}>
+        <button type="button" onClick={() => locateRef.current()} aria-label="Show my location" className={cx(roundButton, "border-t border-line")}>
           <LocateFixed className={cx("size-4", locating === "locating" && "animate-pulse text-[var(--c-accent)]")} />
         </button>
       </div>
 
       {/* The parcel that was clicked. */}
       {picked ? (
-        <section aria-label="Parcel details" className="map-glass absolute bottom-[5.25rem] sm:bottom-[4.25rem] left-[3.75rem] right-3 z-20 p-4 animate-fade-in sm:right-auto sm:w-[300px]">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span className="size-3 rounded-[4px]" style={{ backgroundColor: rarity?.color ?? "var(--c-subtle)" }} />
-              <h2 className="text-[15px] font-semibold tracking-[-0.02em] text-fg">{rarity ? `${rarity.label} parcel` : "Open parcel"}</h2>
+        <section aria-label="Parcel details" className="map-glass absolute bottom-[7.5rem] left-[3.75rem] right-3 z-20 animate-fade-in overflow-hidden sm:bottom-[4.25rem] sm:right-auto sm:w-[306px]">
+          <div className="flex items-start justify-between gap-3 px-3.5 pb-3 pt-3.5">
+            <div className="min-w-0">
+              <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-subtle">Parcel</p>
+              <h2 className="mt-1.5 flex items-center gap-2 text-[14px] font-semibold tracking-[-0.02em] text-fg">
+                <span className="size-2.5 shrink-0 rounded-[2px]" style={{ backgroundColor: rarity?.color ?? "var(--c-subtle)" }} />
+                {rarity ? rarity.label : "Open parcel"}
+              </h2>
             </div>
-            <button type="button" onClick={() => setPicked(null)} aria-label="Close parcel details" className="-mr-1.5 -mt-1.5 grid size-8 place-items-center rounded-[6px] text-muted hover:bg-elevated hover:text-fg">
+            <button
+              type="button"
+              onClick={() => setPicked(null)}
+              aria-label="Close parcel details"
+              className="-mr-1 -mt-1 grid size-8 shrink-0 place-items-center rounded-[6px] text-muted transition-colors hover:bg-elevated hover:text-fg"
+            >
               <X className="size-4" />
             </button>
           </div>
-          <dl className="mt-3 space-y-2 text-[12.5px]">
-            <div className="flex justify-between gap-4">
-              <dt className="text-subtle">Grid</dt>
-              <dd className="font-mono text-muted">
+          <dl className="divide-y divide-line border-t border-line px-3.5">
+            <div className="flex items-baseline justify-between gap-3 py-2.5">
+              <dt className="font-mono text-[9px] uppercase tracking-[0.14em] text-subtle">Grid</dt>
+              <dd className="font-mono text-[11.5px] text-fg tabular">
                 {picked.x} · {picked.y}
               </dd>
             </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-subtle">Location</dt>
-              <dd className="font-mono text-muted">
+            <div className="flex items-baseline justify-between gap-3 py-2.5">
+              <dt className="font-mono text-[9px] uppercase tracking-[0.14em] text-subtle">Location</dt>
+              <dd className="font-mono text-[11.5px] text-fg tabular">
                 {picked.lat.toFixed(6)}, {picked.lng.toFixed(6)}
               </dd>
             </div>
           </dl>
-          {!rarity && (tilesAvailable || coverage) ? <p className="mt-2.5 text-[12px] text-subtle">No parcel placed here.</p> : null}
-          <div className="mt-3.5 grid grid-cols-2 gap-2">
-            <button type="button" onClick={copy} className="inline-flex h-9 items-center justify-center gap-2 rounded-[8px] bg-elevated text-[12.5px] font-semibold text-fg shadow-[inset_0_0_0_1px_var(--c-line-strong)] hover:bg-[var(--c-line)]">
-              {copied ? <Check className="size-3.5 text-[var(--c-accent)]" /> : <Copy className="size-3.5" />} {copied ? "Copied" : "Copy"}
+          {!rarity && (tilesAvailable || coverage) ? <p className="border-t border-line px-3.5 py-2.5 text-[11px] text-subtle">No parcel placed here.</p> : null}
+          <div className="grid grid-cols-2 gap-1.5 border-t border-line p-1.5">
+            <button
+              type="button"
+              onClick={copy}
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[6px] bg-fg text-[11.5px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-88"
+            >
+              {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />} {copied ? "Copied" : "Copy"}
             </button>
-            <a href={`https://www.google.com/maps?q=${picked.lat.toFixed(6)},${picked.lng.toFixed(6)}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center justify-center gap-2 rounded-[8px] text-[12.5px] font-semibold text-muted shadow-[inset_0_0_0_1px_var(--c-line)] hover:text-fg">
+            <a
+              href={`https://www.google.com/maps?q=${picked.lat.toFixed(6)},${picked.lng.toFixed(6)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[6px] text-[11.5px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)]"
+            >
               <ExternalLink className="size-3.5" /> Open in Maps
             </a>
           </div>
@@ -471,21 +508,25 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
       ) : null}
 
       {/* Bottom: what is drawn on the map. */}
-      <div className="map-glass absolute bottom-3 left-3 right-3 z-10 flex items-center gap-0.5 p-1.5 sm:right-auto sm:max-w-[calc(100%-1.5rem)] sm:overflow-x-auto">
-        <DockToggle on={showParcels} onClick={() => setShowParcels(!showParcels)} icon={<Layers className="size-3.5" />}>
-          Parcels
-        </DockToggle>
-        <DockToggle on={showGrid} onClick={() => setShowGrid(!showGrid)} icon={<Grid3x3 className="size-3.5" />}>
-          Grid
-        </DockToggle>
-        <span className="mx-0.5 h-7 w-px shrink-0 bg-line-strong sm:mx-1 sm:h-5" />
-        {PARCELS.map((parcel, i) => (
-          <RarityChip key={parcel.id} on={active.includes(i)} color={parcel.color} label={parcel.label} onClick={() => toggleRarity(i)} />
-        ))}
+      <div className="map-glass absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-center gap-1 p-1 sm:right-auto sm:max-w-[calc(100%-1.5rem)] sm:flex-nowrap sm:overflow-x-auto">
+        <div className="flex min-w-0 flex-1 items-center gap-1 sm:contents">
+          <DockToggle on={showParcels} onClick={() => setShowParcels(!showParcels)} icon={<Layers className="size-3.5" />}>
+            Parcels
+          </DockToggle>
+          <DockToggle on={showGrid} onClick={() => setShowGrid(!showGrid)} icon={<Grid3x3 className="size-3.5" />}>
+            Grid
+          </DockToggle>
+          <span aria-hidden className="mx-1 hidden h-6 w-px shrink-0 bg-line sm:block" />
+        </div>
+        <div className="flex w-full min-w-0 items-center gap-1 border-t border-line pt-1 sm:contents">
+          {PARCELS.map((parcel, i) => (
+            <RarityChip key={parcel.id} on={active.includes(i)} color={parcel.color} label={parcel.label} onClick={() => toggleRarity(i)} />
+          ))}
+        </div>
       </div>
 
       {/* Bottom right: where the pointer is. */}
-      <div className="map-glass pointer-events-none absolute bottom-3 right-12 z-10 hidden px-3 py-1.5 font-mono text-[11px] text-muted lg:block">
+      <div className="map-glass pointer-events-none absolute bottom-3 right-12 z-10 hidden px-2.5 py-1.5 font-mono text-[10.5px] text-muted lg:block">
         <span ref={readout}>Move over the map</span>
       </div>
     </div>

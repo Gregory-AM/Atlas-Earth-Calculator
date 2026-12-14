@@ -1,7 +1,11 @@
-import { ArrowRight, ArrowUp, BookOpen, ChevronDown, Globe, PieChart, RotateCcw, Sparkles, Target } from "lucide-react";
-import { RATES_URL, SiteFooter, SiteNav } from "./components/home";
+/**
+ * The rent calculator. Inputs sit in one hairline panel on the left; the answer and the breakdown stack on the
+ * right. On phones the answer comes first, then the inputs, then the breakdown, with a floating answer bar.
+ */
+import { ArrowRight, ArrowUp, BookOpen, ChevronDown, RotateCcw, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Amount, Block, Chip, Group, InfoTip, Progress, Row, Segmented, Stepper, Switch, Tile, Tiles, cx, goldTile } from "./components/ui";
+import { RATES_URL, SiteFooter, SiteNav } from "./components/home";
+import { Amount, Chip, InfoTip, Progress, Segmented, Stepper, Switch, cx } from "./components/ui";
 import { MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCELS, PASSPORT_TIERS, RATES, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PARCEL_CAP, type ParcelId } from "./config/game";
 import { AVG_MONTH_DAYS, daysToReach, GOALS, MONTH_DAYS, MONTH_NOTE, PERIODS, SPANS, type PeriodId, type Results, type SpanId } from "./engine";
 import type { AppState } from "./models/types";
@@ -20,6 +24,8 @@ const round = (value: number) => formatMultiplier(Number(value.toFixed(2)));
 const srbBoost = (r: Results) => (r.srbCapped ? round(r.srbMultiplier) : formatMultiplier(SRB_MULTIPLIER));
 
 const PERIOD_SHORT: Record<PeriodId, string> = { second: "Sec", hour: "Hour", day: "Day", week: "Week", month: "Month", year: "Year" };
+/** Shorter labels for phones, where six options share one row. */
+const PERIOD_TINY: Record<PeriodId, string> = { second: "Sec", hour: "Hr", day: "Day", week: "Wk", month: "Mon", year: "Yr" };
 const PERIOD_WORDS: Record<PeriodId, string> = {
   second: "every second",
   hour: "every hour",
@@ -31,20 +37,81 @@ const PERIOD_WORDS: Record<PeriodId, string> = {
 const SPAN_SHORT: Record<SpanId, string> = { hour: "Hour", day: "Day", event: `Event · ${SRB_EVENT_HOURS} h` };
 const SPAN_WORDS: Record<SpanId, string> = { hour: "every hour of the event", day: "every day of the event", event: `over the whole ${SRB_EVENT_HOURS}-hour event` };
 
-/* ------------------------------------------------------------- headline */
+/* ------------------------------------------------------------- primitives */
 
-function Metric({ label, value, tone, className }: { label: string; value: ReactNode; tone?: boolean; className?: string }) {
+function Label({ children, className }: { children: ReactNode; className?: string }) {
+  return <p className={cx("font-mono text-[9.5px] uppercase tracking-[0.16em] text-subtle", className)}>{children}</p>;
+}
+
+/** A card in the breakdown stack. */
+function Card({ title, note, aside, children, className }: { title: ReactNode; note?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <div className={cx("min-w-0 rounded-[10px] bg-inset px-3.5 py-3.5 shadow-[inset_0_0_0_1px_var(--c-line)]", className)}>
-      <p className="eyebrow">{label}</p>
-      <p className={cx("mt-1.5 truncate text-[16px] font-semibold tracking-[-0.02em]", tone ? "tone-text" : "text-fg")}>
+    <section className={cx("panel rounded-[14px]", className)}>
+      <div className="flex items-start justify-between gap-3 px-5 pt-5">
+        <div className="min-w-0">
+          <h2 className="text-[14px] font-semibold tracking-[-0.02em] text-fg">{title}</h2>
+          {note ? <p className="mt-1 text-[11.5px] leading-snug text-muted">{note}</p> : null}
+        </div>
+        {aside ? <div className="shrink-0">{aside}</div> : null}
+      </div>
+      <div className="px-5 pb-5 pt-4">{children}</div>
+    </section>
+  );
+}
+
+/** One figure in a strip: a row on phones, a column with a hairline on wider screens. */
+function Figure({ label, value, tone, className }: { label: ReactNode; value: ReactNode; tone?: boolean; className?: string }) {
+  return (
+    <div className={cx("flex min-w-0 items-baseline justify-between gap-4 py-2.5 sm:block sm:px-4 sm:py-3 sm:first:pl-0 sm:last:pr-0", className)}>
+      <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-subtle">{label}</p>
+      <p className={cx("text-[13.5px] font-semibold tracking-[-0.02em] tabular sm:mt-1", tone ? "tone-text" : "text-fg")}>
         {typeof value === "string" ? <Amount value={value} /> : value}
       </p>
     </div>
   );
 }
 
-function Hero({
+/** The strip that holds a few figures. */
+const figureStrip = "divide-y divide-line border-y border-line sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0";
+
+/** A numbered block in the inputs panel. */
+function InputSection({ step, title, note, aside, children }: { step: string; title: string; note: string; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <div>
+      <div className="flex items-start justify-between gap-3 px-5 pb-1 pt-5">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="mt-px font-mono text-[10px] tabular text-subtle">{step}</span>
+          <div className="min-w-0">
+            <h2 className="text-[13.5px] font-semibold tracking-[-0.015em] text-fg">{title}</h2>
+            <p className="mt-0.5 text-[11.5px] leading-snug text-muted">{note}</p>
+          </div>
+        </div>
+        {aside ? <div className="shrink-0">{aside}</div> : null}
+      </div>
+      <div className="px-5 pb-4 pt-2">{children}</div>
+    </div>
+  );
+}
+
+/** A label and a control, with a hairline above every row but the first. */
+function InputRow({ label, note, lead, children }: { label: ReactNode; note?: ReactNode; lead?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex min-h-[52px] items-center justify-between gap-3 border-t border-line py-2 first:border-t-0">
+      <div className="flex min-w-0 items-center gap-2.5">
+        {lead}
+        <div className="min-w-0">
+          <p className="truncate text-[12.5px] font-medium text-fg">{label}</p>
+          {note ? <p className="mt-0.5 truncate text-[10.5px] text-subtle">{note}</p> : null}
+        </div>
+      </div>
+      <div className="shrink-0">{children}</div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------- answer */
+
+function Answer({
   state,
   set,
   r,
@@ -66,78 +133,90 @@ function Hero({
   const boostOn = state.boostEnabled;
   const srbMode = boostOn && state.srbActive;
   const value = srbMode ? r.srbNow.srb[span] : r.withBoosts[period];
-  const passport = r.passport ? ` · +${r.passport}% passport` : "";
 
   return (
-    <section ref={heroRef} className={cx("panel hero animate-fade-in", srbMode ? "tone-srb" : "tone-normal")}>
-      <div className="relative z-10 p-5 sm:p-9">
+    <section ref={heroRef} className={cx("panel rounded-[14px]", srbMode ? "tone-srb" : "tone-normal")}>
+      <div className="p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="inline-flex items-center gap-2 rounded-full bg-elevated py-1 pl-2.5 pr-3.5 text-[12px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)]">
+          <span className="inline-flex items-center gap-2">
             <span className="live-dot" />
-            {srbMode ? "Super Rent Boost running" : boostOn ? "Boost running" : "Your rent"}
-          </p>
+            <Label className="text-muted">{srbMode ? "Super Rent Boost running" : boostOn ? "Boost running" : "No boost"}</Label>
+          </span>
           {boostOn ? (
             <Segmented
               label="Boost running now"
               tone
               value={srbMode ? "srb" : "normal"}
               onChange={(mode) => set({ srbActive: mode === "srb" })}
-              className="w-full sm:w-[280px]"
+              className="w-full sm:w-[268px]"
               options={[
-                { value: "normal", label: `Normal · ${formatMultiplier(r.regular.multiplier)}` },
+                { value: "normal", label: `Normal ${formatMultiplier(r.regular.multiplier)}` },
                 {
                   value: "srb",
                   label: (
                     <span className="inline-flex items-center gap-1">
-                      <Sparkles className="size-3.5" /> SRB · {srbBoost(r)}
+                      <Sparkles className="size-3.5" /> SRB {srbBoost(r)}
                     </span>
                   ),
                 },
               ]}
             />
-          ) : (
-            <Chip>No boost</Chip>
-          )}
+          ) : null}
         </div>
 
-        <div className="mt-8 sm:mt-11">
-          <p className="eyebrow">{srbMode ? "Earned during the event" : "Estimated rent"}</p>
-          <p key={value.toString()} className="animate-num mt-2 break-all text-[44px] font-semibold leading-[1] tracking-[-0.045em] text-fg sm:text-[84px]">
-            <Amount value={money(value)} prefixClass="mr-[0.06em] inline-block -translate-y-[0.42em] text-[0.46em] font-medium tracking-normal text-muted" dimClass="text-subtle" />
-          </p>
-          <p className="mt-3 text-[13.5px] text-muted">
-            {srbMode ? SPAN_WORDS[span] : PERIOD_WORDS[period]}
-            {srbMode ? ` at ${srbBoost(r)}` : boostOn ? ` with your ${formatMultiplier(r.regular.multiplier)} boost` : ", no boost"}
-            {passport}
-          </p>
+        <div className="mt-8">
+          <Label>{srbMode ? "Earned during the event" : "Estimated rent"}</Label>
         </div>
+        <p key={value.toString()} className="animate-num mt-3 break-all text-[42px] font-semibold leading-[0.95] tracking-[-0.05em] text-fg sm:text-[68px]">
+          <Amount value={money(value)} prefixClass="mr-[0.04em] inline-block -translate-y-[0.44em] text-[0.44em] font-medium tracking-normal text-muted" dimClass="text-subtle" />
+        </p>
+        <p className="mt-3 text-[12.5px] text-muted">
+          {srbMode ? SPAN_WORDS[span] : PERIOD_WORDS[period]}
+          {srbMode ? ` at ${srbBoost(r)}` : boostOn ? ` with your ${formatMultiplier(r.regular.multiplier)} boost` : ", no boost"}
+          {r.passport ? `, +${r.passport}% passport` : ""}
+        </p>
 
-        <div className="mt-7">
+        {/* The options change with the mode, so they slide in from the right and settle. */}
+        <div key={srbMode ? "srb" : "normal"} className="mt-7 animate-slide-in">
           {srbMode ? (
             <Segmented label="Show rent for" size="sm" value={span} onChange={setSpan} options={SPANS.map((s) => ({ value: s.id, label: SPAN_SHORT[s.id] }))} />
           ) : (
-            <Segmented label="Show rent for" size="sm" value={period} onChange={setPeriod} options={PERIODS.map((p) => ({ value: p.id, label: PERIOD_SHORT[p.id] }))} />
+            <Segmented
+              label="Show rent for"
+              size="sm"
+              value={period}
+              onChange={setPeriod}
+              options={PERIODS.map((p) => ({
+                value: p.id,
+                label: (
+                  <>
+                    <span className="sm:hidden">{PERIOD_TINY[p.id]}</span>
+                    <span className="hidden sm:inline">{PERIOD_SHORT[p.id]}</span>
+                  </>
+                ),
+              }))}
+            />
           )}
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className={cx("mt-5", figureStrip)}>
           {srbMode ? (
             <>
-              <Metric className="col-span-2 sm:col-span-1" label="Same time, normal boost" value={money(r.srbNow.normal[span])} />
-              <Metric label="Super Rent Boost" value={srbBoost(r)} tone />
-              <Metric label="With passport" value={round(r.srbNow.effective)} />
+              <Figure label="Same time, normal" value={money(r.srbNow.normal[span])} />
+              <Figure label="Super Rent Boost" value={srbBoost(r)} tone />
+              <Figure label="With passport" value={round(r.srbNow.effective)} />
             </>
           ) : boostOn ? (
             <>
-              <Metric className="col-span-2 sm:col-span-1" label="Without a boost" value={money(r.noAds[period])} />
-              <Metric label="Your ad boost" value={formatMultiplier(r.regular.multiplier)} tone />
-              <Metric label="With passport" value={round(r.boostedEffective)} />
+              <Figure label="Without a boost" value={money(r.noAds[period])} />
+              <Figure label="Your ad boost" value={formatMultiplier(r.regular.multiplier)} tone />
+              <Figure label="With passport" value={round(r.boostedEffective)} />
             </>
           ) : (
             <>
-              <Metric className="col-span-2 sm:col-span-1" label="Parcels" value={formatCount(r.totalParcels)} />
-              <Metric label="Boost" value="Off" />
-              <Metric label="Passport" value={`+${r.passport}%`} tone={r.passport > 0} />
+              <Figure label="Parcels" value={formatCount(r.totalParcels)} />
+              <Figure label="Boost" value="Off" />
+              <Figure label="Passport" value={`+${r.passport}%`} tone={r.passport > 0} />
             </>
           )}
         </div>
@@ -146,9 +225,7 @@ function Hero({
   );
 }
 
-/* ------------------------------------------------------------- building blocks */
-
-/* ------------------------------------------------------------- inputs: three steps */
+/* ------------------------------------------------------------- inputs */
 
 function passportProgress(badges: number): number {
   let current = PASSPORT_TIERS[0];
@@ -167,108 +244,148 @@ function passportProgress(badges: number): number {
 function ParcelsStep({ state, set, r }: { state: AppState; set: Set; r: Results }) {
   const setCount = (id: ParcelId, value: number) => set({ counts: { ...state.counts, [id]: value } });
   return (
-    <Block step={1} title="Your parcels" desc="How many of each rarity you own. Rarer parcels earn more." aside={<Chip>{formatCount(r.totalParcels)} total</Chip>}>
-      <Group>
+    <InputSection step="01" title="Your parcels" note="How many of each rarity you own." aside={<Label className="pt-1">{formatCount(r.totalParcels)} total</Label>}>
+      <div>
         {PARCELS.map((parcel) => (
-          <Row
+          <InputRow
             key={parcel.id}
             label={parcel.label}
-            sub={`$${RATES[parcel.id]}/s each`}
-            leading={<span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: parcel.color, boxShadow: `0 0 0 4px ${parcel.color}22, 0 0 12px ${parcel.color}66` }} />}
+            note={`$${RATES[parcel.id]}/s`}
+            lead={<span className="size-2 shrink-0 rounded-[1px]" style={{ background: parcel.color }} />}
           >
-            <Stepper label={`${parcel.label} parcels`} value={state.counts[parcel.id]} onChange={(value) => setCount(parcel.id, value)} max={MAX_PARCELS} />
-          </Row>
+            <div className="w-[150px]">
+              <Stepper label={`${parcel.label} parcels`} value={state.counts[parcel.id]} onChange={(value) => setCount(parcel.id, value)} max={MAX_PARCELS} compact />
+            </div>
+          </InputRow>
         ))}
-      </Group>
-    </Block>
+      </div>
+    </InputSection>
   );
 }
 
 function PassportStep({ state, set, r }: { state: AppState; set: Set; r: Results }) {
   const next = r.nextPassport;
   return (
-    <Block step={2} title="Passport badges" desc="Location badges raise your passport tier and add a rent bonus." aside={<Chip tone={r.passport > 0 ? "accent" : "neutral"}>+{r.passport}%</Chip>}>
-      <Group>
-        <Row label="Badges owned" sub={next ? `${formatCount(next.minBadges - state.badges)} more for +${next.percent}%` : "Top tier reached"}>
-          <Stepper label="Location badges owned" value={state.badges} onChange={(badges) => set({ badges })} max={1_000_000} />
-        </Row>
-        <div className="px-4 pb-3.5 pt-1">
-          <Progress value={passportProgress(state.badges)} />
+    <InputSection
+      step="02"
+      title="Passport badges"
+      note="Location badges add a rent bonus."
+      aside={<Label className="pt-1 text-accent">{r.passport > 0 ? `+${r.passport}%` : "None yet"}</Label>}
+    >
+      <InputRow label="Badges owned" note={next ? `${formatCount(next.minBadges - state.badges)} more for +${next.percent}%` : "Top tier reached"}>
+        <div className="w-[150px]">
+          <Stepper label="Location badges owned" value={state.badges} onChange={(badges) => set({ badges })} max={1_000_000} compact />
         </div>
-      </Group>
-    </Block>
+      </InputRow>
+      <div className="pt-3">
+        <Progress value={passportProgress(state.badges)} />
+      </div>
+    </InputSection>
   );
 }
 
 function BoostStep({ state, set, r }: { state: AppState; set: Set; r: Results }) {
-  const tierRange = r.regular.tier.to === null ? `${formatCount(r.regular.tier.from)}+ parcels` : `${formatCount(r.regular.tier.from)}–${formatCount(r.regular.tier.to)} parcels`;
+  const tierRange = r.regular.tier.to === null ? `${formatCount(r.regular.tier.from)}+` : `${formatCount(r.regular.tier.from)}–${formatCount(r.regular.tier.to)}`;
   return (
-    <Block
-      step={3}
-      title="Rent boost"
-      desc={state.boostEnabled ? "Ads multiply your rent while the boost runs." : "Turn on if you keep an ad boost running."}
+    <InputSection
+      step="03"
+      title="Ad boost"
+      note={state.boostEnabled ? "Ads multiply your rent while it runs." : "Turn on if you keep a boost running."}
       aside={<Switch checked={state.boostEnabled} onChange={(boostEnabled) => set({ boostEnabled })} label="Rent boost" />}
     >
       {state.boostEnabled ? (
-        <Group>
-          <Row label="Your ad boost" sub={`Set by your parcel count: ${tierRange}`}>
-            <Chip tone="accent" className="text-[13px]">
-              {formatMultiplier(r.regular.multiplier)}
-            </Chip>
-          </Row>
-          <Row label="Boosted hours a day" sub="Each ad adds 1 hour">
-            <Stepper label="Boosted hours a day" value={state.boostedHoursPerDay} onChange={(boostedHoursPerDay) => set({ boostedHoursPerDay })} min={0} max={24} decimals={1} suffix="h" />
-          </Row>
-          <Row label="SRB events a month" sub={`${SRB_EVENT_HOURS} h each, fully boosted`}>
-            <Stepper label="SRB events a month" value={state.srbEventsPerMonth} onChange={(srbEventsPerMonth) => set({ srbEventsPerMonth })} min={0} max={MAX_SRB_EVENTS_PER_MONTH} />
-          </Row>
-        </Group>
-      ) : null}
-    </Block>
+        <div>
+          <InputRow label="Your ad boost" note={`Set by your parcel count: ${tierRange} parcels`}>
+            <Chip tone="accent">{formatMultiplier(r.regular.multiplier)}</Chip>
+          </InputRow>
+          <InputRow label="Boosted hours a day" note="Each ad adds 1 hour">
+            <div className="w-[150px]">
+              <Stepper label="Boosted hours a day" value={state.boostedHoursPerDay} onChange={(boostedHoursPerDay) => set({ boostedHoursPerDay })} min={0} max={24} decimals={1} suffix="h" compact />
+            </div>
+          </InputRow>
+          <InputRow label="SRB events a month" note={`${SRB_EVENT_HOURS} h each, fully boosted`}>
+            <div className="w-[150px]">
+              <Stepper label="SRB events a month" value={state.srbEventsPerMonth} onChange={(srbEventsPerMonth) => set({ srbEventsPerMonth })} min={0} max={MAX_SRB_EVENTS_PER_MONTH} compact />
+            </div>
+          </InputRow>
+        </div>
+      ) : (
+        <p className="text-[11.5px] leading-relaxed text-subtle">Your rent still counts, at 1× the whole time.</p>
+      )}
+    </InputSection>
   );
 }
 
-/* ------------------------------------------------------------- results */
+/* ------------------------------------------------------------- breakdown */
 
 function PeriodsBlock({ state, r, period, setPeriod }: { state: AppState; r: Results; period: PeriodId; setPeriod: (p: PeriodId) => void }) {
   const boostOn = state.boostEnabled;
   return (
-    <Block icon={<Globe />} title="Rent by period" desc={boostOn ? "With your boost, and without it underneath. Tap one to show it above." : "Tap one to show it above."}>
-      <Tiles>
-        {PERIODS.map((p) => (
-          <Tile
-            key={p.id}
-            label={p.id === "month" ? <>{p.label}<InfoTip text={MONTH_NOTE} /></> : p.label}
-            value={money(r.withBoosts[p.id])}
-            sub={boostOn ? `${money(r.noAds[p.id])} without` : undefined}
-            active={period === p.id}
-            onClick={() => setPeriod(p.id)}
-          />
-        ))}
-      </Tiles>
-    </Block>
+    <Card title="Rent by period" note="Tap a row to show it in the answer." aside={boostOn ? <Label className="pt-1">Boost on</Label> : <Label className="pt-1">No boost</Label>}>
+      <div className="divide-y divide-line border-y border-line">
+        {PERIODS.map((p) => {
+          const active = period === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setPeriod(p.id)}
+              className={cx("group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-2 py-2.5 text-left transition-colors", active ? "bg-elevated" : "hover:bg-elevated/60")}
+            >
+              <span className={cx("flex min-w-0 items-center gap-2 text-[12.5px]", active ? "text-fg" : "text-muted group-hover:text-fg")}>
+                {p.label}
+                {p.id === "month" ? <InfoTip text={MONTH_NOTE} /> : null}
+              </span>
+              <span className="min-w-0 text-right">
+                <span className="block text-[13px] font-semibold tracking-[-0.01em] text-fg tabular">
+                  <Amount value={money(r.withBoosts[p.id])} dimClass="text-subtle" />
+                </span>
+                {boostOn ? (
+                  <span className="mt-0.5 block text-[10px] text-subtle tabular">
+                    <Amount value={money(r.noAds[p.id])} dimClass="text-subtle" /> without
+                  </span>
+                ) : null}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </Card>
   );
 }
 
 function SrbEventsBlock({ state, r }: { state: AppState; r: Results }) {
   return (
-    <Block
-      srb
-      icon={<Sparkles />}
+    <Card
+      className="tone-srb"
       title="Super Rent Boost events"
-      desc={`${formatCount(state.srbEventsPerMonth)} a month, ${SRB_EVENT_HOURS} hours each at ${srbBoost(r)}.`}
+      note={`${formatCount(state.srbEventsPerMonth)} a month, ${SRB_EVENT_HOURS} hours each.`}
       aside={<Chip tone="gold">{srbBoost(r)}</Chip>}
     >
-      <Tiles>
-        <Tile label={`One event · ${SRB_EVENT_HOURS} h`} value={money(r.srb.event)} tone="gold" />
-        <Tile label={`A month · ${formatCount(r.srb.hoursPerMonth)} h`} value={money(r.srb.month)} tone="gold" />
-        <Tile label={`A year · ${formatCount(r.srb.hoursPerMonth * 12)} h`} value={money(r.srb.year)} tone="gold" className="col-span-2 sm:col-span-1" />
-      </Tiles>
-      <Tiles className="grid-cols-1 sm:grid-cols-2">
-        <Tile className={goldTile} label="Average month with SRB" value={money(r.averageMonth)} tone="gradient" sub={`A year ÷ 12 (${AVG_MONTH_DAYS.toFixed(2)} days)`} />
-        <Tile className={goldTile} label="Year with SRB events" value={money(r.yearWithSrb)} tone="gradient" sub={`${money(r.srbExtraYear)} more than without`} />
-      </Tiles>
-    </Block>
+      <div className={figureStrip}>
+        <Figure label="One event" value={money(r.srb.event)} />
+        <Figure label={`A month · ${formatCount(r.srb.hoursPerMonth)} h`} value={money(r.srb.month)} />
+        <Figure label={`A year · ${formatCount(r.srb.hoursPerMonth * 12)} h`} value={money(r.srb.year)} />
+      </div>
+      <div className="mt-4 space-y-2">
+        <div className="flex items-baseline justify-between gap-3 rounded-[8px] bg-gold-soft px-3.5 py-2.5 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_24%,transparent)]">
+          <span className="text-[11.5px] text-muted">Average month with SRB</span>
+          <span className="text-[13px] font-semibold text-gold tabular">
+            <Amount value={money(r.averageMonth)} />
+          </span>
+        </div>
+        <div className="flex items-baseline justify-between gap-3 rounded-[8px] bg-gold-soft px-3.5 py-2.5 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_24%,transparent)]">
+          <span className="text-[11.5px] text-muted">Year with SRB events</span>
+          <span className="text-[13px] font-semibold text-gold tabular">
+            <Amount value={money(r.yearWithSrb)} />
+          </span>
+        </div>
+        <p className="pt-1 text-[10.5px] text-subtle">
+          +<Amount value={money(r.srbExtraYear)} /> more than a year without events.
+        </p>
+      </div>
+    </Card>
   );
 }
 
@@ -299,75 +416,61 @@ function GoalsBlock({ r }: { r: Results }) {
   const longest = Math.max(1e-9, ...rows.map((row) => row.result?.days ?? 0));
 
   return (
-    <Block
-      icon={<Target />}
-      title="Time to reach a goal"
-      desc={
-        events ? (
-          <>
-            Short goals use your daily rent. Longer ones (<Sparkles className="inline size-3 text-gold" />) include your SRB events.
-          </>
-        ) : (
-          "Based on your daily rent."
-        )
-      }
+    <Card
+      title="Time to a goal"
+      note={events ? "Long goals count your SRB events." : "Based on your daily rent."}
     >
-      <div className="mx-3 mb-3 overflow-hidden rounded-[10px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)]">
-        <div className="grid gap-5 p-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-8 sm:p-5">
+      <div className="rounded-[8px] bg-inset px-4 py-3.5 shadow-[inset_0_0_0_1px_var(--c-line)]">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="eyebrow">Your goal</p>
+            <Label>Your goal</Label>
             <div className="mt-2 flex items-center gap-2">
-              <span className="text-[20px] font-semibold text-muted">$</span>
+              <span className="text-[18px] font-semibold text-muted">$</span>
               <Stepper label="Your goal in dollars" value={custom} onChange={setCustom} min={1} max={1_000_000} />
             </div>
           </div>
-          <div className="min-w-0 sm:text-right">
-            <p className="eyebrow">Ready in</p>
-            <p key={custom} className="animate-num tabular mt-1.5 flex items-center gap-2 text-[34px] font-semibold leading-none tracking-[-0.04em] text-fg sm:justify-end sm:text-[40px]">
-              {mine?.withSrb ? <Sparkles className="size-5 shrink-0 text-gold" aria-label="SRB events included" /> : null}
+          <div className="min-w-0 text-left sm:text-right">
+            <Label>Ready in</Label>
+            <p key={custom} className="animate-num mt-1.5 flex items-center gap-2 text-[26px] font-semibold leading-none tracking-[-0.04em] text-fg tabular sm:justify-end sm:text-[30px]">
+              {mine?.withSrb ? <Sparkles className="size-4 shrink-0 text-gold" aria-label="SRB events included" /> : null}
               {shown ? shown.main : "—"}
             </p>
-            {mine && shown ? (
-              <p className="mt-2 text-[12.5px] text-muted">
-                {readyOn(mine.days)}
-                {shown.sub ? ` · ${shown.sub}` : ""}
-              </p>
-            ) : (
-              <p className="mt-2 text-[12.5px] text-muted">Add parcels to see this.</p>
-            )}
+            <p className="mt-1.5 text-[10.5px] text-muted">
+              {mine && shown ? `${readyOn(mine.days)}${shown.sub ? ` · ${shown.sub}` : ""}` : "Add parcels to see this."}
+            </p>
           </div>
         </div>
-
-        <div className="border-t border-line px-2 py-2">
-          <p className="eyebrow px-3 pb-1.5 pt-1.5">Along the way</p>
-          {rows.map(({ amount, result }) => {
-            const info = result ? formatDays(result.days) : null;
-            const active = custom === amount;
-            return (
-              <button
-                key={amount}
-                type="button"
-                onClick={() => setCustom(amount)}
-                aria-pressed={active}
-                className={cx("group grid w-full grid-cols-[3.25rem_minmax(0,1fr)_auto] items-center gap-3 rounded-[6px] px-3 py-2 text-left transition-colors hover:bg-elevated", active && "bg-elevated")}
-              >
-                <span className="tabular text-[13px] font-semibold text-fg">${formatCount(amount)}</span>
-                <span className="h-1.5 overflow-hidden rounded-full bg-[var(--c-line)]">
-                  <span
-                    className={cx("block h-full rounded-full transition-[width] duration-500", active ? "bg-gradient-to-r from-[var(--c-accent)] to-[var(--c-accent-2)]" : "bg-[color-mix(in_oklab,var(--c-accent)_45%,transparent)]")}
-                    style={{ width: `${result ? Math.max(3, (result.days / longest) * 100) : 0}%` }}
-                  />
-                </span>
-                <span className="tabular flex items-center justify-end gap-1.5 text-right text-[12.5px] font-medium text-muted group-hover:text-fg">
-                  {result?.withSrb ? <Sparkles className="size-3 shrink-0 text-gold" aria-label="SRB events included" /> : null}
-                  {info ? info.main : "—"}
-                </span>
-              </button>
-            );
-          })}
-        </div>
       </div>
-    </Block>
+
+      <div className="mt-4 border-t border-line pt-3">
+        <Label className="px-1 pb-2">Along the way</Label>
+        {rows.map(({ amount, result }) => {
+          const info = result ? formatDays(result.days) : null;
+          const active = custom === amount;
+          return (
+            <button
+              key={amount}
+              type="button"
+              onClick={() => setCustom(amount)}
+              aria-pressed={active}
+              className={cx("group grid w-full grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-3 rounded-[6px] px-1.5 py-2 text-left transition-colors hover:bg-elevated", active && "bg-elevated")}
+            >
+              <span className="text-[12px] font-semibold text-fg tabular">${formatCount(amount)}</span>
+              <span className="h-1 overflow-hidden rounded-full bg-[var(--c-line)]">
+                <span
+                  className={cx("block h-full rounded-full transition-[width] duration-500", active ? "bg-accent" : "bg-[color-mix(in_oklab,var(--c-accent)_40%,transparent)]")}
+                  style={{ width: `${result ? Math.max(3, (result.days / longest) * 100) : 0}%` }}
+                />
+              </span>
+              <span className="flex items-center justify-end gap-1.5 text-right text-[11.5px] font-medium text-muted group-hover:text-fg tabular">
+                {result?.withSrb ? <Sparkles className="size-3 shrink-0 text-gold" aria-label="SRB events included" /> : null}
+                {info ? info.main : "—"}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </Card>
   );
 }
 
@@ -380,72 +483,74 @@ function RentByRarity({ state, r }: { state: AppState; r: Results }) {
   const pct = (share: number) => (share === 0 ? "0%" : share < 0.01 ? "<0.01%" : share < 1 ? `${share.toFixed(2)}%` : `${share.toFixed(1)}%`);
 
   return (
-    <Block icon={<PieChart />} title="Where your rent comes from" desc="Each rarity's share of your daily rent.">
-      <div className="mx-5 mb-4 flex h-2 gap-[2px] overflow-hidden rounded-[2px]">
+    <Card title="Where your rent comes from" note="Each rarity's share of your daily rent.">
+      <div className="flex h-1.5 gap-[2px] overflow-hidden">
         {rows
           .filter((row) => row.share > 0)
           .map((row) => (
-            <span key={row.id} title={`${row.label} ${pct(row.share)}`} className="h-full transition-[flex-grow] duration-500" style={{ flexGrow: Math.max(row.share, 0.6), background: row.color }} />
+            <span key={row.id} title={`${row.label} ${pct(row.share)}`} className="h-full min-w-[3px] transition-[flex-grow] duration-500" style={{ flexGrow: Math.max(row.share, 0.6), flexBasis: 0, background: row.color }} />
           ))}
       </div>
-      <Tiles className="grid-cols-2 sm:grid-cols-4">
+      <div className="mt-4 divide-y divide-line border-t border-line">
         {rows.map((row) => (
-          <Tile
-            key={row.id}
-            label={
-              <span className="flex items-center gap-1.5">
-                <span className="size-2 rounded-[2px]" style={{ background: row.color }} />
-                {row.label}
+          <div key={row.id} className="flex items-center justify-between gap-3 py-2">
+            <span className="flex min-w-0 items-center gap-2 text-[12px] text-muted">
+              <span className="size-1.5 shrink-0 rounded-[1px]" style={{ background: row.color }} />
+              {row.label}
+            </span>
+            <span className="flex items-baseline gap-3">
+              <span className="text-[10.5px] text-subtle tabular">{pct(row.share)}</span>
+              <span className="text-[12.5px] font-semibold text-fg tabular">
+                <Amount value={money(row.day)} dimClass="text-subtle" />
               </span>
-            }
-            value={money(row.day)}
-            sub={pct(row.share)}
-          />
+            </span>
+          </div>
         ))}
-      </Tiles>
-    </Block>
+      </div>
+    </Card>
   );
 }
 
 function SrbBreakdown({ r, span, setSpan }: { r: Results; span: SpanId; setSpan: (s: SpanId) => void }) {
   const { srb, normal } = r.srbNow;
   return (
-    <Block srb icon={<Sparkles />} title="This event vs your normal boost" desc="Gold is what the event pays, with your normal boost underneath. Tap one to show it above.">
-      <Tiles>
-        {SPANS.map((s, i) => (
-          <Tile
-            key={s.id}
-            label={s.label}
-            value={money(srb[s.id])}
-            tone="gold"
-            sub={`${money(normal[s.id])} normal`}
-            active={span === s.id}
-            onClick={() => setSpan(s.id)}
-            className={i === 2 ? "col-span-2 sm:col-span-1" : undefined}
-          />
-        ))}
-      </Tiles>
-      <Tiles className="grid-cols-1">
-        <Tile className={goldTile} label="Extra from this event" value={`+${money(srb.event - normal.event)}`} tone="gradient" sub={`More than the same ${SRB_EVENT_HOURS} hours on your normal boost.`} />
-      </Tiles>
-    </Block>
-  );
-}
-
-function RatesLink() {
-  return (
-    <a href={RATES_URL} className="panel group flex items-center justify-between gap-4 p-5 sm:p-6 transition-transform hover:-translate-y-0.5">
-      <span className="flex items-center gap-3">
-        <span className="grid size-8 shrink-0 place-items-center rounded-[6px] bg-elevated text-muted shadow-[inset_0_0_0_1px_var(--c-line)]">
-          <BookOpen className="size-[15px]" strokeWidth={1.75} />
+    <Card
+      className="tone-srb"
+      title="This event vs your normal boost"
+      note="Gold is what the event pays, with your normal boost underneath."
+      aside={<Chip tone="gold">{srbBoost(r)}</Chip>}
+    >
+      <div className="divide-y divide-line border-y border-line">
+        {SPANS.map((s) => {
+          const active = span === s.id;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setSpan(s.id)}
+              className={cx("grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-2 py-2.5 text-left transition-colors", active ? "bg-elevated" : "hover:bg-elevated/60")}
+            >
+              <span className={cx("text-[12.5px]", active ? "text-fg" : "text-muted")}>{s.label}</span>
+              <span className="text-right">
+                <span className="block text-[13px] font-semibold text-gold tabular">
+                  <Amount value={money(srb[s.id])} />
+                </span>
+                <span className="mt-0.5 block text-[10px] text-subtle tabular">
+                  <Amount value={money(normal[s.id])} dimClass="text-subtle" /> normal
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-4 flex items-baseline justify-between gap-3 rounded-[8px] bg-gold-soft px-3.5 py-2.5 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_24%,transparent)]">
+        <span className="text-[11.5px] text-muted">Extra from this event</span>
+        <span className="text-[13px] font-semibold text-gold tabular">
+          +<Amount value={money(srb.event - normal.event)} />
         </span>
-        <span>
-          <span className="block text-[14.5px] font-semibold tracking-[-0.01em] text-fg">Rates and tiers</span>
-          <span className="mt-0.5 block text-[12.5px] text-muted">Every rate, boost tier and passport bonus, with yours marked.</span>
-        </span>
-      </span>
-      <ArrowRight className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5" />
-    </a>
+      </div>
+    </Card>
   );
 }
 
@@ -470,22 +575,40 @@ function HowItWorks({ state, r }: { state: AppState; r: Results }) {
   lines.push(`A month is the current one (${MONTH_DAYS} days) and a year is 365 days. Every digit is shown, never rounded to cents.`);
 
   return (
-    <details className="panel group animate-fade-in">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4.5 sm:px-6 [&::-webkit-details-marker]:hidden">
-        <span className="text-[14px] font-semibold tracking-[-0.01em] text-fg">How it's worked out</span>
-        <span className="grid size-7 place-items-center rounded-[5px] bg-elevated shadow-[inset_0_0_0_1px_var(--c-line)]">
-          <ChevronDown className="size-3.5 text-muted transition-transform duration-300 group-open:rotate-180" />
+    <details className="panel group rounded-[14px]">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
+        <span className="text-[13.5px] font-semibold tracking-[-0.01em] text-fg">How it's worked out</span>
+        <span className="grid size-7 place-items-center rounded-[6px] text-muted shadow-[inset_0_0_0_1px_var(--c-line)]">
+          <ChevronDown className="size-3.5 transition-transform duration-300 group-open:rotate-180" />
         </span>
       </summary>
-      <ul className="space-y-2.5 px-5 pb-6 text-[13px] sm:px-6 leading-relaxed text-muted">
+      <ul className="space-y-2.5 px-5 pb-5 text-[12.5px] leading-relaxed text-muted">
         {lines.map((line) => (
           <li key={line} className="flex gap-2.5">
-            <span className="mt-[7px] size-1 shrink-0 rounded-none bg-[var(--c-accent)]" />
+            <span className="mt-[7px] size-1 shrink-0 bg-accent" />
             <span>{line}</span>
           </li>
         ))}
       </ul>
     </details>
+  );
+}
+
+function RatesLink() {
+  return (
+    <a
+      href={RATES_URL}
+      className="group flex items-center justify-between gap-4 rounded-[14px] px-5 py-4 shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)]"
+    >
+      <span className="flex min-w-0 items-center gap-3">
+        <BookOpen className="size-4 shrink-0 text-muted" strokeWidth={1.6} />
+        <span className="min-w-0">
+          <span className="block text-[13px] font-semibold tracking-[-0.01em] text-fg">Rates and tiers</span>
+          <span className="mt-0.5 block text-[11.5px] leading-snug text-muted">Every rate, boost tier and passport bonus, with yours marked.</span>
+        </span>
+      </span>
+      <ArrowRight className="size-4 shrink-0 text-subtle transition-transform group-hover:translate-x-0.5" />
+    </a>
   );
 }
 
@@ -527,34 +650,34 @@ export default function App() {
     <div className="min-h-screen">
       <SiteNav page="calculator" dark={dark} onToggleTheme={toggleTheme} />
 
-      <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-8 sm:px-6 sm:pt-14 lg:pb-20">
-        <div className="mb-8 flex animate-fade-in items-end justify-between gap-4 sm:mb-10">
+      <main className="mx-auto w-full max-w-[1160px] px-5 pb-28 pt-10 sm:px-8 sm:pt-14 lg:pb-20">
+        <div className="flex animate-fade-in flex-wrap items-end justify-between gap-5">
           <div>
-            <p className="eyebrow inline-flex items-center gap-2">
-              <span className="live-dot tone-normal" /> Rent calculator
-            </p>
-            <h1 className="mt-3 text-[30px] font-semibold leading-[1.02] tracking-[-0.05em] text-fg sm:text-[48px]">
-              Run your numbers<span className="text-[var(--c-accent)]">.</span>
-            </h1>
-            <p className="mt-3 hidden max-w-[560px] text-[15px] leading-relaxed text-muted sm:block">Every figure updates as you type and is saved on this device.</p>
+            <div className="flex items-center gap-3">
+              <span className="inline-flex size-1.5 rounded-full bg-accent" />
+              <Label className="text-muted">Rent calculator</Label>
+            </div>
+            <h1 className="mt-4 text-[32px] font-semibold leading-[1.02] tracking-[-0.05em] text-fg sm:text-[44px]">Run your numbers.</h1>
+            <p className="mt-3 max-w-[480px] text-[13.5px] leading-relaxed text-muted">Every figure updates as you type and stays on this device.</p>
           </div>
           <button
             type="button"
             onClick={() => {
               if (window.confirm("Reset all parcels, badges and boost settings to the defaults?")) set({ ...createDefaultState(), theme: state.theme });
             }}
-            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-elevated px-4 text-[12.5px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg"
+            className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[7px] px-3.5 text-[12px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
           >
             <RotateCcw className="size-3.5" /> Reset
           </button>
         </div>
-        <div className="grid gap-4 lg:grid-cols-[400px_minmax(0,1fr)] lg:items-start lg:gap-6">
+
+        <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start lg:gap-6">
           {/* Phones: the answer first, then the three input steps, then the breakdown. Desktop: inputs on the left. */}
           <div className="contents lg:col-start-2 lg:row-start-1 lg:block lg:space-y-5">
             <div className="order-1">
-              <Hero state={state} set={set} r={r} period={period} setPeriod={setPeriod} span={span} setSpan={setSpan} heroRef={heroRef} />
+              <Answer state={state} set={set} r={r} period={period} setPeriod={setPeriod} span={span} setSpan={setSpan} heroRef={heroRef} />
             </div>
-            <div className="order-3 space-y-4 lg:space-y-5">
+            <div className="order-3 space-y-4 pt-1 lg:space-y-5 lg:pt-0">
               {srbMode ? (
                 <SrbBreakdown r={r} span={span} setSpan={setSpan} />
               ) : (
@@ -569,32 +692,37 @@ export default function App() {
               <RatesLink />
             </div>
           </div>
-          <div className="order-2 space-y-4 lg:col-start-1 lg:row-start-1 lg:space-y-5">
-            <ParcelsStep state={state} set={set} r={r} />
-            <PassportStep state={state} set={set} r={r} />
-            <BoostStep state={state} set={set} r={r} />
+
+          <div className="order-2 lg:sticky lg:top-24 lg:col-start-1 lg:row-start-1">
+            <div className="panel divide-y divide-line rounded-[14px]">
+              <ParcelsStep state={state} set={set} r={r} />
+              <PassportStep state={state} set={set} r={r} />
+              <BoostStep state={state} set={set} r={r} />
+            </div>
+            <p className="mt-3 px-1 text-[10.5px] leading-relaxed text-subtle">Saved in this browser. No account, nothing to sign up for.</p>
           </div>
         </div>
       </main>
+
       <SiteFooter />
 
-      {/* Phones: once the headline scrolls away, keep the answer in a floating bar. */}
+      {/* Phones: once the answer scrolls away, keep it in a floating bar. */}
       <button
         type="button"
         onClick={() => heroRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
         aria-hidden={barHidden}
         tabIndex={barHidden ? -1 : 0}
         className={cx(
-          "panel fixed inset-x-3 bottom-3 z-20 flex items-center justify-between gap-3 rounded-[10px] bg-surface-solid/90 py-2 pl-4 pr-2 text-left transition-all duration-300 lg:hidden",
+          "panel fixed inset-x-3 bottom-3 z-20 flex items-center justify-between gap-3 rounded-[12px] bg-surface-solid/92 py-2 pl-4 pr-2 text-left transition-all duration-300 lg:hidden",
           srbMode ? "tone-srb" : "tone-normal",
           barHidden ? "pointer-events-none translate-y-[140%] opacity-0" : "translate-y-0 opacity-100",
         )}
       >
         <span className="min-w-0">
-          <span className="block text-[11px] font-medium text-subtle">{barLabel}</span>
-          <span className="tabular block truncate text-[17px] font-semibold tracking-[-0.02em] tone-text">{money(barValue)}</span>
+          <span className="block font-mono text-[9.5px] uppercase tracking-[0.14em] text-subtle">{barLabel}</span>
+          <span className="mt-0.5 block truncate text-[16px] font-semibold tracking-[-0.02em] tone-text tabular">{money(barValue)}</span>
         </span>
-        <span className="grid size-10 shrink-0 place-items-center rounded-[6px] bg-gradient-to-br from-[var(--tone)] to-[var(--tone-2)] text-on-tone">
+        <span className="grid size-9 shrink-0 place-items-center rounded-[7px] bg-gradient-to-br from-[var(--tone)] to-[var(--tone-2)] text-on-tone">
           <ArrowUp className="size-4" strokeWidth={2.4} />
         </span>
       </button>

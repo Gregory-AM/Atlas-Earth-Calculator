@@ -43,8 +43,11 @@ export const isHosted = Boolean(API_BASE) && !onThisComputer(API_BASE);
 /** The hosted feed reads with the site owner's own session, so visitors do not sign in (build flag VITE_SHARED_SESSION=true). */
 export const sharedSession = isHosted && import.meta.env.VITE_SHARED_SESSION === "true";
 
-/** Whether this device can sign in to Atlas Earth for live data: a computer (through its helper), or any device when the feed is hosted. */
-export const canSignIn = true;
+/**
+ * Whether this device can sign in to Atlas Earth for live data. Only a hosted feed that asks each player for their own
+ * login has a sign-in page. The local dev server, this computer's helper and the shared-session site show no sign-in.
+ */
+export const canSignIn = isHosted && !sharedSession;
 
 export const isLive = Boolean(API_BASE);
 
