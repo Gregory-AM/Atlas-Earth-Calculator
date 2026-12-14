@@ -8,8 +8,8 @@ compatibility_date = "2026-12-01"
 ATLAS_API_BASE = "https://app.atlasearth.com/api"
 ATLAS_ME_PATH = "/players/me"
 # The site's own address (no trailing slash). The proxy lives on the same site, under /api:
-ALLOWED_ORIGIN = "https://yoursite.com"
-PUBLIC_BASE = "https://yoursite.com/api"
+ALLOWED_ORIGIN = "https://atlasearthcalc.gregoryam.com"
+PUBLIC_BASE = "https://atlasearthcalc.gregoryam.com/api"
 # Each player reads with their own Atlas Earth sign-in; nothing is shared. Needs the OAuth settings from Atlas Earth.
 LEADERBOARD_REQUIRES_LOGIN = "true"
 OAUTH_AUTHORIZE_URL = ""

@@ -117,7 +117,7 @@ interface Picked {
 
 function DockToggle({ on, onClick, icon, children }: { on: boolean; onClick: () => void; icon: ReactNode; children: string }) {
   return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={cx("inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[8px] px-2.5 text-[12px] font-medium transition-colors", on ? "bg-elevated text-fg" : "text-subtle hover:text-muted")}>
+    <button type="button" aria-pressed={on} onClick={onClick} className={cx("flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[8px] text-[11px] font-medium transition-colors sm:inline-flex sm:h-8 sm:flex-none sm:flex-row sm:gap-1.5 sm:px-2.5 sm:text-[12px]", on ? "bg-elevated text-fg" : "text-subtle hover:text-muted")}>
       {icon}
       {children}
     </button>
@@ -126,9 +126,9 @@ function DockToggle({ on, onClick, icon, children }: { on: boolean; onClick: () 
 
 function RarityChip({ on, color, label, onClick }: { on: boolean; color: string; label: string; onClick: () => void }) {
   return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={cx("inline-flex h-8 shrink-0 items-center gap-2 rounded-[8px] px-2.5 text-[12px] font-medium transition-colors", on ? "text-fg hover:bg-elevated" : "text-subtle hover:text-muted")}>
+    <button type="button" aria-pressed={on} onClick={onClick} className={cx("flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-[8px] text-[11px] font-medium transition-colors sm:inline-flex sm:h-8 sm:flex-none sm:flex-row sm:gap-2 sm:px-2.5 sm:text-[12px]", on ? "text-fg hover:bg-elevated" : "text-subtle hover:text-muted")}>
       <span className={cx("size-2.5 rounded-[3px] transition-opacity", !on && "opacity-30")} style={{ backgroundColor: color }} />
-      {label}
+      <span className="truncate">{label}</span>
     </button>
   );
 }
@@ -412,13 +412,13 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
 
       {/* Right: the leaderboard (a sheet over the map on phones). */}
       {lbOpen ? (
-        <aside aria-label="Leaderboard" className="map-glass absolute inset-x-3 bottom-[4.25rem] z-20 flex h-[50%] flex-col overflow-hidden animate-fade-in lg:inset-x-auto lg:bottom-[3.25rem] lg:right-3 lg:top-[4.75rem] lg:h-auto lg:w-[340px]">
+        <aside aria-label="Leaderboard" className="map-glass absolute inset-x-3 bottom-[5.25rem] sm:bottom-[4.25rem] z-20 flex h-[50%] flex-col overflow-hidden animate-fade-in lg:inset-x-auto lg:bottom-[3.25rem] lg:right-3 lg:top-[4.75rem] lg:h-auto lg:w-[340px]">
           <MapLeaderboard onClose={() => setLbOpen(false)} mapCentre={() => mapRef.current?.getCenter() ?? null} />
         </aside>
       ) : null}
 
       {/* Left: zoom and locate. */}
-      <div className="map-glass absolute bottom-[4.25rem] left-3 z-10 flex flex-col overflow-hidden">
+      <div className="map-glass absolute bottom-[5.25rem] sm:bottom-[4.25rem] left-3 z-10 flex flex-col overflow-hidden">
         <button type="button" onClick={() => zoomBy(1)} aria-label="Zoom in" className={cx(roundButton, "hidden sm:grid")}>
           <Plus className="size-4" />
         </button>
@@ -432,7 +432,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
 
       {/* The parcel that was clicked. */}
       {picked ? (
-        <section aria-label="Parcel details" className="map-glass absolute bottom-[4.25rem] left-[3.75rem] right-3 z-20 p-4 animate-fade-in sm:right-auto sm:w-[300px]">
+        <section aria-label="Parcel details" className="map-glass absolute bottom-[5.25rem] sm:bottom-[4.25rem] left-[3.75rem] right-3 z-20 p-4 animate-fade-in sm:right-auto sm:w-[300px]">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <span className="size-3 rounded-[4px]" style={{ backgroundColor: rarity?.color ?? "var(--c-subtle)" }} />
@@ -469,14 +469,14 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
       ) : null}
 
       {/* Bottom: what is drawn on the map. */}
-      <div className="map-glass absolute bottom-3 left-3 z-10 flex max-w-[calc(100%-1.5rem)] items-center gap-0.5 overflow-x-auto p-1.5">
+      <div className="map-glass absolute bottom-3 left-3 right-3 z-10 flex items-center gap-0.5 p-1.5 sm:right-auto sm:max-w-[calc(100%-1.5rem)] sm:overflow-x-auto">
         <DockToggle on={showParcels} onClick={() => setShowParcels(!showParcels)} icon={<Layers className="size-3.5" />}>
           Parcels
         </DockToggle>
         <DockToggle on={showGrid} onClick={() => setShowGrid(!showGrid)} icon={<Grid3x3 className="size-3.5" />}>
           Grid
         </DockToggle>
-        <span className="mx-1 h-5 w-px shrink-0 bg-line-strong" />
+        <span className="mx-0.5 h-7 w-px shrink-0 bg-line-strong sm:mx-1 sm:h-5" />
         {PARCELS.map((parcel, i) => (
           <RarityChip key={parcel.id} on={active.includes(i)} color={parcel.color} label={parcel.label} onClick={() => toggleRarity(i)} />
         ))}

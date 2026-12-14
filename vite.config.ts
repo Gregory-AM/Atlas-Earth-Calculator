@@ -2,11 +2,22 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
+// @ts-expect-error this project has no Node typings; Vite runs this file in Node
+import { readFileSync } from "node:fs";
 
 const DARK = "#060708";
 
+/** MapLibre starts its parser in a worker file that sits next to its own script, and Vite does not copy it. Without it the map never draws a parcel in production. */
+const mapWorker = () => ({
+  name: "maplibre-worker",
+  generateBundle(this: { emitFile: (file: { type: "asset"; fileName: string; source: string }) => void }) {
+    this.emitFile({ type: "asset", fileName: "assets/maplibre-gl-worker.mjs", source: readFileSync("node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs", "utf8") as string });
+  },
+});
+
 export default defineConfig({
   plugins: [
+    mapWorker(),
     react(),
     tailwindcss(),
     // Installable app that opens straight on the calculator and works offline (all three pages are cached).
@@ -39,7 +50,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,ico}"],
+        globPatterns: ["**/*.{js,mjs,css,html,svg,png,ico}"],
         // Three real pages, each precached at its own URL ("/calculator/" → calculator/index.html).
         navigateFallback: null,
         cleanupOutdatedCaches: true,
