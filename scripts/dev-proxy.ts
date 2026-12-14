@@ -58,7 +58,11 @@ let repeats = 0;
 createServer(async (req, res) => {
   const file = readEnvFile(); // re-read every request, so a fresh cookie needs no restart
   const origin = String(req.headers.origin ?? "");
-  const local = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin) ? origin : `http://localhost:5173`;
+  // Pages on this computer, and the live site (so its Sign in button can use this helper, as it does in development).
+  const SITE = process.env.PROXY_SITE ?? "https://atlasearthcalc.gregoryam.com";
+  const local = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin) || origin === SITE ? origin : `http://localhost:5173`;
+  // Chrome and Edge ask before a public site talks to a program on this computer, and look for this answer.
+  res.setHeader("access-control-allow-private-network", "true");
   const env = {
     ALLOWED_ORIGIN: local,
     PUBLIC_BASE: `http://localhost:${PORT}`,

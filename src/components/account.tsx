@@ -2,7 +2,7 @@
 import { ChevronDown, LogOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { disconnect, forgetCookie, loadMe } from "../leaderboard/auth";
-import { API_BASE, canSignIn, sharedSession } from "../leaderboard/client";
+import { API_BASE, canSignIn, proxyChosenByPlayer, setLocalProxy, sharedSession } from "../leaderboard/client";
 import type { PlayerStats } from "../leaderboard/types";
 import { useCredentialStatus } from "./use-credential-status";
 import { SignInButton } from "./sign-in";
@@ -38,7 +38,9 @@ export function AccountButton() {
     };
   }, [open]);
 
-  if (!canSignIn || sharedSession) return null; // visitors of a shared-session site do not sign in
+  if (!canSignIn) return null;
+  // A site that serves everyone from one shared session has nothing to sign in to.
+  if (sharedSession) return null;
   // No helper connected: signing in starts with connecting to it.
   if (!API_BASE) return <SignInButton label="Sign in" shrink className={cx(quiet, "pointer-events-auto")} />;
   if (status === null) return <span className={cx(base, "pointer-events-none text-subtle")} aria-hidden>…</span>;
@@ -54,6 +56,7 @@ export function AccountButton() {
   const signOut = async () => {
     setLeaving(true);
     await (perPlayer ? disconnect() : forgetCookie());
+    if (proxyChosenByPlayer) setLocalProxy(false); // back to the site's own feed
     location.reload();
   };
 

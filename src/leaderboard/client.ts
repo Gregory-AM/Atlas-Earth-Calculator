@@ -29,7 +29,10 @@ export const isMobile = typeof navigator !== "undefined" && (Boolean((navigator 
 const onThisComputer = (url: string | undefined) => !url || /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(url);
 
 // On a phone only a real hosted feed counts; one pointing at the player's own computer would never answer.
-export const API_BASE = isMobile ? (onThisComputer(BUILT_IN) ? undefined : BUILT_IN) : BUILT_IN || storedProxy();
+// A helper the player connected on their own computer wins over the built-in feed: that is how the owner signs in on the live site.
+// A site that serves everyone from the owner's session always uses its own feed, so a helper link left in this browser cannot break it.
+const SHARED = import.meta.env.VITE_SHARED_SESSION === "true" && !onThisComputer(BUILT_IN);
+export const API_BASE = isMobile || SHARED ? (onThisComputer(BUILT_IN) ? undefined : BUILT_IN) : storedProxy() || BUILT_IN;
 
 /** The page itself is open on this computer (a dev server). A published site cannot reach the helper that runs here, so it has no local sign-in. */
 export const onThisComputerPage = typeof location !== "undefined" && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
@@ -46,7 +49,7 @@ export const canSignIn = true;
 export const isLive = Boolean(API_BASE);
 
 /** True when the live feed was switched on from the popout (not built in), so the popout can offer to switch it off. */
-export const proxyChosenByPlayer = !BUILT_IN && Boolean(API_BASE);
+export const proxyChosenByPlayer = !isMobile && !SHARED && Boolean(storedProxy());
 
 export function setLocalProxy(on: boolean): void {
   try {
