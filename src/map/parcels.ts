@@ -1,7 +1,7 @@
 /**
  * The parcels Atlas Earth lists, as static files in `public/parcels/`: for each zoom-14 tile, 3 bytes per
- * parcel (x and y inside the tile, then rarity 0–3). Owners are never stored. `index.json` says which tiles
- * were collected and when; a tile not in it is simply not covered yet.
+ * parcel (x and y inside the tile, then rarity 0–3). These files hold no owners, so owner names need the live
+ * map. `index.json` says which tiles were collected and when; a tile not in it is simply not covered yet.
  */
 import type { Feature, FeatureCollection, Polygon } from "geojson";
 import { parcelRing } from "./grid";

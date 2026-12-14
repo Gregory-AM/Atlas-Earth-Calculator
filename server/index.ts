@@ -9,7 +9,7 @@ import { handleCookie } from "./cookie";
 import { handleCallback, handleLogin, handleLogout, handleMe } from "./auth";
 import { corsHeaders, json, type Env } from "./http";
 import { handleLeaderboard } from "./leaderboard-proxy";
-import { handleMapTile } from "./map-proxy";
+import { handleMapPlayer, handleMapTile } from "./map-proxy";
 
 export async function handle(request: Request, env: Env): Promise<Response> {
   const { pathname } = new URL(request.url);
@@ -29,6 +29,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   if (pathname === "/auth/logout") return handleLogout(request, env);
   if (pathname.startsWith("/leaderboard/")) return handleLeaderboard(request, env);
   if (pathname.startsWith("/map/tiles/")) return handleMapTile(request, env);
+  if (pathname.startsWith("/map/players/")) return handleMapPlayer(request, env);
   return json(env, { error: "not found" }, 404);
 }
 

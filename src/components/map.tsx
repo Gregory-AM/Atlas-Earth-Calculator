@@ -5,13 +5,14 @@
 import { Map as MapLibreMap, Marker, type FilterSpecification, type GeoJSONSource, type LayerSpecification, type MapSourceDataEvent, type StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Feature, FeatureCollection, Polygon } from "geojson";
-import { Check, Copy, ExternalLink, Grid3x3, Layers, LocateFixed, MapPin, Minus, Plus, X, ZoomIn } from "lucide-react";
+import { Calculator, Check, Copy, ExternalLink, Grid3x3, Layers, LocateFixed, MapPin, Minus, Plus, X, ZoomIn } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PARCELS } from "../config/game";
 import { sharedSession } from "../leaderboard/client";
-import { GRID_MIN_ZOOM, LOCATED_ZOOM, MAX_ZOOM, MIN_ZOOM, TILE_ZOOM, WORLD, saveView, savedView, tilesAvailable, tileTemplate, viewFromUrl } from "../map/client";
+import { GRID_MIN_ZOOM, LOCATED_ZOOM, MAX_ZOOM, MIN_ZOOM, playerUrl, TILE_ZOOM, WORLD, saveView, savedView, tilesAvailable, tileTemplate, viewFromUrl } from "../map/client";
 import { DATA_ZOOM, EMPTY_PARCELS, loadCoverage, loadTile, tilesInView, type Coverage } from "../map/parcels";
 import { gridLines, parcelAt, parcelCenter, parcelRing } from "../map/grid";
+import { savePlayerLoad } from "../storage/player";
 import { MapTopBar } from "./map-chrome";
 import { MapLeaderboard } from "./map-leaderboard";
 import { SignInButton, SignInNote } from "./sign-in";
@@ -34,8 +35,8 @@ function look(dark: boolean) {
   };
 }
 
-// Atlas Earth sends rarity as 0 common … 3 legendary; anything else gets the common colour. Owners are
-// removed by the proxy, so the map never has them.
+// Atlas Earth sends rarity as 0 common … 3 legendary; anything else gets the common colour. A parcel also
+// carries its owner's player id, which becomes a name when the parcel is opened.
 function makeStyle(dark: boolean): StyleSpecification {
   const l = look(dark);
   const sourceLayer = tilesAvailable ? { "source-layer": "parcels" } : {};
@@ -60,7 +61,7 @@ function makeStyle(dark: boolean): StyleSpecification {
         maxzoom: 19,
         attribution: "© OpenStreetMap contributors",
       },
-      // Live: Atlas Earth's own tiles through the proxy (owners removed there), anywhere in the world.
+      // Live: Atlas Earth's own tiles through the proxy, anywhere in the world.
       // Otherwise: the static snapshot, loaded below as the view reaches it.
       parcels: tilesAvailable ? { type: "vector", tiles: [tileTemplate()], minzoom: TILE_ZOOM, maxzoom: TILE_ZOOM } : { type: "geojson", data: EMPTY_PARCELS },
       grid: { type: "geojson", data: EMPTY },
@@ -115,6 +116,98 @@ interface Picked {
   lat: number;
   lng: number;
   rarity: number | null;
+  /** The owner's player id, when the live tile has one. */
+  owner: string | null;
+}
+
+/** One rarity id and how many parcels of it the owner has. */
+type Rarities = Record<"common" | "rare" | "epic" | "legendary", number>;
+
+/** An owner's public name and their land: the total and the count for each rarity. */
+interface Owner {
+  name: string | null;
+  avatar: string | null;
+  parcels: number | null;
+  rarities: Rarities | null;
+  /** Titles held, which is the passport badge count. */
+  badges: number | null;
+  /** Rent the game has recorded, as the exact decimal text. */
+  accrued: string | null;
+  /** When the game held that rent figure (ms since epoch). */
+  readAt: number | null;
+}
+
+/** A parcel owner's public name and land, looked up once. The proxy keeps the answer for five minutes, so a repeat click is quick. */
+function useOwner(id: string | null) {
+  const [found, setFound] = useState<Owner | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFound(null);
+    setFailed(false);
+    if (!id || !tilesAvailable) return;
+    const controller = new AbortController();
+    fetch(playerUrl(id), { signal: controller.signal, credentials: "include" })
+      .then((response) =>
+        response.ok
+          ? (response.json() as Promise<{ name: string | null; avatarUrl: string | null; parcels: number | null; rarities: Rarities | null; badges: number | null; accrued: string | null; at: number | null }>)
+          : Promise.reject(new Error(String(response.status))),
+      )
+      .then((data) => {
+        setFound({
+          name: data.name,
+          avatar: data.avatarUrl,
+          parcels: data.parcels,
+          rarities: data.rarities,
+          badges: data.badges,
+          accrued: typeof data.accrued === "string" ? data.accrued : null,
+          readAt: typeof data.at === "number" ? data.at : null,
+        });
+        // The name search on this device learns every owner the map shows.
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      });
+    return () => controller.abort();
+  }, [id]);
+  return { ...(found ?? { name: null, avatar: null, parcels: null, rarities: null, badges: null, accrued: null, readAt: null }), loading: Boolean(id) && !found && !failed, failed };
+}
+
+/** The owner rows of the parcel card: the public name, then how many parcels they own and of which rarity. */
+function OwnerRows({ id, owner: { name, avatar, parcels, rarities, loading, failed } }: { id: string | null; owner: Owner & { loading: boolean; failed: boolean } }) {
+  return (
+    <>
+      <div className="flex items-center justify-between gap-3 py-2.5">
+        <dt className="font-mono text-[9px] uppercase tracking-[0.14em] text-subtle">Owner</dt>
+        <dd className="flex min-w-0 items-center gap-2">
+          {avatar ? <img src={avatar} alt="" width={20} height={20} loading="lazy" className="size-5 shrink-0 rounded-full object-cover" /> : null}
+          <span className={cx("truncate text-[12px] font-medium", name ? "text-fg" : "text-subtle")}>
+            {loading ? "Looking up…" : (name ?? (failed ? "Name not available" : id ? "Unknown player" : "Not shown"))}
+          </span>
+        </dd>
+      </div>
+      {parcels ? (
+        <div className="py-2.5">
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="font-mono text-[9px] uppercase tracking-[0.14em] text-subtle">Parcels</dt>
+            <dd className="font-mono text-[11.5px] text-fg tabular">{parcels.toLocaleString("en-US")}</dd>
+          </div>
+          {rarities ? (
+            <div className="mt-2 grid grid-cols-4 gap-1">
+              {PARCELS.map((parcel) => (
+                <div key={parcel.id} className="min-w-0">
+                  <span className="flex items-center gap-1 font-mono text-[8.5px] uppercase tracking-[0.1em] text-subtle">
+                    <span className="size-1.5 shrink-0 rounded-[1px]" style={{ backgroundColor: parcel.color }} />
+                    <span className="truncate">{parcel.label}</span>
+                  </span>
+                  <p className="mt-0.5 font-mono text-[11.5px] text-fg tabular">{rarities[parcel.id as keyof Rarities].toLocaleString("en-US")}</p>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
 }
 
 function DockToggle({ on, onClick, icon, children }: { on: boolean; onClick: () => void; icon: ReactNode; children: string }) {
@@ -165,6 +258,8 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
   const [busy, setBusy] = useState(false);
   const [locating, setLocating] = useState<Locating>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
+  // Looked up once here, so the card rows and the calculator button share one answer.
+  const owner = useOwner(picked?.owner ?? null);
   const [copied, setCopied] = useState(false);
   const [lbOpen, setLbOpen] = useState(() => (typeof window === "undefined" ? true : window.matchMedia("(min-width: 1024px)").matches));
   const [showParcels, setShowParcels] = useState(true);
@@ -288,8 +383,9 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
       const centre = parcelCenter(parcel);
       // The game's own record of this parcel, when the tile has it: parcels the game lists are taken.
       const taken = map.queryRenderedFeatures(event.point, { layers: ["parcels-fill"] }).find((f) => Number(f.properties?.x) === parcel.x && Number(f.properties?.y) === parcel.y);
+      const owner = taken ? String(taken.properties?.owner ?? "").trim() || null : null;
       setCopied(false);
-      setPicked({ x: parcel.x, y: parcel.y, lat: centre.lat, lng: centre.lng, rarity: taken ? Math.min(Math.max(Number(taken.properties?.rarity) || 0, 0), PARCELS.length - 1) : null });
+      setPicked({ x: parcel.x, y: parcel.y, lat: centre.lat, lng: centre.lng, rarity: taken ? Math.min(Math.max(Number(taken.properties?.rarity) || 0, 0), PARCELS.length - 1) : null, owner });
     });
 
     // Keep the address bar in step, so the current view can be shared, and remember it for next time.
@@ -473,6 +569,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
             </button>
           </div>
           <dl className="divide-y divide-line border-t border-line px-3.5">
+            {tilesAvailable && rarity ? <OwnerRows id={picked.owner} owner={owner} /> : null}
             <div className="flex items-baseline justify-between gap-3 py-2.5">
               <dt className="font-mono text-[9px] uppercase tracking-[0.14em] text-subtle">Grid</dt>
               <dd className="font-mono text-[11.5px] text-fg tabular">
@@ -487,11 +584,35 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
             </div>
           </dl>
           {!rarity && (tilesAvailable || coverage) ? <p className="border-t border-line px-3.5 py-2.5 text-[11px] text-subtle">No parcel placed here.</p> : null}
+          {owner.parcels && owner.rarities ? (
+            <div className="border-t border-line p-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!owner.parcels || !owner.rarities) return;
+                  savePlayerLoad({
+                    id: picked.owner,
+                    name: owner.name,
+                    avatar: owner.avatar,
+                    parcels: owner.parcels,
+                    counts: owner.rarities,
+                    badges: owner.badges,
+                    accrued: owner.accrued,
+                    readAt: owner.readAt ?? Date.now(),
+                  });
+                  window.location.href = "/calculator/";
+                }}
+                className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[6px] bg-fg text-[11.5px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-88"
+              >
+                <Calculator className="size-3.5" /> Use in calculator
+              </button>
+            </div>
+          ) : null}
           <div className="grid grid-cols-2 gap-1.5 border-t border-line p-1.5">
             <button
               type="button"
               onClick={copy}
-              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[6px] bg-fg text-[11.5px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-88"
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[6px] text-[11.5px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)]"
             >
               {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />} {copied ? "Copied" : "Copy"}
             </button>

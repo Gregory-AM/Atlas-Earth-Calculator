@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "proxy": "esbuild scripts/dev-proxy.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/dev-proxy.mjs && node node_modules/.cache/dev-proxy.mjs",
+    "index:build": "esbuild scripts/build-player-index.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/build-player-index.mjs && node node_modules/.cache/build-player-index.mjs",
     "verify:api": "esbuild scripts/api-check.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/api-check.mjs && node node_modules/.cache/api-check.mjs",
     "verify:browser": "esbuild scripts/browser-check.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/browser-check.mjs && node node_modules/.cache/browser-check.mjs",
     "pages:check": "esbuild \"functions/api/[[path]].ts\" --bundle --format=esm --platform=neutral --log-level=warning --outfile=node_modules/.cache/pages-function.mjs && echo Function bundles",

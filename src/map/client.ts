@@ -1,7 +1,7 @@
 /**
  * The map's settings. The parcel grid is plain arithmetic (see ./grid.ts), so it needs no server.
- * Where parcels are taken and their rarity is game data, read through the proxy (server/map-proxy.ts,
- * which also removes the owner), because Atlas Earth's tiles need its credentials.
+ * Where parcels are taken, their rarity and their owner are game data, read through the proxy
+ * (server/map-proxy.ts), because Atlas Earth's tiles need its credentials.
  */
 import { API_BASE } from "../leaderboard/client";
 
@@ -68,4 +68,11 @@ export function tileTemplate(): string {
   // MapLibre fetches tiles from a worker, which needs an absolute address.
   const base = API_BASE?.startsWith("/") ? location.origin + API_BASE : API_BASE;
   return `${base}/map/tiles/{z}/{x}/{y}.mvt`;
+}
+
+/** The public name of one player, by id. Empty when no proxy is configured. */
+export function playerUrl(id: string): string {
+  if (!API_BASE) return "";
+  const base = API_BASE.startsWith("/") ? location.origin + API_BASE : API_BASE;
+  return `${base}/map/players/${encodeURIComponent(id)}`;
 }

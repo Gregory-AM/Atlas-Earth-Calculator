@@ -1,25 +1,57 @@
 /**
- * Map tiles: `GET /map/tiles/{z}/{x}/{y}.mvt` → Atlas Earth's parcel tiles.
+ * Map data: Atlas Earth's parcel tiles, and the public name behind a parcel's owner.
  *
- * Each tile is a vector tile (Mapbox Vector Tile format) with one layer, "parcels". A parcel carries
- * `x`, `y`, `rarity` (0 common, 1 rare, 2 epic, 3 legendary), `owner` (player id, or empty) and a
- * `model`. The proxy removes `owner` (see ./mvt.ts) so the public map shows where parcels are, not whose they
- * are. Tiles change as players buy land, so they are kept for a minute at most.
+ *   GET /map/tiles/{z}/{x}/{y}.mvt   Atlas Earth's parcel tiles.
+ *   GET /map/players/{id}            One player's public name, avatar, parcel count and rarities.
+ *
+ * A parcel carries `x`, `y`, `rarity` (0 common, 1 rare, 2 epic, 3 legendary), `owner` (player id, or
+ * empty) and a `model`. The page shows the public name of a parcel's owner, so `owner` travels with the
+ * tile and is turned into a name only when a parcel is opened. Tiles change as players buy land, so they
+ * are kept for a minute at most; names hardly change, so they are kept for five.
  */
-import { atlasGet, serverAuth } from "./atlas";
+import { atlasGet, serverAuth, type AtlasAuth } from "./atlas";
 import { binary, json, type Env } from "./http";
 import { sessionToken } from "./auth";
-import { stripProperties } from "./mvt";
 
 const CACHE_SECONDS = 60;
 const MAX_CACHED = 512;
 const MAX_ZOOM = 18;
-const STRIPPED = ["owner"];
 /** A failed tile is kept for a few seconds, so a map that keeps asking does not hammer the proxy (or Atlas Earth) while a credential is broken. */
 const FAILURE_HEADERS = { "cache-control": "private, max-age=10" };
 const TILE_TYPE = "application/vnd.mapbox-vector-tile";
 
+const NAME_SECONDS = 300;
+const MAX_NAMES = 5_000;
+/** Atlas Earth player ids are UUIDs. */
+const PLAYER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const cache = new Map<string, { at: number; body: ArrayBuffer; type: string }>();
+const names = new Map<string, { at: number; body: string }>();
+
+/** What the public player profile says: only the fields the page uses. */
+interface Profile {
+  username?: string;
+  profileImageUrl?: string;
+}
+
+/** What the game says about a player's land: a total and a count for each rarity, plus the titles they hold (one badge each). */
+interface PlayerPlaces {
+  parcelCount?: number;
+  rarities?: Record<string, number>;
+  titles?: Record<string, unknown[]>;
+}
+
+/** The Atlas Earth credential for this request: the visitor's own when the proxy asks each player to sign in. */
+type Gate = { auth: AtlasAuth; cookie: string | null } | { error: Response };
+
+async function authFor(request: Request, env: Env): Promise<Gate> {
+  const perPlayer = env.LEADERBOARD_REQUIRES_LOGIN === "true";
+  const session = perPlayer ? await sessionToken(request, env) : null;
+  if (perPlayer && !session) return { error: json(env, { error: "not connected" }, 401, { "cache-control": "no-store" }) };
+  const auth = session ? { token: session.token } : serverAuth(env);
+  if (!auth) return { error: json(env, { error: "no Atlas Earth credentials" }, 503, FAILURE_HEADERS) };
+  return { auth, cookie: session?.cookie ?? null };
+}
 
 export async function handleMapTile(request: Request, env: Env): Promise<Response> {
   if (request.method !== "GET") return json(env, { error: "method" }, 405);
@@ -33,11 +65,9 @@ export async function handleMapTile(request: Request, env: Env): Promise<Respons
   const valid = parts.length === 5 && [z, x, y].every(Number.isInteger) && z >= 0 && z <= MAX_ZOOM && x >= 0 && y >= 0 && x < edge && y < edge;
   if (!valid) return json(env, { error: "not found" }, 404);
 
-  const perPlayer = env.LEADERBOARD_REQUIRES_LOGIN === "true";
-  const session = perPlayer ? await sessionToken(request, env) : null;
-  if (perPlayer && !session) return json(env, { error: "not connected" }, 401, { "cache-control": "no-store" });
-  const auth = session ? { token: session.token } : serverAuth(env);
-  if (!auth) return json(env, { error: "no Atlas Earth credentials" }, 503, FAILURE_HEADERS);
+  const gate = await authFor(request, env);
+  if ("error" in gate) return gate.error;
+  const { auth, cookie } = gate;
 
   const key = `${z}/${x}/${y}`;
   const hit = cache.get(key);
@@ -48,18 +78,62 @@ export async function handleMapTile(request: Request, env: Env): Promise<Respons
   if (upstream.status === 204 || upstream.status === 404) return binary(env, null, TILE_TYPE, 204, { "cache-control": `public, max-age=${CACHE_SECONDS}` });
   if (!upstream.ok) return json(env, { error: "upstream", status: upstream.status }, upstream.status === 401 || upstream.status === 403 ? upstream.status : 502, FAILURE_HEADERS);
 
-  // Fail closed: if a tile can't be cleaned, send nothing rather than the original with its owners.
-  let body: ArrayBuffer;
-  try {
-    const clean = stripProperties(new Uint8Array(await upstream.arrayBuffer()), STRIPPED);
-    body = clean.buffer.slice(clean.byteOffset, clean.byteOffset + clean.byteLength) as ArrayBuffer;
-  } catch {
-    return json(env, { error: "tile could not be read" }, 502, { "cache-control": "no-store" });
-  }
+  const body = await upstream.arrayBuffer();
   const type = upstream.headers.get("content-type") ?? TILE_TYPE;
   if (cache.size >= MAX_CACHED) cache.delete(cache.keys().next().value as string);
   cache.set(key, { at: Date.now(), body, type });
   const response = binary(env, body, type, 200, { "cache-control": `public, max-age=${CACHE_SECONDS}` });
-  if (session?.cookie) response.headers.append("set-cookie", session.cookie);
+  if (cookie) response.headers.append("set-cookie", cookie);
+  return response;
+}
+
+/** One player's public name and their land, so a parcel can say whose it is and how much they own. `name` is null when Atlas Earth has none. */
+export async function handleMapPlayer(request: Request, env: Env): Promise<Response> {
+  if (request.method !== "GET") return json(env, { error: "method" }, 405);
+
+  // ["map", "players", id]
+  const id = new URL(request.url).pathname.split("/").filter(Boolean)[2] ?? "";
+  if (!PLAYER_ID.test(id)) return json(env, { error: "not found" }, 404);
+
+  const gate = await authFor(request, env);
+  if ("error" in gate) return gate.error;
+  const { auth, cookie } = gate;
+
+  const hit = names.get(id);
+  if (hit && Date.now() - hit.at < NAME_SECONDS * 1000) return json(env, hit.body, 200, { "cache-control": `public, max-age=${NAME_SECONDS}` });
+
+  // The name comes from the public profile, the land from the player's places and the rent from their rent record.
+  // Each can fail on its own.
+  const [profileReply, placesReply, rentReply] = await Promise.all([
+    atlasGet(env, `/players/profile/${encodeURIComponent(id)}`, auth),
+    atlasGet(env, `/places/players/${encodeURIComponent(id)}`, auth),
+    atlasGet(env, `/players/${encodeURIComponent(id)}/rent`, auth),
+  ]);
+  const profile = profileReply.ok ? ((await profileReply.json().catch(() => ({}))) as Profile) : {};
+  const places = placesReply.ok ? ((await placesReply.json().catch(() => ({}))) as PlayerPlaces) : {};
+  // The rent is a long decimal. Reading it as a number would round it, so the digits are taken as text.
+  const accrued = rentReply.ok ? ((await rentReply.text()).match(/"totalAccrued"\s*:\s*(\d+(?:\.\d+)?)/)?.[1] ?? null) : null;
+  const counts = places.rarities ?? {};
+  const parcels = Number(places.parcelCount ?? 0);
+  // A badge is a title held (mayor of a city, governor of a state, president of a country).
+  let badges = 0;
+  for (const list of Object.values(places.titles ?? {})) if (Array.isArray(list)) badges += list.length;
+  const body = JSON.stringify({
+    name: profile.username ?? null,
+    avatarUrl: profile.profileImageUrl ?? null,
+    parcels: parcels > 0 ? parcels : null,
+    badges: parcels > 0 ? badges : null,
+    accrued,
+    /** When the game was read, so a live counter starts from the right moment. */
+    at: Date.now(),
+    rarities:
+      parcels > 0
+        ? { common: Number(counts.Common ?? 0), rare: Number(counts.Rare ?? 0), epic: Number(counts.Epic ?? 0), legendary: Number(counts.Legendary ?? 0) }
+        : null,
+  });
+  if (names.size >= MAX_NAMES) names.delete(names.keys().next().value as string);
+  names.set(id, { at: Date.now(), body });
+  const response = json(env, body, 200, { "cache-control": `public, max-age=${NAME_SECONDS}` });
+  if (cookie) response.headers.append("set-cookie", cookie);
   return response;
 }

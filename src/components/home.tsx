@@ -832,7 +832,7 @@ const FEATURES: { icon: ReactNode; title: string; text: string }[] = [
   { icon: <Hash />, title: "Every digit kept", text: "Rent per second is tiny. Amounts are worked out exactly and shown in full." },
   { icon: <Gauge />, title: "Your boost, chosen", text: "The ad boost follows your parcel count, from 30× down to 2×. You set the hours." },
   { icon: <Stamp />, title: "Passport badges", text: `Badges raise rent by up to +${TOP_PASSPORT}%, with the next tier in view.` },
-  { icon: <Lock />, title: "Private by design", text: "No account. Your numbers stay in this browser, and parcel owners never reach it." },
+  { icon: <Lock />, title: "Private by design", text: "No account. Your numbers stay in this browser and never leave it." },
 ];
 
 export function Features() {
@@ -874,11 +874,11 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "What does the map show?",
-    a: "Streets and the Atlas Earth parcel grid. Zoom in to see each parcel's rarity, tap one for its grid number and position, and open the leaderboard for the biggest landowners around the centre of the view.",
+    a: "Streets and the Atlas Earth parcel grid. Zoom in to see each parcel's rarity, tap one for its grid number, position and owner, and open the leaderboard for the biggest landowners around the centre of the view.",
   },
   {
     q: "Does the map show who owns a parcel?",
-    a: "No. Parcel owners are removed before the map data reaches your browser. You see how the land is split by rarity, and only the public leaderboard names players.",
+    a: "Yes, when the map is live. Tap a parcel and its card shows the public name of the player who owns it. The saved map has no owner names.",
   },
   {
     q: "What is a Super Rent Boost?",
@@ -1079,7 +1079,7 @@ export function SiteFooter() {
         <div className="mt-12 flex flex-wrap items-start justify-between gap-x-8 gap-y-4 border-t border-line pt-6">
           <p className="max-w-[620px] text-[11px] leading-relaxed text-subtle">
             Unofficial and not affiliated with Atlas Reality. Estimates use Atlas Earth's published base rates, your passport tier and the ad boost for your parcel
-            count, so in-game amounts may differ slightly. The map removes parcel owners before the data reaches you.
+            count, so in-game amounts may differ slightly. The live map shows the public name of each parcel's owner.
           </p>
           <div className="flex w-full items-center justify-between gap-4 text-[11.5px] text-subtle sm:w-auto sm:justify-start">
             <span>© {new Date().getFullYear()} GregoryAM</span>

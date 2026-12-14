@@ -9,6 +9,9 @@ import { Amount, Chip, InfoTip, Progress, Segmented, Stepper, Switch, cx } from 
 import { MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCELS, PASSPORT_TIERS, RATES, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PARCEL_CAP, type ParcelId } from "./config/game";
 import { AVG_MONTH_DAYS, daysToReach, GOALS, MONTH_DAYS, MONTH_NOTE, PERIODS, SPANS, type PeriodId, type Results, type SpanId } from "./engine";
 import type { AppState } from "./models/types";
+import { LoadedPlayer } from "./components/loaded-player";
+import { playerUrl } from "./map/client";
+import { forgetPlayer, rememberPlayer, savedPlayer, takePlayerLoad } from "./storage/player";
 import { createDefaultState } from "./storage/state";
 import { useAppState } from "./storage/useAppState";
 import { formatAmount, formatCount, formatMultiplier, parseAtto, type Atto } from "./utilities/money";
@@ -19,6 +22,9 @@ type Set = (changes: Partial<AppState>) => void;
 const money = (value: Atto): string => formatAmount(value);
 
 const round = (value: number) => formatMultiplier(Number(value.toFixed(2)));
+
+/** The avatar the proxy sends, or null when the player has none. */
+const avatarUrl = (data: { avatarUrl?: string | null }): string | null => (typeof data.avatarUrl === "string" && data.avatarUrl ? data.avatarUrl : null);
 
 /** The SRB boost for this account: 50×, or the average once parcels past 150,000 only earn the ad boost. */
 const srbBoost = (r: Results) => (r.srbCapped ? round(r.srbMultiplier) : formatMultiplier(SRB_MULTIPLIER));
@@ -616,6 +622,53 @@ function RatesLink() {
 
 export default function App() {
   const { state, set, r, dark, toggleTheme } = useAppState();
+  // Numbers handed over by the map page: read once, then put into the parcel rows.
+  const [loaded, setLoaded] = useState(() => takePlayerLoad());
+  // Numbers come from Atlas Earth until the player asks to type their own.
+  /** Reads one player's real numbers from the proxy and puts them in the parcel rows. */
+  const findPlayer = async (id: string) => {
+    try {
+      const response = await fetch(playerUrl(id), { credentials: "include" });
+      if (!response.ok) return;
+      const data = (await response.json()) as {
+        name: string | null;
+        avatarUrl: string | null;
+        parcels: number | null;
+        rarities: Record<ParcelId, number> | null;
+        badges: number | null;
+        accrued: string | null;
+        at: number | null;
+      };
+      if (!data.parcels || !data.rarities) return;
+      // A server that does not send badges leaves the passport step as the player set it.
+      const badges = typeof data.badges === "number" && Number.isFinite(data.badges) ? Math.max(0, Math.floor(data.badges)) : null;
+      set(badges === null ? { counts: data.rarities } : { counts: data.rarities, badges });
+      rememberPlayer(id, data.name);
+      setLoaded({
+        id,
+        name: data.name,
+        avatar: avatarUrl(data),
+        parcels: data.parcels,
+        counts: data.rarities,
+        badges,
+        accrued: typeof data.accrued === "string" ? data.accrued : null,
+        readAt: typeof data.at === "number" && Number.isFinite(data.at) ? data.at : Date.now(),
+      });
+    } catch {
+      // Nothing loads: the rows stay as they are.
+    }
+  };
+  useEffect(() => {
+    if (loaded) {
+      set(loaded.badges === null ? { counts: loaded.counts } : { counts: loaded.counts, badges: loaded.badges });
+      if (loaded.id) rememberPlayer(loaded.id, loaded.name);
+      return;
+    }
+    // A player this browser follows: read their numbers again, so a parcel bought since the last visit shows up.
+    const saved = savedPlayer();
+    if (saved) void findPlayer(saved.id);
+    // Runs once: the handover is already used up after this.
+  }, []);
   const { period, span } = state;
   const setPeriod = (period: PeriodId) => set({ period });
   const setSpan = (span: SpanId) => set({ span });
@@ -658,7 +711,7 @@ export default function App() {
               <Label className="text-muted">Rent calculator</Label>
             </div>
             <h1 className="mt-4 text-[32px] font-semibold leading-[1.02] tracking-[-0.05em] text-fg sm:text-[44px]">Run your numbers.</h1>
-            <p className="mt-3 max-w-[480px] text-[13.5px] leading-relaxed text-muted">Every figure updates as you type and stays on this device.</p>
+            <p className="mt-3 max-w-[480px] text-[13.5px] leading-relaxed text-muted">Open the map, tap your parcel, then choose Use in calculator. Every figure updates as you type.</p>
           </div>
           <button
             type="button"
@@ -671,7 +724,17 @@ export default function App() {
           </button>
         </div>
 
-        <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start lg:gap-6">
+        <LoadedPlayer
+          loaded={loaded}
+          perSecond={money(r.withBoosts.second)}
+          rate={r.withBoosts.second}
+          onClear={() => {
+            setLoaded(null);
+            forgetPlayer();
+          }}
+        />
+
+        <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start lg:gap-6">
           {/* Phones: the answer first, then the three input steps, then the breakdown. Desktop: inputs on the left. */}
           <div className="contents lg:col-start-2 lg:row-start-1 lg:block lg:space-y-5">
             <div className="order-1">
@@ -694,6 +757,10 @@ export default function App() {
           </div>
 
           <div className="order-2 lg:sticky lg:top-24 lg:col-start-1 lg:row-start-1">
+            <div className="mb-2.5 flex items-center justify-between gap-3 px-1">
+              <Label className="text-muted">Your numbers</Label>
+              {loaded ? <Label className="text-subtle">{formatCount(r.totalParcels)} total</Label> : null}
+            </div>
             <div className="panel divide-y divide-line rounded-[14px]">
               <ParcelsStep state={state} set={set} r={r} />
               <PassportStep state={state} set={set} r={r} />
