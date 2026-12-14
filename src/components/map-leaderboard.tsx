@@ -31,7 +31,7 @@ function SignInPrompt({ expired }: { expired: boolean }) {
           <SignInButton label={expired ? "Sign in again" : "Sign in with Atlas Earth"} />
         </div>
       ) : null}
-      <p className="mt-4 text-[11px] leading-snug text-subtle">{canSignIn ? "Your password and PIN stay on Atlas Earth's own page." : "Live boards need the site on a computer. The saved boards are on the Global tab."}</p>
+      <p className="mt-4 text-[11px] leading-snug text-subtle">{canSignIn ? "Your password and PIN stay on Atlas Earth's own page." : "Live boards are not available on this site yet."}</p>
     </div>
   );
 }
@@ -167,7 +167,7 @@ export function MapLeaderboard({ onClose, mapCentre }: { onClose: () => void; ma
             setPage(1);
           }}
         />
-        {!isLive && scope !== "global" ? <p className="mt-2.5 text-[11.5px] leading-snug text-subtle">The saved boards cover the United States, Texas and Cedar Park. {canSignIn ? "Sign in to pick any country, state or city." : "Live boards for any country, state or city need the site on a computer."}</p> : null}
+        {!isLive && scope !== "global" ? <p className="mt-2.5 text-[11.5px] leading-snug text-subtle">The saved boards cover the United States, Texas and Cedar Park. {canSignIn ? "Sign in to pick any country, state or city." : "Live boards for any country, state or city are not available on this site yet."}</p> : null}
         {isLive && scope !== "global" ? (
           <div className="mt-3 flex flex-col gap-2">
             <select aria-label="Country" value={place.country} onChange={(e) => setPlace({ country: e.target.value, state: REGIONS[e.target.value]?.[0]?.value ?? "", city: "" })} className={field}>

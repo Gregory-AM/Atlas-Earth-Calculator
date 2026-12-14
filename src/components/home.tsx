@@ -20,6 +20,7 @@ import { MONTH_DAYS, MONTH_NOTE, type Results } from "../engine";
 import type { AppState } from "../models/types";
 import { formatAmount, formatCount, formatMultiplier } from "../utilities/money";
 import { AccountButton } from "./account";
+import { SignInNote } from "./sign-in";
 import { Amount, IconButton, InfoTip, cx } from "./ui";
 
 const TOP_PASSPORT = PASSPORT_TIERS[PASSPORT_TIERS.length - 1].percent;
@@ -143,7 +144,8 @@ export function SiteNav({ page, dark, onToggleTheme }: { page: Page; dark: boole
           <IconButton aria-label="Toggle light or dark theme" onClick={onToggleTheme}>
             {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
           </IconButton>
-          {page === "map" ? <AccountButton /> : null}
+          <AccountButton />
+          <SignInNote />
           {page !== "calculator" ? (
             <PrimaryLink href={CALCULATOR_URL} className="h-9 px-3.5 text-[13px]">
               <Calculator className="size-4" /> <span className="hidden sm:inline">Open calculator</span>

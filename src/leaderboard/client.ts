@@ -31,11 +31,14 @@ const onThisComputer = (url: string | undefined) => !url || /^https?:\/\/(localh
 // On a phone only a real hosted feed counts; one pointing at the player's own computer would never answer.
 export const API_BASE = isMobile ? (onThisComputer(BUILT_IN) ? undefined : BUILT_IN) : BUILT_IN || storedProxy();
 
+/** The page itself is open on this computer (a dev server). A published site cannot reach the helper that runs here, so it has no local sign-in. */
+export const onThisComputerPage = typeof location !== "undefined" && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+
 /** The feed is a hosted proxy, not the helper on the player's own computer. There each player signs in with their own Atlas Earth account. */
 export const isHosted = Boolean(API_BASE) && !onThisComputer(API_BASE);
 
 /** Whether this device can sign in to Atlas Earth for live data: a computer (through its helper), or any device when the feed is hosted. */
-export const canSignIn = !isMobile || isHosted;
+export const canSignIn = true;
 
 export const isLive = Boolean(API_BASE);
 
