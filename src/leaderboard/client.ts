@@ -37,11 +37,29 @@ export const API_BASE = isMobile || SHARED ? (onThisComputer(BUILT_IN) ? undefin
 /** The page itself is open on this computer (a dev server). A published site cannot reach the helper that runs here, so it has no local sign-in. */
 export const onThisComputerPage = typeof location !== "undefined" && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 
+const OWNER_KEY = "ae-owner";
+
 /**
- * The site owner signs in from a page open on their own computer, through the helper (`npm run proxy`): that session is what
- * `npm run parcels:collect` uses to save parcels for everyone. It works on every local page, shared-session or not.
+ * Owner mode on the published site: visit /map/?owner=1 once in this browser to get Sign in / Sign out there, and ?owner=0 to hide
+ * them again. Visitors never see them (they have no helper), and the buttons only ever talk to the helper on this computer.
  */
-export const helperSignIn = onThisComputerPage && !isMobile;
+function ownerMode(): boolean {
+  if (typeof location === "undefined") return false;
+  try {
+    const asked = new URLSearchParams(location.search).get("owner");
+    if (asked === "1") localStorage.setItem(OWNER_KEY, "1");
+    else if (asked === "0") localStorage.removeItem(OWNER_KEY);
+    return localStorage.getItem(OWNER_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The site owner signs in through the helper (`npm run proxy`) from a page on their own computer, or from the published site
+ * in owner mode: that session is what `npm run parcels:collect` uses to save parcels for everyone. Never on a phone.
+ */
+export const helperSignIn = !isMobile && (onThisComputerPage || ownerMode());
 
 /** The feed is a hosted proxy, not the helper on the player's own computer. There each player signs in with their own Atlas Earth account. */
 export const isHosted = Boolean(API_BASE) && !onThisComputer(API_BASE);
