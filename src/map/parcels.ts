@@ -38,16 +38,48 @@ export function tilesInView(west: number, south: number, east: number, north: nu
   return out;
 }
 
-/** One tile's parcels as polygons, each carrying its rarity. */
+/** One owner as the collector saved them: the proxy's player answer. */
+export interface SavedPlayer {
+  name: string | null;
+  avatarUrl: string | null;
+  parcels: number | null;
+  rarities: { common: number; rare: number; epic: number; legendary: number } | null;
+  badges: number | null;
+  accrued: string | null;
+  at: number | null;
+}
+
+let players: Promise<Record<string, SavedPlayer>> | undefined;
+
+/** The saved owners, read once. Empty when none were collected. */
+export function loadPlayers(): Promise<Record<string, SavedPlayer>> {
+  players ??= fetch(`${BASE}players.json`)
+    .then((response) => (response.ok ? (response.json() as Promise<Record<string, SavedPlayer>>) : {}))
+    .catch(() => ({}));
+  return players;
+}
+
+/** Which player owns each parcel of a tile, in file order, or null when the owners were not collected. */
+async function loadOwners(tx: number, ty: number): Promise<{ p: string[]; o: number[] } | null> {
+  try {
+    const response = await fetch(`${BASE}${tx}_${ty}.json`);
+    return response.ok ? ((await response.json()) as { p: string[]; o: number[] }) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** One tile's parcels as polygons, each carrying its rarity and, when collected, its owner's id. */
 export async function loadTile(tx: number, ty: number): Promise<Feature<Polygon>[]> {
-  const response = await fetch(`${BASE}${tx}_${ty}.bin`);
+  const [response, owners] = await Promise.all([fetch(`${BASE}${tx}_${ty}.bin`), loadOwners(tx, ty)]);
   if (!response.ok) return [];
   const bytes = new Uint8Array(await response.arrayBuffer());
   const features: Feature<Polygon>[] = [];
   for (let i = 0; i + 2 < bytes.length; i += 3) {
     const x = tx * 256 + bytes[i];
     const y = ty * 256 + bytes[i + 1];
-    features.push({ type: "Feature", properties: { rarity: bytes[i + 2], x, y }, geometry: { type: "Polygon", coordinates: [parcelRing({ x, y })] } });
+    const owner = owners && owners.o.length === bytes.length / 3 ? (owners.p[owners.o[i / 3]] ?? "") : "";
+    features.push({ type: "Feature", properties: { rarity: bytes[i + 2], x, y, owner }, geometry: { type: "Polygon", coordinates: [parcelRing({ x, y })] } });
   }
   return features;
 }

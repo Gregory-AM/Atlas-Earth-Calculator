@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PARCELS } from "../config/game";
 import { sharedSession } from "../leaderboard/client";
 import { GRID_MIN_ZOOM, LOCATED_ZOOM, MAX_ZOOM, MIN_ZOOM, playerUrl, TILE_ZOOM, WORLD, saveView, savedView, tilesAvailable, tileTemplate, viewFromUrl } from "../map/client";
-import { DATA_ZOOM, EMPTY_PARCELS, loadCoverage, loadTile, tilesInView, type Coverage } from "../map/parcels";
+import { DATA_ZOOM, EMPTY_PARCELS, loadCoverage, loadPlayers, loadTile, tilesInView, type Coverage, type SavedPlayer } from "../map/parcels";
 import { gridLines, parcelAt, parcelCenter, parcelRing } from "../map/grid";
 import { savePlayerLoad } from "../storage/player";
 import { MapTopBar } from "./map-chrome";
@@ -144,14 +144,13 @@ function useOwner(id: string | null) {
   useEffect(() => {
     setFound(null);
     setFailed(false);
-    if (!id || !tilesAvailable) return;
+    if (!id) return;
     const controller = new AbortController();
-    fetch(playerUrl(id), { signal: controller.signal, credentials: "include" })
-      .then((response) =>
-        response.ok
-          ? (response.json() as Promise<{ name: string | null; avatarUrl: string | null; parcels: number | null; rarities: Rarities | null; badges: number | null; accrued: string | null; at: number | null }>)
-          : Promise.reject(new Error(String(response.status))),
-      )
+    // Live: ask the proxy. Otherwise read the owners saved with the parcels (see scripts/collect-parcels.ts).
+    (tilesAvailable
+      ? fetch(playerUrl(id), { signal: controller.signal, credentials: "include" }).then((response) => (response.ok ? (response.json() as Promise<SavedPlayer>) : Promise.reject(new Error(String(response.status)))))
+      : loadPlayers().then((all) => all[id.toLowerCase()] ?? Promise.reject(new Error("unknown")))
+    )
       .then((data) => {
         setFound({
           name: data.name,
@@ -583,7 +582,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
             </button>
           </div>
           <dl className="divide-y divide-line border-t border-line px-3.5">
-            {tilesAvailable && rarity ? <OwnerRows id={picked.owner} owner={owner} /> : null}
+            {(tilesAvailable || picked.owner) && rarity ? <OwnerRows id={picked.owner} owner={owner} /> : null}
             <div className="flex items-baseline justify-between gap-3 py-2.5">
               <dt className="font-mono text-[9px] uppercase tracking-[0.14em] text-subtle">Grid</dt>
               <dd className="font-mono text-[11.5px] text-fg tabular">

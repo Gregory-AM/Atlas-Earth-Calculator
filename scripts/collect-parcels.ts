@@ -11,6 +11,8 @@
  * (x and y inside the tile, then rarity 0–3), with no owners. Run `npm run build` and deploy afterwards.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { handleMapPlayer } from "../server/map-proxy";
+import type { Env } from "../server/http";
 import { DATA_ZOOM, tilesInView } from "../src/map/parcels";
 
 const API = "https://app.atlasearth.com/api";
@@ -150,6 +152,26 @@ export function encodeTile(tx: number, ty: number, parcels: Record<string, Value
   return Uint8Array.from(bytes);
 }
 
+/** The parcel's owner, in the same order as encodeTile's parcels: `p` lists the player ids, `o` gives each parcel's index into it (-1: no owner). */
+export function encodeOwners(tx: number, ty: number, parcels: Record<string, Value>[]): { p: string[]; o: number[] } {
+  const ids: string[] = [];
+  const o: number[] = [];
+  for (const q of parcels) {
+    const x = Number(q.x) - tx * TILE_PARCELS;
+    const y = Number(q.y) - ty * TILE_PARCELS;
+    if (x < 0 || y < 0 || x >= TILE_PARCELS || y >= TILE_PARCELS) continue;
+    const id = typeof q.owner === "string" ? q.owner.trim().toLowerCase() : "";
+    if (!id) {
+      o.push(-1);
+      continue;
+    }
+    let at = ids.indexOf(id);
+    if (at < 0) at = ids.push(id) - 1;
+    o.push(at);
+  }
+  return { p: ids, o };
+}
+
 function savedCookie(): string {
   try {
     const line = readFileSync(".env.proxy.local", "utf8").split(/\r?\n/).find((l) => l.startsWith("ATLAS_COOKIE="));
@@ -201,6 +223,7 @@ async function main() {
 
   let saved = 0;
   let empty = 0;
+  const owners = new Set<string>();
   for (const { tx, ty } of wanted) {
     const response = await fetch(`${API}/places/tiles/${DATA_ZOOM}/${tx}/${ty}.mvt`, {
       headers: { "x-csrf": "1", accept: "application/vnd.mapbox-vector-tile", cookie },
@@ -222,15 +245,49 @@ async function main() {
       continue;
     }
     writeFileSync(`${OUT}/${tx}_${ty}.bin`, file);
+    const who = encodeOwners(tx, ty, parcels);
+    who.p.forEach((id) => owners.add(id));
+    writeFileSync(`${OUT}/${tx}_${ty}.json`, JSON.stringify(who));
     index.tiles[`${tx}_${ty}`] = file.length / 3;
     saved++;
     // Light on Atlas Earth's servers: one tile at a time with a short pause.
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
+  await savePlayers(owners, cookie);
   index.fetchedAt = new Date().toISOString();
   index.zoom = DATA_ZOOM;
   writeFileSync(`${OUT}/index.json`, JSON.stringify(index));
   console.log(`Saved ${saved} tile(s), ${empty} had no parcels. ${Object.keys(index.tiles).length} covered in all.`);
+}
+
+/** Each owner's public name and land, from the same lookup the live map uses, merged into players.json. */
+async function savePlayers(ids: Set<string>, cookie: string) {
+  let players: Record<string, unknown> = {};
+  try {
+    players = JSON.parse(readFileSync(`${OUT}/players.json`, "utf8"));
+  } catch {
+    // The first run: nothing saved yet.
+  }
+  const env = { ALLOWED_ORIGIN: "http://localhost", PUBLIC_BASE: "http://localhost", ATLAS_API_BASE: API, ATLAS_ME_PATH: "/players/me", ATLAS_COOKIE: cookie, LEADERBOARD_REQUIRES_LOGIN: "false" } as Env;
+  // Owners already saved are kept (names rarely change), so an interrupted run resumes where it stopped.
+  const todo = [...ids].filter((id) => !(id in players));
+  console.log(`Looking up ${todo.length} new owner(s) (${ids.size - todo.length} already saved)…`);
+  let done = 0;
+  const save = () => writeFileSync(`${OUT}/players.json`, JSON.stringify(players));
+  const worker = async () => {
+    for (let id = todo.pop(); id; id = todo.pop()) {
+      const reply = await handleMapPlayer(new Request(`http://localhost/map/players/${id}`), env);
+      if (reply.ok) players[id] = await reply.json();
+      done++;
+      if (done % 50 === 0) {
+        console.log(`  ${done} looked up`);
+        save();
+      }
+    }
+  };
+  // Four at a time: quick, but still gentle on Atlas Earth.
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  save();
 }
 
 // Only run when started directly, so the checks can import the readers.
