@@ -8,6 +8,7 @@ import type { Feature, FeatureCollection, Polygon } from "geojson";
 import { Check, Copy, ExternalLink, Grid3x3, Layers, LocateFixed, MapPin, Minus, Plus, X, ZoomIn } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PARCELS } from "../config/game";
+import { sharedSession } from "../leaderboard/client";
 import { GRID_MIN_ZOOM, LOCATED_ZOOM, MAX_ZOOM, MIN_ZOOM, TILE_ZOOM, WORLD, saveView, savedView, tilesAvailable, tileTemplate, viewFromUrl } from "../map/client";
 import { DATA_ZOOM, EMPTY_PARCELS, loadCoverage, loadTile, tilesInView, type Coverage } from "../map/parcels";
 import { gridLines, parcelAt, parcelCenter, parcelRing } from "../map/grid";
@@ -79,6 +80,7 @@ function makeStyle(dark: boolean): StyleSpecification {
 
 /** Says why live parcels failed, from the HTTP status the proxy (or the network) gave. */
 function failureReason(status: number | undefined): string {
+  if (sharedSession) return "Live parcels are paused for a moment. Please try again soon.";
   if (status === undefined || status === 0) return "The proxy can't be reached. Is `npm run proxy` running?";
   if (status === 503) return "The proxy has no Atlas Earth session yet.";
   if (status === 401) return "You are not signed in to Atlas Earth, or the session has expired.";
@@ -87,7 +89,7 @@ function failureReason(status: number | undefined): string {
 }
 
 /** Whether signing in again would fix a failure. */
-const needsSignIn = (status: number | undefined) => status === 503 || status === 401 || status === 403;
+const needsSignIn = (status: number | undefined) => !sharedSession && (status === 503 || status === 401 || status === 403);
 
 /** The rarities left switched on, as a layer filter (null shows everything). */
 function rarityFilter(active: number[]): FilterSpecification | null {

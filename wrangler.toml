@@ -10,8 +10,9 @@ ATLAS_ME_PATH = "/players/me"
 # The site's own address (no trailing slash). The proxy lives on the same site, under /api:
 ALLOWED_ORIGIN = "https://atlasearthcalc.gregoryam.com"
 PUBLIC_BASE = "https://atlasearthcalc.gregoryam.com/api"
-# Each player reads with their own Atlas Earth sign-in; nothing is shared. Needs the OAuth settings from Atlas Earth.
-LEADERBOARD_REQUIRES_LOGIN = "true"
+# "false": the site owner's Atlas Earth session (the ATLAS_COOKIE secret) serves every visitor, who do not sign in themselves.
+# Switch to "true" (and build the site with VITE_SHARED_SESSION unset) once Atlas Earth issues OAuth, so each player signs in as themselves.
+LEADERBOARD_REQUIRES_LOGIN = "false"
 OAUTH_AUTHORIZE_URL = ""
 OAUTH_TOKEN_URL = ""
 OAUTH_SCOPE = ""

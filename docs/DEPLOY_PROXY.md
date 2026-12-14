@@ -51,3 +51,18 @@ visitor, which expires and shows one account's data to everyone.
 
 The per-player map tiles and leaderboard have been tested only against a mock Atlas Earth. The sign-in redirect and token
 exchange have never run against the real service.
+
+## Shared session (what the live site uses until Atlas Earth issues OAuth)
+
+The live site reads Atlas Earth with the site owner's session, so visitors do not sign in. `wrangler.toml` has
+`LEADERBOARD_REQUIRES_LOGIN = "false"`, `.env.production` sets `VITE_LEADERBOARD_API` and `VITE_SHARED_SESSION=true`, and the
+session is the `ATLAS_COOKIE` secret on the Pages project.
+
+The session expires every few days. To refresh it:
+
+1. On your computer run `npm run proxy`, open the site on `http://localhost:…` and use **Sign in**: the helper opens Atlas Earth's
+   own sign-in in a browser window (password, phone PIN, Google, Facebook or Apple), reads the session, and saves it.
+2. `npm run pages:refresh` sends that session to Cloudflare as the secret (never printed) and redeploys.
+
+When the session runs out, the live site shows the saved leaderboard and a "live parcels are paused" note until it is refreshed.
+Switching to per-player OAuth later: set `LEADERBOARD_REQUIRES_LOGIN = "true"`, remove `VITE_SHARED_SESSION`, and remove the `ATLAS_COOKIE` secret.

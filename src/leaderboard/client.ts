@@ -37,6 +37,9 @@ export const onThisComputerPage = typeof location !== "undefined" && /^(localhos
 /** The feed is a hosted proxy, not the helper on the player's own computer. There each player signs in with their own Atlas Earth account. */
 export const isHosted = Boolean(API_BASE) && !onThisComputer(API_BASE);
 
+/** The hosted feed reads with the site owner's own session, so visitors do not sign in (build flag VITE_SHARED_SESSION=true). */
+export const sharedSession = isHosted && import.meta.env.VITE_SHARED_SESSION === "true";
+
 /** Whether this device can sign in to Atlas Earth for live data: a computer (through its helper), or any device when the feed is hosted. */
 export const canSignIn = true;
 
@@ -90,6 +93,8 @@ export async function loadLeaderboard(scope: LeaderboardScope, place: Leaderboar
     cache: "no-store",
     headers: { accept: "application/json" },
   });
+  // A shared session that ran out (or is not set yet): show the saved board instead of asking visitors to sign in, which they cannot.
+  if (sharedSession && (response.status === 401 || response.status === 503 || response.status >= 500)) return snapshotLeaderboard(scope, place, page);
   if (response.status === 401) {
     const body = (await response.json().catch(() => null)) as { error?: string } | null;
     throw body?.error === "expired" ? new SessionExpiredError() : new NotConnectedError();

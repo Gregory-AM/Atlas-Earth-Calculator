@@ -4,7 +4,7 @@
  * phone, Google, Facebook or Apple); the helper picks the session up from that window, checks it with Atlas Earth,
  * keeps it, and closes the window. A small note at the bottom of the page says how it is going.
  */
-import { LoaderCircle, LogIn, X } from "lucide-react";
+import { Info, LoaderCircle, LogIn, X } from "lucide-react";
 import { useEffect, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { proxyAnswers, signInProgress, startSignIn, type SignInState } from "../leaderboard/auth";
@@ -25,7 +25,7 @@ const PROBLEMS: Partial<Record<SignInState, string>> = {
 };
 
 /** What the page shows about the sign-in window. One flow for the whole page, however many Sign in buttons there are. */
-type Flow = { kind: "idle" } | { kind: "waiting" } | { kind: "problem"; text: string };
+type Flow = { kind: "idle" } | { kind: "waiting" } | { kind: "problem"; text: string } | { kind: "info"; text: string };
 
 let flow: Flow = { kind: "idle" };
 const listeners = new Set<() => void>();
@@ -65,7 +65,7 @@ function apply(next: { state: SignInState; detail: string }) {
 async function signIn() {
   // A published site with no sign-in server behind it, or any phone without one: the helper on the player's own computer is out of reach.
   if (!isHosted && (isMobile || !onThisComputerPage)) {
-    set({ kind: "problem", text: "Sign-in isn't switched on for this site yet: it needs approval from Atlas Earth. The saved leaderboard and parcels are still here." });
+    set({ kind: "info", text: "Sign-in is coming soon. Atlas Earth still has to approve it for this site. Until then you're seeing the saved leaderboard and parcels." });
     return;
   }
   // A hosted proxy signs each player in with their own Atlas Earth account: off to Atlas Earth, and back here signed in.
@@ -103,7 +103,7 @@ export function SignInNote() {
   if (current.kind === "idle") return null;
   return createPortal(
     <div role={current.kind === "problem" ? "alert" : "status"} className="map-glass fixed bottom-[6rem] left-1/2 sm:bottom-16 z-[100] flex w-[min(92vw,460px)] -translate-x-1/2 items-start gap-3 px-4 py-3 text-[12.5px] leading-relaxed text-fg animate-fade-in">
-      {current.kind === "waiting" ? <LoaderCircle className="mt-0.5 size-4 shrink-0 animate-spin text-muted" /> : <LogIn className="mt-0.5 size-4 shrink-0 text-gold" />}
+      {current.kind === "waiting" ? <LoaderCircle className="mt-0.5 size-4 shrink-0 animate-spin text-muted" /> : current.kind === "info" ? <Info className="mt-0.5 size-4 shrink-0 text-muted" /> : <LogIn className="mt-0.5 size-4 shrink-0 text-gold" />}
       <p className="min-w-0 flex-1">{current.kind === "waiting" ? "Sign in on Atlas Earth in the window that just opened. Password, phone PIN, Google, Facebook or Apple all work. This page carries on by itself." : current.text}</p>
       <button
         type="button"
