@@ -346,6 +346,33 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
     // A failure that signing in cannot fix is retried on its own, backing off from 3s to 30s.
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let attempts = 0;
+    let cancelled = false;
+    // While paused the live layers are hidden, so MapLibre asks for no live tiles at all. A probe of the tile under
+    // the map's centre is therefore what notices the session is back; then the live layers return and load for real.
+    const scheduleRetry = () => {
+      retryTimer = setTimeout(async () => {
+        retryTimer = undefined;
+        attempts += 1;
+        const { lat, lng } = map.getCenter();
+        const n = 2 ** TILE_ZOOM;
+        const x = Math.min(n - 1, Math.max(0, Math.floor(((lng + 180) / 360) * n)));
+        const rad = (lat * Math.PI) / 180;
+        const y = Math.min(n - 1, Math.max(0, Math.floor(((1 - Math.asinh(Math.tan(rad)) / Math.PI) / 2) * n)));
+        const url = tileTemplate().replace("{z}", String(TILE_ZOOM)).replace("{x}", String(x)).replace("{y}", String(y));
+        let ok = false;
+        try {
+          ok = (await fetch(url, { cache: "no-store" })).ok;
+        } catch {
+          ok = false;
+        }
+        if (cancelled) return;
+        if (ok) {
+          attempts = 0;
+          setFailed(null);
+          (map.getSource("parcels") as unknown as { reload?: () => void } | undefined)?.reload?.();
+        } else scheduleRetry();
+      }, Math.min(3000 * 2 ** attempts, 30_000));
+    };
     if (tilesAvailable) {
       map.on("error", (event) => {
         if ((event as { sourceId?: string }).sourceId !== "parcels") return;
@@ -353,11 +380,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
         const signIn = needsSignIn(status);
         setFailed({ text: failureReason(status), signIn });
         if (signIn || retryTimer) return;
-        retryTimer = setTimeout(() => {
-          retryTimer = undefined;
-          attempts += 1;
-          (map.getSource("parcels") as unknown as { reload?: () => void } | undefined)?.reload?.();
-        }, Math.min(3000 * 2 ** attempts, 30_000));
+        scheduleRetry();
       });
       // Only a tile that really arrived clears the failure: a source with every tile errored also counts as "loaded".
       map.on("sourcedata", (event: MapSourceDataEvent) => {
@@ -456,6 +479,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
 
     return () => {
       cancelAnimationFrame(frame);
+      cancelled = true;
       clearTimeout(retryTimer);
       me.remove();
       map.remove();
