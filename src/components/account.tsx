@@ -2,7 +2,7 @@
 import { ChevronDown, LogOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { disconnect, forgetCookie, loadMe } from "../leaderboard/auth";
-import { API_BASE, canSignIn, helperSignIn, proxyChosenByPlayer, setLocalProxy, sharedSession } from "../leaderboard/client";
+import { API_BASE, canSignIn, helperSignIn, isHosted, proxyChosenByPlayer, setLocalProxy, sharedSession } from "../leaderboard/client";
 import type { PlayerStats } from "../leaderboard/types";
 import { useCredentialStatus } from "./use-credential-status";
 import { SignInButton } from "./sign-in";
@@ -18,13 +18,14 @@ export function AccountButton() {
   const box = useRef<HTMLDivElement>(null);
   // Hosted proxy: each player signs in as themselves, so ask who that is (null: nobody yet).
   const [me, setMe] = useState<PlayerStats | null | undefined>(undefined);
+  const visitor = status !== null && status !== "unreachable" && status.visitor === true;
   const perPlayer = status !== null && status !== "unreachable" && status.mode === "login";
   useEffect(() => {
-    if (!perPlayer) return;
+    if (!perPlayer || visitor) return;
     const controller = new AbortController();
     loadMe(controller.signal).then(setMe, () => setMe(null));
     return () => controller.abort();
-  }, [perPlayer]);
+  }, [perPlayer, visitor]);
 
   useEffect(() => {
     if (!open) return;
@@ -44,18 +45,21 @@ export function AccountButton() {
   // No helper connected: signing in starts with connecting to it.
   if (!API_BASE && !helperSignIn) return <SignInButton label="Sign in" shrink className={cx(quiet, "pointer-events-auto")} />;
   if (status === null) return <span className={cx(base, "pointer-events-none text-subtle")} aria-hidden>…</span>;
-  if (perPlayer && me === undefined) return <span className={cx(base, "pointer-events-none text-subtle")} aria-hidden>…</span>;
-  if (perPlayer && me === null) return <SignInButton label="Sign in" shrink className={cx(quiet, "pointer-events-auto")} />;
+  if (status === "unreachable") return <SignInButton label="Sign in" shrink className={cx(quiet, "pointer-events-auto")} />;
+  if (perPlayer && !visitor && me === undefined) return <span className={cx(base, "pointer-events-none text-subtle")} aria-hidden>…</span>;
 
-  const signedIn = perPlayer || (status !== "unreachable" && status.kind !== "none" && status.state !== "expired");
+  // On a hosted site only the visitor's own session (or a connected account) counts. On the owner's own computer the
+  // helper's session counts, which is what saves parcels for the site.
+  const ownsServerSession = !isHosted && status.kind !== "none" && status.state !== "expired";
+  const signedIn = status.visitor === true || (perPlayer ? Boolean(me) : ownsServerSession);
   if (!signedIn) {
-    const expired = status !== "unreachable" && status.state === "expired";
+    const expired = !isHosted && status.state === "expired";
     return <SignInButton label={expired ? "Session expired" : "Sign in"} shrink className={cx(quiet, "pointer-events-auto", expired && "text-warn")} />;
   }
 
   const signOut = async () => {
     setLeaving(true);
-    await (perPlayer ? disconnect() : forgetCookie());
+    await (status.visitor === true || !perPlayer ? forgetCookie() : disconnect());
     if (proxyChosenByPlayer) setLocalProxy(false); // back to the site's own feed
     location.reload();
   };
@@ -69,7 +73,13 @@ export function AccountButton() {
       </button>
       {open ? (
         <div role="menu" className="map-glass absolute right-0 top-full z-50 mt-2 w-[230px] p-2 animate-fade-in">
-          <p className="px-2.5 pb-2 pt-1.5 text-[12px] leading-relaxed text-muted">{sharedSession ? "Signed in to Atlas Earth on this computer. npm run parcels:collect uses this session." : "Signed in to Atlas Earth. Live parcels and leaderboards use your session."}</p>
+          <p className="px-2.5 pb-2 pt-1.5 text-[12px] leading-relaxed text-muted">
+            {sharedSession
+              ? "Signed in to Atlas Earth on this computer. npm run parcels:collect uses this session."
+              : status.visitor === true
+                ? "Signed in with your own Atlas Earth account. The live map and leaderboards use it, and nobody else sees it."
+                : "Signed in to Atlas Earth. Live parcels and leaderboards use your session."}
+          </p>
           <button type="button" role="menuitem" onClick={signOut} disabled={leaving} className="flex h-9 w-full items-center gap-2 rounded-[6px] px-2.5 text-[13px] font-medium text-fg hover:bg-elevated disabled:opacity-50">
             <LogOut className="size-4 text-muted" /> {leaving ? "Signing out…" : "Sign out"}
           </button>

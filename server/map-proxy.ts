@@ -12,6 +12,7 @@
 import { atlasGet, serverAuth, type AtlasAuth } from "./atlas";
 import { binary, json, type Env } from "./http";
 import { sessionToken } from "./auth";
+import { visitorCookie } from "./visitor";
 
 const CACHE_SECONDS = 60;
 const MAX_CACHED = 512;
@@ -41,16 +42,20 @@ interface PlayerPlaces {
   titles?: Record<string, unknown[]>;
 }
 
-/** The Atlas Earth credential for this request: the visitor's own when the proxy asks each player to sign in. */
-type Gate = { auth: AtlasAuth; cookie: string | null } | { error: Response };
+/** The Atlas Earth credential for this request, and whether the answer belongs to that one visitor only. */
+type Gate = { auth: AtlasAuth; cookie: string | null; own: boolean } | { error: Response };
 
 async function authFor(request: Request, env: Env): Promise<Gate> {
+  // A visitor who signed in reads the game with their own account: live parcels anywhere, and nothing shared.
+  const visitor = await visitorCookie(request, env);
+  if (visitor) return { auth: { cookie: visitor }, cookie: null, own: true };
+
   const perPlayer = env.LEADERBOARD_REQUIRES_LOGIN === "true";
   const session = perPlayer ? await sessionToken(request, env) : null;
-  if (perPlayer && !session) return { error: json(env, { error: "not connected" }, 401, { "cache-control": "no-store" }) };
+  if (perPlayer && !session) return { error: json(env, { error: "not connected" }, 401, { "cache-control": "private, no-store", vary: "cookie" }) };
   const auth = session ? { token: session.token } : serverAuth(env);
   if (!auth) return { error: json(env, { error: "no Atlas Earth credentials" }, 503, FAILURE_HEADERS) };
-  return { auth, cookie: session?.cookie ?? null };
+  return { auth, cookie: session?.cookie ?? null, own: Boolean(session) };
 }
 
 export async function handleMapTile(request: Request, env: Env): Promise<Response> {
@@ -67,22 +72,24 @@ export async function handleMapTile(request: Request, env: Env): Promise<Respons
 
   const gate = await authFor(request, env);
   if ("error" in gate) return gate.error;
-  const { auth, cookie } = gate;
+  const { auth, cookie, own } = gate;
+  // A tile read with a visitor's own account is for that browser only; a shared one may sit in a cache for a minute.
+  const store = own ? "private" : "public";
 
   const key = `${z}/${x}/${y}`;
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_SECONDS * 1000) return binary(env, hit.body, hit.type, 200, { "cache-control": `public, max-age=${CACHE_SECONDS}` });
+  if (hit && Date.now() - hit.at < CACHE_SECONDS * 1000) return binary(env, hit.body, hit.type, 200, { "cache-control": `${store}, max-age=${CACHE_SECONDS}`, ...(own ? { vary: "cookie" } : {}) });
 
   const upstream = await atlasGet(env, `/places/tiles/${z}/${x}/${y}.mvt`, auth, TILE_TYPE);
   // Outside a covered area Atlas Earth answers 204 (no parcels) or 404.
-  if (upstream.status === 204 || upstream.status === 404) return binary(env, null, TILE_TYPE, 204, { "cache-control": `public, max-age=${CACHE_SECONDS}` });
+  if (upstream.status === 204 || upstream.status === 404) return binary(env, null, TILE_TYPE, 204, { "cache-control": `${store}, max-age=${CACHE_SECONDS}`, ...(own ? { vary: "cookie" } : {}) });
   if (!upstream.ok) return json(env, { error: "upstream", status: upstream.status }, upstream.status === 401 || upstream.status === 403 ? upstream.status : 502, FAILURE_HEADERS);
 
   const body = await upstream.arrayBuffer();
   const type = upstream.headers.get("content-type") ?? TILE_TYPE;
   if (cache.size >= MAX_CACHED) cache.delete(cache.keys().next().value as string);
   cache.set(key, { at: Date.now(), body, type });
-  const response = binary(env, body, type, 200, { "cache-control": `public, max-age=${CACHE_SECONDS}` });
+  const response = binary(env, body, type, 200, { "cache-control": `${store}, max-age=${CACHE_SECONDS}`, ...(own ? { vary: "cookie" } : {}) });
   if (cookie) response.headers.append("set-cookie", cookie);
   return response;
 }
@@ -97,10 +104,10 @@ export async function handleMapPlayer(request: Request, env: Env): Promise<Respo
 
   const gate = await authFor(request, env);
   if ("error" in gate) return gate.error;
-  const { auth, cookie } = gate;
+  const { auth, cookie, own } = gate;
 
   const hit = names.get(id);
-  if (hit && Date.now() - hit.at < NAME_SECONDS * 1000) return json(env, hit.body, 200, { "cache-control": `public, max-age=${NAME_SECONDS}` });
+  if (hit && Date.now() - hit.at < NAME_SECONDS * 1000) return json(env, hit.body, 200, { "cache-control": `${own ? "private" : "public"}, max-age=${NAME_SECONDS}`, ...(own ? { vary: "cookie" } : {}) });
 
   // The name comes from the public profile, the land from the player's places and the rent from their rent record.
   // Each can fail on its own.
@@ -133,7 +140,7 @@ export async function handleMapPlayer(request: Request, env: Env): Promise<Respo
   });
   if (names.size >= MAX_NAMES) names.delete(names.keys().next().value as string);
   names.set(id, { at: Date.now(), body });
-  const response = json(env, body, 200, { "cache-control": `public, max-age=${NAME_SECONDS}` });
+  const response = json(env, body, 200, { "cache-control": `${own ? "private" : "public"}, max-age=${NAME_SECONDS}`, ...(own ? { vary: "cookie" } : {}) });
   if (cookie) response.headers.append("set-cookie", cookie);
   return response;
 }

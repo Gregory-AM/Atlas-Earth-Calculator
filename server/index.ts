@@ -10,6 +10,7 @@ import { handleCallback, handleLogin, handleLogout, handleMe } from "./auth";
 import { corsHeaders, json, type Env } from "./http";
 import { handleLeaderboard } from "./leaderboard-proxy";
 import { handleMapPlayer, handleMapTile } from "./map-proxy";
+import { visitorCookie } from "./visitor";
 
 export async function handle(request: Request, env: Env): Promise<Response> {
   const { pathname } = new URL(request.url);
@@ -20,7 +21,8 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   if (pathname === "/auth/status") {
     const kind = credentialKind(env);
     const state = kind === "none" ? "missing" : credentialHealth.state;
-    return json(env, { mode: env.LEADERBOARD_REQUIRES_LOGIN === "true" ? "login" : "server", kind, state, checkedAt: credentialHealth.at ? new Date(credentialHealth.at).toISOString() : null }, 200, { "cache-control": "no-store" });
+    const visitor = Boolean(await visitorCookie(request, env));
+    return json(env, { mode: env.LEADERBOARD_REQUIRES_LOGIN === "true" ? "login" : "server", kind, state, visitor, checkedAt: credentialHealth.at ? new Date(credentialHealth.at).toISOString() : null }, 200, { "cache-control": "private, no-store", vary: "cookie" });
   }
   if (pathname === "/auth/cookie" || pathname === "/auth/cookie/clear") return handleCookie(request, env);
   if (pathname === "/auth/login") return handleLogin(request, env);

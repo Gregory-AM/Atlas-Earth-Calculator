@@ -18,6 +18,7 @@ import type { LeaderboardEntry, LeaderboardPage, LeaderboardScope } from "../src
 import { atlasGet, serverAuth, type AtlasAuth } from "./atlas";
 import { sessionToken } from "./auth";
 import { json, type Env } from "./http";
+import { visitorCookie } from "./visitor";
 
 const CACHE_SECONDS = 60;
 const PAGE_SIZE = 25;
@@ -90,10 +91,12 @@ export async function handleLeaderboard(request: Request, env: Env): Promise<Res
   const path = scope ? upstreamPath(scope, slugs, page) : null;
   if (!scope || !path) return json(env, { error: "not found" }, 404);
 
-  const perPlayer = env.LEADERBOARD_REQUIRES_LOGIN === "true";
-  const session = perPlayer ? await sessionToken(request, env) : null;
-  if (perPlayer && !session) return json(env, { error: "not connected" }, 401, { "cache-control": "no-store" });
-  const auth: AtlasAuth = session ? { token: session.token } : serverAuth(env);
+  // A visitor who signed in reads the board with their own account: nothing shared, nothing cached.
+  const visitor = await visitorCookie(request, env);
+  const perPlayer = Boolean(visitor) || env.LEADERBOARD_REQUIRES_LOGIN === "true";
+  const session = !visitor && env.LEADERBOARD_REQUIRES_LOGIN === "true" ? await sessionToken(request, env) : null;
+  if (perPlayer && !visitor && !session) return json(env, { error: "not connected" }, 401, { "cache-control": "private, no-store", vary: "cookie" });
+  const auth: AtlasAuth = visitor ? { cookie: visitor } : session ? { token: session.token } : serverAuth(env);
   if (!auth) return json(env, { error: "no Atlas Earth credentials" }, 503, { "cache-control": "no-store" });
 
   const key = `${scope}/${slugs.join("/")}/${page}`;
@@ -131,7 +134,7 @@ export async function handleLeaderboard(request: Request, env: Env): Promise<Res
   };
   const text = JSON.stringify(body);
   if (!perPlayer) cache.set(key, { at: Date.now(), body: text });
-  const response = json(env, text, 200, { "cache-control": perPlayer ? "private, no-store" : `public, max-age=${CACHE_SECONDS}` });
+  const response = json(env, text, 200, { "cache-control": perPlayer ? "private, no-store" : `public, max-age=${CACHE_SECONDS}`, ...(perPlayer ? { vary: "cookie" } : {}) });
   if (session?.cookie) response.headers.append("set-cookie", session.cookie);
   return response;
 }

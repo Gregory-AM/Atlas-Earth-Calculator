@@ -1,14 +1,26 @@
-# Deploying the proxy so phones can sign in
+# Deploying the proxy so every visitor can sign in
 
-Phones can't reach the helper on your computer, so mobile sign-in needs the proxy (`server/`) hosted online and Atlas Earth's
-OAuth. Until then phones use the saved snapshots. Read "Going live" in ARCHITECTURE.md alongside this.
+The proxy (`server/`) runs on the site itself, under `/api`. Atlas Earth has no OAuth for other sites, so a visitor signs in
+on Atlas Earth's own page and gives this site their session. The proxy checks that session with Atlas Earth, then seals it
+into a cookie on that visitor's browser only (`server/visitor.ts`). Each visitor then reads the map and the board with
+their own account, so parcels show anywhere in the world and nothing is shared between visitors.
 
-## Before you start
+Read "Going live" in ARCHITECTURE.md alongside this.
+
+## What the live site is set to
+
+- `wrangler.toml`: `LEADERBOARD_REQUIRES_LOGIN = "false"`, so the owner's Atlas Earth session serves every visitor and
+  nobody signs in. `VISITOR_SIGN_IN = "true"` is kept, but the site never shows a sign-in button.
+- `.env.production`: `VITE_LEADERBOARD_API` and `VITE_SHARED_SESSION=true`.
+- The `ATLAS_COOKIE` secret holds the owner's session. Without it, the map shows only the saved parcels.
+- The session is the one thing to keep alive: see "Refreshing the owner's session" below.
+
+## For per-player OAuth (not available yet)
 
 - [ ] Atlas Earth has sent you an OAuth client id and secret, the authorize and token URLs and the scope
       (see `ATLAS_EARTH_OAUTH_REQUEST.md`).
-- [ ] You know whether their access token works against `/api` (bearer) or not. If it does not, per-player sign-in cannot
-      work and the deploy below is pointless; ask them what the supported way is.
+- [ ] You know whether their access token works against `/api` (bearer) or not. If it does not, the OAuth path cannot
+      work; the visitor sign-in above is the way in until they answer.
 - [ ] The site is on Cloudflare Pages, so the proxy and the site share one address.
 
 ## Deploy on Cloudflare Pages (the files are ready: `functions/api/[[path]].ts`, `wrangler.toml`)
@@ -40,38 +52,50 @@ visitor, which expires and shows one account's data to everyone.
 
 ## Check it works (use a phone on mobile data, not your home Wi-Fi)
 
-- [ ] The map opens and shows the **Sign in** button (it is hidden on phones when no hosted feed is set).
-- [ ] Tapping it goes to Atlas Earth's page; signing in with the PIN and with Google/Facebook/Apple both return to `/map/`.
-- [ ] The navbar shows your name; the leaderboard and parcels are live; Sign out returns to the snapshots.
-- [ ] `GET https://yoursite.com/api/auth/status` says `"mode":"login"`.
-- [ ] Opening the site in a private window shows a signed-out state (nothing shared between visitors).
+- [ ] The map opens and shows the **Sign in** button.
+- [ ] It opens the sign-in dialog. After a session is connected, the navbar says **Signed in** and the map shows live parcels.
+- [ ] Sign out removes the session and the Sign in button returns.
+- [ ] `GET https://yoursite.com/api/auth/status` says `"mode":"login"` and `"visitor":false` in a private window.
 - [ ] The tile and leaderboard calls from a signed-out visitor answer 401, not data.
+- [ ] Two visitors signed in at the same time do not see each other's session: look at `/api/auth/status` in each.
+
+A phone has no browser developer tools, so the dialog's steps do not work there. Phones still get the saved parcels.
 
 ## Not yet verified
 
-The per-player map tiles and leaderboard have been tested only against a mock Atlas Earth. The sign-in redirect and token
-exchange have never run against the real service.
+The visitor sign-in and the per-player tiles and leaderboard have been tested only against a mock Atlas Earth. The real
+Atlas Earth session has not been pasted into the deployed site from this project.
 
-## Shared session (what the live site uses until Atlas Earth issues OAuth)
+## How a visitor could sign in (not used by the live site)
 
-The live site reads Atlas Earth with the site owner's session, so visitors do not sign in. `wrangler.toml` has
-`LEADERBOARD_REQUIRES_LOGIN = "false"`, `.env.production` sets `VITE_LEADERBOARD_API` and `VITE_SHARED_SESSION=true`, and the
-session is the `ATLAS_COOKIE` secret on the Pages project.
+The code is there for later, but the live site is shared, so it shows no sign-in button. If you switch to per-visitor
+sign-in (`LEADERBOARD_REQUIRES_LOGIN = "true"` and build with `VITE_SHARED_SESSION=false`):
 
-The session expires every few days. To refresh it:
+1. The visitor opens `app.atlasearth.com` and signs in there (phone PIN, Google, Facebook or Apple).
+2. With the browser's Network tab open, they copy the whole `Cookie` value of an `/api` request.
+3. They paste it into **Sign in** on this site. The proxy checks it with Atlas Earth before keeping it.
+4. The proxy seals it into `ae_atlas` on that browser (HttpOnly, Secure, 30 days). The page's scripts cannot read it.
+5. The map and the board read Atlas Earth with it. **Sign out** deletes it.
+
+A popout cannot do this on its own: the browser keeps Atlas Earth's cookie on its own domain, so another site cannot read it.
+Only Atlas Earth can change that, by offering OAuth (see `ATLAS_EARTH_OAUTH_REQUEST.md`).
+
+## Refreshing the owner's session
+
+The live site reads Atlas Earth with the owner's session. Atlas Earth stops accepting it after a few days, and then the
+map shows the saved parcels with a "paused" note. To refresh it:
 
 1. On your computer run `npm run proxy`, open the site on `http://localhost:…` and use **Sign in**: the helper opens Atlas Earth's
-   own sign-in in a browser window (password, phone PIN, Google, Facebook or Apple), reads the session, and saves it.
+   own sign-in in a browser window, reads the session, and saves it.
 2. `npm run pages:refresh` sends that session to Cloudflare as the secret (never printed) and redeploys.
 
-When the session runs out, the live site shows the saved leaderboard and a "live parcels are paused" note until it is refreshed.
-Switching to per-player OAuth later: set `LEADERBOARD_REQUIRES_LOGIN = "true"`, remove `VITE_SHARED_SESSION`, and remove the `ATLAS_COOKIE` secret.
+Switching to per-player OAuth later: set `LEADERBOARD_REQUIRES_LOGIN = "true"`, build with `VITE_SHARED_SESSION=false`, and
+remove the `ATLAS_COOKIE` secret.
 
-## Saved parcels (what the live map shows)
+## Saved parcels (the backup for a signed-out visitor)
 
-A shared-session site (`VITE_SHARED_SESSION=true`) draws parcels from static files in `public/parcels/`, not from live tiles, so
-the map works for everyone even when the owner's session has expired. Collect or refresh them on your computer, with the session
-saved by `npm run proxy` + Sign in:
+A visitor who is not signed in sees the static files in `public/parcels/` instead of live tiles, with a **Sign in** button.
+Collect or refresh them on your computer, with the session saved by `npm run proxy` + Sign in:
 
     npm run parcels:collect                           refresh every tile already saved
     npm run parcels:collect -- --around 32.78,-96.8   add the area around a point (--radius N tiles, default 2)

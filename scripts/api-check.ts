@@ -47,11 +47,12 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const headers = new Headers(init?.headers);
   calls.push({ url, csrf: headers.get("x-csrf"), auth: headers.get("authorization") });
   if (headers.get("x-csrf") !== "1") return new Response("", { status: 403 });
-  if (headers.get("cookie") === "session=good-cookie-value-123" && url.endsWith("/places/globalleaderboard/1")) return Response.json({ id: "p1" });
   // Cookies from a half-finished sign-in: Atlas Earth redirects to its login page, which answers 200 HTML.
   if (headers.get("cookie") === "nonce=mid-login-cookie-value-1" && url.endsWith("/places/globalleaderboard/1")) return new Response(null, { status: 302, headers: { location: "https://identity.atlas.test/authorize" } });
   if (headers.get("cookie") === "html=login-page-cookie-value-1" && url.endsWith("/places/globalleaderboard/1")) return new Response("<!DOCTYPE html><html></html>", { status: 200, headers: { "content-type": "text/html" } });
-  if (headers.get("authorization") !== "Bearer server-key" && url.includes("atlas.test")) return new Response("", { status: 401 });
+  // A signed-in player's own session reads anything; without one, only the server key works.
+  const signedIn = headers.get("cookie") === "session=good-cookie-value-123";
+  if (!signedIn && headers.get("authorization") !== "Bearer server-key" && url.includes("atlas.test")) return new Response("", { status: 401 });
 
   if (url === "https://atlas.test/api/places/globalleaderboard/1") return Response.json([{ rank: 1, playerId: "p1", parcelCount: 900, lastPurchaseAt: "2026-12-14T00:00:00Z" }, { rank: 2, playerId: "p2", parcelCount: 800 }]);
   if (url === "https://atlas.test/api/places/globalleaderboard/20") return new Response(null, { status: 204 });
@@ -160,6 +161,22 @@ check("the answer never echoes the cookie", !(await accepted.text()).includes("g
 check("afterwards the proxy has a credential", ((await (await call("/auth/status", local)).json()) as { kind: string; state: string }).kind === "cookie");
 await paste("", local, local.ALLOWED_ORIGIN, "/auth/cookie/clear");
 check("forgetting the cookie clears it", saved[1] === "" && ((await (await call("/auth/status", local)).json()) as { kind: string }).kind === "none");
+
+// A hosted site takes each visitor's own session, and keeps it on that visitor's browser only (server/visitor.ts).
+const hosted: Env = { ...noKey, VISITOR_SIGN_IN: "true", LEADERBOARD_REQUIRES_LOGIN: "true" };
+const hostedPaste = (cookie: string) =>
+  handle(new Request("https://api.site.test/auth/cookie", { method: "POST", headers: { "content-type": "application/json", origin: hosted.ALLOWED_ORIGIN }, body: JSON.stringify({ cookie }) }), hosted);
+const member = await hostedPaste("session=good-cookie-value-123");
+const jar = (member.headers.get("set-cookie") ?? "").split(";")[0];
+const asVisitor = (path: string) => handle(new Request(`https://api.site.test${path}`, { headers: { cookie: jar } }), hosted);
+check("a hosted site takes a visitor's session and seals it in their own cookie", member.status === 200 && jar.startsWith("ae_atlas=") && jar.length > 40);
+check("the sealed cookie is HttpOnly and holds no readable session", /HttpOnly/i.test(member.headers.get("set-cookie") ?? "") && !(member.headers.get("set-cookie") ?? "").includes("good-cookie"));
+check("/auth/status says this browser is signed in", ((await (await asVisitor("/auth/status")).json()) as { visitor: boolean }).visitor === true);
+check("a signed-out visitor is refused the map", (await handle(new Request("https://api.site.test/map/tiles/14/3744/6742.mvt"), hosted)).status === 401);
+const visitTile = await asVisitor("/map/tiles/14/3744/6742.mvt");
+check("a signed-in visitor reads the map", visitTile.status === 204, `${visitTile.status} ${await visitTile.text()}`);
+const ownBoard = await asVisitor("/leaderboard/global?page=1");
+check("a signed-in visitor reads the board, privately", ownBoard.status === 200 && (ownBoard.headers.get("cache-control") ?? "") === "private, no-store", `${ownBoard.status} ${ownBoard.headers.get("cache-control")} ${await ownBoard.text()}`);
 
 if (failures) throw new Error(`${failures} live-data check(s) FAILED`);
 console.log("\nAll live-data checks passed");

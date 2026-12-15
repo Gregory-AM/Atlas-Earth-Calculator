@@ -26,6 +26,8 @@ export interface CredentialStatus {
   mode: "login" | "server";
   kind: "token" | "cookie" | "none";
   state: "unknown" | "ok" | "expired" | "missing";
+  /** This browser has signed in with its own Atlas Earth session (see server/visitor.ts). */
+  visitor: boolean;
   checkedAt: string | null;
 }
 

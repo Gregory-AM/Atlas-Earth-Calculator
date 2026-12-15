@@ -107,16 +107,19 @@ the tab regains focus or the network returns, so a connected player's stats and 
      Atlas Earth's cookies, so the player signs in on Atlas Earth's own page, pastes the `Cookie` header, and the page POSTs it to
      `/auth/cookie` on the proxy, which checks it against Atlas Earth before keeping it (and writes it to `.env.proxy.local` when run
      with `npm run proxy`). With no proxy configured, the popout switches the page to `http://localhost:8787` (stored in `localStorage`).
-     The endpoint is off unless `ALLOW_COOKIE_PASTE=true`, which only `scripts/dev-proxy.ts` sets: the cookie is one shared login, so never
-     enable it on a deployed proxy.
+     The endpoint is off unless `ALLOW_COOKIE_PASTE=true` (only `scripts/dev-proxy.ts` sets it, because there the cookie is one shared login for your
+     own computer) or `VISITOR_SIGN_IN=true` (a hosted site, where the session is sealed into that visitor's own browser cookie by
+     `server/visitor.ts`, so each visitor reads with their own account and nothing is shared).
 3. Build the site with `VITE_LEADERBOARD_API=https://yoursite.com/api` (on Pages, put it in `.env.production`).
 4. For "Connect your Atlas Earth account", get the OAuth settings from Atlas Earth (client ID and secret, the
    authorize and token URLs, the scope, the "me" path), set them, and give them the redirect URL
    `${PUBLIC_BASE}/auth/callback`. Then fill in the one remaining `TODO` (`toPlayerStats` in auth.ts).
 
-`LEADERBOARD_REQUIRES_LOGIN=true` makes the leaderboard and the map read with the signed-in player's own token
-(nothing cached or shared between visitors). Without it the proxy uses the server credential above and shares a
-60-second cache. Be considerate: the boards and tiles are Atlas Earth's data.
+`LEADERBOARD_REQUIRES_LOGIN=true` makes the leaderboard and the map read with the signed-in player's own session
+(nothing cached or shared between visitors), and a signed-out visitor gets a 401. A visitor's session comes first, whether
+it is a per-visitor sealed cookie (`server/visitor.ts`) or an OAuth token (not available from Atlas Earth yet). Without the
+flag the proxy uses the server credential above and shares a 60-second cache. Be considerate: the boards and tiles are
+Atlas Earth's data.
 
 ## Rent model
 

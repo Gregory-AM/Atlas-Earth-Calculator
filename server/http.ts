@@ -22,6 +22,8 @@ export interface Env {
   ATLAS_COOKIE?: string;
   /** "true": let the page hand the proxy a pasted Atlas Earth cookie (POST /auth/cookie). Only for a proxy on your own machine: the cookie is one shared login. */
   ALLOW_COOKIE_PASTE?: string;
+  /** "true": a hosted site may take a visitor's own Atlas Earth session (POST /auth/cookie) and keep it on that visitor's browser only (see visitor.ts). */
+  VISITOR_SIGN_IN?: string;
   /** Called with a verified pasted cookie (or "" when cleared), so a local proxy can keep it across restarts. */
   persistCookie?: (cookie: string) => void | Promise<void>;
   /** "true": the leaderboard is only fetched with a signed-in player's own token, never shared or cached across visitors. */

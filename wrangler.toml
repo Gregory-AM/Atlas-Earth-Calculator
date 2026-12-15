@@ -10,9 +10,13 @@ ATLAS_ME_PATH = "/players/me"
 # The site's own address (no trailing slash). The proxy lives on the same site, under /api:
 ALLOWED_ORIGIN = "https://atlasearthcalc.gregoryam.com"
 PUBLIC_BASE = "https://atlasearthcalc.gregoryam.com/api"
-# "false": the site owner's Atlas Earth session (the ATLAS_COOKIE secret) serves every visitor, who do not sign in themselves.
-# Switch to "true" (and build the site with VITE_SHARED_SESSION unset) once Atlas Earth issues OAuth, so each player signs in as themselves.
+# "false": the site owner's Atlas Earth session (the ATLAS_COOKIE secret) serves every visitor, and no visitor signs in.
+# This is what the live site uses: the map must work for everyone with no login. The session expires every few days;
+# refresh it with `npm run proxy` + Sign in, then `npm run pages:refresh`.
 LEADERBOARD_REQUIRES_LOGIN = "false"
+# "true": the site may also take a visitor's own session (POST /auth/cookie) and keep it on that visitor's browser only.
+# Not used by the live site, which serves everyone from the shared session; kept for per-visitor sign-in later.
+VISITOR_SIGN_IN = "true"
 OAUTH_AUTHORIZE_URL = ""
 OAUTH_TOKEN_URL = ""
 OAUTH_SCOPE = ""
