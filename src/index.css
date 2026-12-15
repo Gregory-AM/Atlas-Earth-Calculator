@@ -395,9 +395,18 @@ body.bucks-page {
   content: "";
   position: absolute;
   inset: 0;
-  width: 35%;
-  background: linear-gradient(90deg, transparent, var(--c-accent), transparent);
-  animation: sheen 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  /* The whole width, pulsing: a short bar racing across read as a bar that stops in the middle. */
+  background: var(--c-accent);
+  animation: map-progress-pulse 1.2s ease-in-out infinite;
+}
+@keyframes map-progress-pulse {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 .map-app .maplibregl-canvas {
