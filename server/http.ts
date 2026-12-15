@@ -28,6 +28,13 @@ export interface Env {
   persistCookie?: (cookie: string) => void | Promise<void>;
   /** "true": the leaderboard is only fetched with a signed-in player's own token, never shared or cached across visitors. */
   LEADERBOARD_REQUIRES_LOGIN?: string;
+  /** Optional KV-like store for the rotating server cookie (a Cloudflare KV binding named ATLAS_KV). */
+  ATLAS_KV?: {
+    get(key: string): Promise<string | null>;
+    put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+  };
+  /** Optional shared key for a scheduled job calling /auth/keepalive (header x-keepalive-key). */
+  KEEPALIVE_KEY?: string;
 }
 
 /** Headers for a reply to our own site: exact origin (never "*"), and cookies allowed. */

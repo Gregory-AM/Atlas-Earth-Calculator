@@ -21,4 +21,11 @@ OAUTH_AUTHORIZE_URL = ""
 OAUTH_TOKEN_URL = ""
 OAUTH_SCOPE = ""
 
-# Secrets (never put these here): SESSION_SECRET, OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET
+# The shared Atlas Earth session cookie is renewed with Set-Cookie and kept in this KV namespace,
+# so every visitor and proxy instance uses the same current session. A scheduled Worker in
+# keepalive-worker/ calls /auth/keepalive every 10 minutes with the KEEPALIVE_KEY secret.
+[[kv_namespaces]]
+binding = "ATLAS_KV"
+id = "cc6f5d4d3d434a7fb71b66749d4ce5b8"
+
+# Secrets (never put these here): SESSION_SECRET, OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET, KEEPALIVE_KEY

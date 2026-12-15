@@ -7,7 +7,7 @@
  * A parcel carries `x`, `y`, `rarity` (0 common, 1 rare, 2 epic, 3 legendary), `owner` (player id, or
  * empty) and a `model`. The page shows the public name of a parcel's owner, so `owner` travels with the
  * tile and is turned into a name only when a parcel is opened. Tiles change as players buy land, so they
- * are kept for a minute at most; names hardly change, so they are kept for five. The calculator asks for
+ * are kept half a minute at most; names hardly change, so they are kept for five. The calculator asks for
  * `?fresh=1` while it follows a player, so a parcel set down since the last read shows up.
  */
 import { atlasGet, serverAuth, type AtlasAuth } from "./atlas";
@@ -15,7 +15,7 @@ import { binary, json, type Env } from "./http";
 import { sessionToken } from "./auth";
 import { visitorCookie } from "./visitor";
 
-const CACHE_SECONDS = 60;
+const CACHE_SECONDS = 30;
 const MAX_CACHED = 512;
 const MAX_ZOOM = 18;
 /** A failed tile is kept for a few seconds, so a map that keeps asking does not hammer the proxy (or Atlas Earth) while a credential is broken. */

@@ -2,14 +2,14 @@
  * The Map page, built as a full-screen app: the map fills the window, and everything else floats over it as
  * glass panels (top bar, layer dock, parcel inspector, leaderboard). It opens where the player is.
  */
-import { Map as MapLibreMap, Marker, type FilterSpecification, type GeoJSONSource, type LayerSpecification, type MapSourceDataEvent, type StyleSpecification } from "maplibre-gl";
+import { Map as MapLibreMap, Marker, type FilterSpecification, type GeoJSONSource, type LayerSpecification, type MapSourceDataEvent, type StyleSpecification, type VectorTileSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Feature, FeatureCollection, Polygon } from "geojson";
 import { Calculator, Check, Copy, ExternalLink, Grid3x3, Layers, LocateFixed, MapPin, Minus, Plus, X, ZoomIn } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PARCELS } from "../config/game";
 import { sharedSession } from "../leaderboard/client";
-import { GRID_MIN_ZOOM, LOCATED_ZOOM, MAX_ZOOM, MIN_ZOOM, playerUrl, TILE_ZOOM, WORLD, saveView, savedView, tilesAvailable, tileTemplate, viewFromUrl } from "../map/client";
+import { GRID_MIN_ZOOM, LOCATED_ZOOM, MAX_ZOOM, MIN_ZOOM, REFRESH_MS, playerUrl, TILE_ZOOM, WORLD, saveView, savedView, tilesAvailable, tileTemplate, viewFromUrl } from "../map/client";
 import { DATA_ZOOM, EMPTY_PARCELS, loadCoverage, loadPlayers, loadTile, tilesInView, type Coverage, type SavedPlayer } from "../map/parcels";
 import { gridLines, parcelAt, parcelCenter, parcelRing } from "../map/grid";
 import { savePlayerLoad } from "../storage/player";
@@ -342,9 +342,23 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
       for (const tile of await Promise.all(fresh.map(({ tx, ty }) => loadTile(tx, ty)))) features.push(...tile);
       (map.getSource(tilesAvailable ? "saved" : "parcels") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features });
     };
+    // Live tiles are loaded again every minute (and when the tab comes back), with a new URL so neither the
+    // browser nor MapLibre serves the old tile. A paused map waits for the retry probe instead.
+    const refreshLive = (force = false) => {
+      if (!tilesAvailable) return;
+      if (!force && (document.visibilityState === "hidden" || switches.current.paused || !switches.current.showParcels)) return;
+      const source = map.getSource("parcels") as VectorTileSource | undefined;
+      if (!source) return;
+      source.setTiles([tileTemplate(Date.now())]);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refreshLive();
+    };
+    const onOnline = () => refreshLive();
     // Live mode: a tile the proxy cannot serve (no credential, expired session, an outage) must say so.
     // A failure that signing in cannot fix is retried on its own, backing off from 3s to 30s.
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let refreshTimer: ReturnType<typeof setInterval> | undefined;
     let attempts = 0;
     let cancelled = false;
     // While paused the live layers are hidden, so MapLibre asks for no live tiles at all. A probe of the tile under
@@ -358,7 +372,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
         const x = Math.min(n - 1, Math.max(0, Math.floor(((lng + 180) / 360) * n)));
         const rad = (lat * Math.PI) / 180;
         const y = Math.min(n - 1, Math.max(0, Math.floor(((1 - Math.asinh(Math.tan(rad)) / Math.PI) / 2) * n)));
-        const url = tileTemplate().replace("{z}", String(TILE_ZOOM)).replace("{x}", String(x)).replace("{y}", String(y));
+        const url = tileTemplate(Date.now()).replace("{z}", String(TILE_ZOOM)).replace("{x}", String(x)).replace("{y}", String(y));
         let ok = false;
         try {
           ok = (await fetch(url, { cache: "no-store" })).ok;
@@ -369,7 +383,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
         if (ok) {
           attempts = 0;
           setFailed(null);
-          (map.getSource("parcels") as unknown as { reload?: () => void } | undefined)?.reload?.();
+          refreshLive(true);
         } else scheduleRetry();
       }, Math.min(3000 * 2 ** attempts, 30_000));
     };
@@ -389,6 +403,10 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
           setFailed(null);
         }
       });
+      refreshTimer = setInterval(() => refreshLive(), REFRESH_MS);
+      document.addEventListener("visibilitychange", onVisible);
+      window.addEventListener("focus", onVisible);
+      window.addEventListener("online", onOnline);
     }
     // The saved parcels: the whole map with no proxy, the backup with one.
     void loadCoverage().then((c) => {
@@ -481,6 +499,10 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
       cancelAnimationFrame(frame);
       cancelled = true;
       clearTimeout(retryTimer);
+      clearInterval(refreshTimer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+      window.removeEventListener("online", onOnline);
       me.remove();
       map.remove();
       mapRef.current = null;

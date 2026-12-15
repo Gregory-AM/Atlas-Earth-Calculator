@@ -68,10 +68,15 @@ export const tilesAvailable = Boolean(API_BASE);
 /** Atlas Earth publishes parcels at one zoom only: tiles are fetched at 14 and drawn from there in. */
 export const TILE_ZOOM = 14;
 
-export function tileTemplate(): string {
+/** How often an open map loads its live tiles again, so parcels bought since the last load appear. */
+export const REFRESH_MS = 60_000;
+
+/** The live tile template. A version adds a query string so a refresh is never served from an old cache entry. */
+export function tileTemplate(version?: number | string): string {
   // MapLibre fetches tiles from a worker, which needs an absolute address.
   const base = API_BASE?.startsWith("/") ? location.origin + API_BASE : API_BASE;
-  return `${base}/map/tiles/{z}/{x}/{y}.mvt`;
+  const url = `${base}/map/tiles/{z}/{x}/{y}.mvt`;
+  return version === undefined ? url : `${url}?v=${encodeURIComponent(String(version))}`;
 }
 
 /** The public name of one player, by id. Empty when no proxy is configured. `fresh` skips the proxy's cache. */

@@ -10,6 +10,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { handle } from "../server";
 import type { Env } from "../server";
+import { keepAliveServer } from "../server/atlas";
 import { json } from "../server/http";
 import { BrowserSignIn, type RemoteInput } from "./browser-login";
 
@@ -55,16 +56,9 @@ const signIn = new BrowserSignIn(
 let lastLine = "";
 let repeats = 0;
 
-createServer(async (req, res) => {
-  const file = readEnvFile(); // re-read every request, so a fresh cookie needs no restart
-  const origin = String(req.headers.origin ?? "");
-  // Pages on this computer, and the live site (so its Sign in button can use this helper, as it does in development).
-  const SITE = process.env.PROXY_SITE ?? "https://atlasearthcalc.gregoryam.com";
-  const local = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin) || origin === SITE ? origin : `http://localhost:5173`;
-  // Chrome and Edge ask before a public site talks to a program on this computer, and look for this answer.
-  res.setHeader("access-control-allow-private-network", "true");
-  const env = {
-    ALLOWED_ORIGIN: local,
+function makeEnv(origin: string, file: Record<string, string>): Env {
+  return {
+    ALLOWED_ORIGIN: origin,
     PUBLIC_BASE: `http://localhost:${PORT}`,
     ATLAS_API_BASE: "https://app.atlasearth.com/api",
     ATLAS_ME_PATH: "/players/me",
@@ -79,6 +73,17 @@ createServer(async (req, res) => {
     ALLOW_COOKIE_PASTE: "true", // this proxy only listens on your own machine
     persistCookie: (cookie: string) => writeEnvFile({ ...readEnvFile(), ATLAS_COOKIE: cookie }),
   } as Env;
+}
+
+createServer(async (req, res) => {
+  const file = readEnvFile(); // re-read every request, so a fresh cookie needs no restart
+  const origin = String(req.headers.origin ?? "");
+  // Pages on this computer, and the live site (so its Sign in button can use this helper, as it does in development).
+  const SITE = process.env.PROXY_SITE ?? "https://atlasearthcalc.gregoryam.com";
+  const local = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin) || origin === SITE ? origin : `http://localhost:5173`;
+  // Chrome and Edge ask before a public site talks to a program on this computer, and look for this answer.
+  res.setHeader("access-control-allow-private-network", "true");
+  const env = makeEnv(local, file);
   const path = String(req.url).split("?")[0];
   // The sign-in page shown inside the dialog: a screenshot to look at, and clicks and keys to send back. The custom
   // header means only a page that passed the browser's origin check can ask (an <img> or form on another site cannot).
@@ -144,3 +149,25 @@ createServer(async (req, res) => {
   const has = Boolean(readEnvFile().ATLAS_COOKIE || readEnvFile().ATLAS_API_TOKEN);
   console.log(`proxy on http://localhost:${PORT} — ${has ? "credential found" : "NO credential: put ATLAS_COOKIE=… in .env.proxy.local"}`);
 });
+
+// Atlas Earth's web session slides forward while it is used. A light read every ten minutes keeps it alive,
+// and whatever renewed cookie Atlas Earth sends is saved to .env.proxy.local by the proxy.
+const KEEPALIVE_MS = 10 * 60_000;
+let keepingAlive = false;
+const keepAlive = async () => {
+  if (keepingAlive) return;
+  const file = readEnvFile();
+  if (!file.ATLAS_COOKIE && !file.ATLAS_API_TOKEN) return;
+  keepingAlive = true;
+  try {
+    const env = makeEnv(process.env.PROXY_SITE ?? "https://atlasearthcalc.gregoryam.com", file);
+    const reply = await keepAliveServer(env);
+    if (!reply.ok) console.log(`keepalive failed: Atlas Earth answered ${reply.status || "no answer"}`);
+  } catch {
+    // The next tick tries again.
+  } finally {
+    keepingAlive = false;
+  }
+};
+setTimeout(() => void keepAlive(), 5_000);
+setInterval(() => void keepAlive(), KEEPALIVE_MS);

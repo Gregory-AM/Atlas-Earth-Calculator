@@ -13,7 +13,8 @@ Read "Going live" in ARCHITECTURE.md alongside this.
   nobody signs in. `VISITOR_SIGN_IN = "true"` is kept, but the site never shows a sign-in button.
 - `.env.production`: `VITE_LEADERBOARD_API` and `VITE_SHARED_SESSION=true`.
 - The `ATLAS_COOKIE` secret holds the owner's session. Without it, the map shows only the saved parcels.
-- The session is the one thing to keep alive: see "Refreshing the owner's session" below.
+- The session stays alive by itself once a fresh session is in place: the proxy keeps the renewed cookies Atlas Earth sends back
+  (`Set-Cookie`) and a light keep-alive call slides the session forward. See "Keeping the owner's session alive" below.
 
 ## For per-player OAuth (not available yet)
 
@@ -80,10 +81,44 @@ sign-in (`LEADERBOARD_REQUIRES_LOGIN = "true"` and build with `VITE_SHARED_SESSI
 A popout cannot do this on its own: the browser keeps Atlas Earth's cookie on its own domain, so another site cannot read it.
 Only Atlas Earth can change that, by offering OAuth (see `ATLAS_EARTH_OAUTH_REQUEST.md`).
 
-## Refreshing the owner's session
+## Keeping the owner's session alive
 
-The live site reads Atlas Earth with the owner's session. Atlas Earth stops accepting it after a few days, and then the
-map shows the saved parcels with a "paused" note. To refresh it:
+Atlas Earth's web app (`app.atlasearth.com`) signs in through its own server (an ASP.NET BFF). The session cookie
+`__AE-Web` lasts about an hour and slides forward while it is used; the app also gets a renewed `Set-Cookie` when the
+session is refreshed. The proxy now keeps the whole cookie jar, merges every `Set-Cookie` Atlas Earth returns, and calls a
+light read (`/api/places/globalleaderboard/1`) every ten minutes through `/auth/keepalive` so the cookie never runs out.
+
+On your computer, `npm run proxy` runs that keep-alive every ten minutes and saves the renewed cookie to
+`.env.proxy.local` (re-read on each request, so no restart is needed).
+
+For the hosted site to stay alive 24/7, give the Pages Function a KV namespace for the rotating cookie and run the
+scheduled Worker:
+
+1. Create the KV namespace and copy its id:
+
+   ```
+   npx wrangler kv namespace create ATLAS_KV
+   ```
+
+2. Uncomment and fill the `[[kv_namespaces]]` block in `wrangler.toml` (`binding = "ATLAS_KV"`, `id = "…"`).
+3. Set the same secret on the Pages project and the Worker:
+
+   ```
+   npx wrangler pages secret put KEEPALIVE_KEY --project-name atlas-earth-calculator
+   npx wrangler secret put KEEPALIVE_KEY -c keepalive-worker/wrangler.toml
+   ```
+
+4. Deploy the site once with a fresh cookie (steps 1–2 below) and deploy the Worker:
+
+   ```
+   npm run pages:refresh
+   npx wrangler deploy -c keepalive-worker/wrangler.toml
+   ```
+
+Without KV the proxy still uses renewed cookies in memory and every page request slides the session; the Worker covers
+the gaps when nobody is visiting. If a deploy carries a new `ATLAS_COOKIE` secret, it wins over the value stored in KV.
+
+When Atlas Earth's refresh token finally ends (or the owner signs out), do a fresh sign-in once:
 
 1. On your computer run `npm run proxy`, open the site on `http://localhost:…` and use **Sign in**: the helper opens Atlas Earth's
    own sign-in in a browser window, reads the session, and saves it.

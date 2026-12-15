@@ -11,7 +11,7 @@
  *                              so each visitor reads the map with their own account and nobody shares one.
  *   ALLOW_COOKIE_PASTE="true"  a helper on the player's own computer: one session for that computer, used to save parcels.
  */
-import { atlasGet, credentialHealth, pasted } from "./atlas";
+import { acceptServerCookie, atlasGet, credentialHealth, forgetServerCookie, mergeCookieHeader, responseSetCookies } from "./atlas";
 import { json, type Env } from "./http";
 import { visitorClearCookie, visitorSetCookie } from "./visitor";
 
@@ -29,7 +29,7 @@ export function cleanCookie(raw: unknown): string | null {
   return value;
 }
 
-type Check = { result: "ok" | "rejected" | "upstream" | "unreachable"; status?: number };
+type Check = { result: "ok" | "rejected" | "upstream" | "unreachable"; status?: number; cookie?: string };
 
 /** Asks Atlas Earth whether this session works, with a read that needs one. Nothing is kept. */
 async function checkCookie(env: Env, cookie: string): Promise<Check> {
@@ -43,16 +43,17 @@ async function checkCookie(env: Env, cookie: string): Promise<Check> {
   if (!check.ok) return { result: "upstream", status: check.status };
   // A signed-in read is JSON. An HTML page is Atlas Earth's sign-in screen, which only looks like success.
   if (!(check.headers.get("content-type") ?? "").includes("json")) return { result: "rejected", status: check.status };
-  return { result: "ok", status: check.status };
+  // The check itself can renew the session cookie; keep that renewed value instead of the older one.
+  const updates = responseSetCookies(check);
+  return { result: "ok", status: check.status, cookie: updates.length ? mergeCookieHeader(cookie, updates) : cookie };
 }
 
 /** Checks a session cookie with Atlas Earth and, only if it is accepted, keeps it for this computer (memory, and `persistCookie` when set). */
 export async function acceptCookie(env: Env, cookie: string): Promise<Check["result"]> {
-  const { result, status } = await checkCookie(env, cookie);
+  const { result, status, cookie: renewed } = await checkCookie(env, cookie);
   if (result !== "ok") return result;
-  pasted.cookie = cookie;
+  await acceptServerCookie(env, renewed ?? cookie);
   Object.assign(credentialHealth, { state: "ok", status, at: Date.now() });
-  await env.persistCookie?.(cookie);
   return "ok";
 }
 
@@ -66,7 +67,7 @@ export async function handleCookie(request: Request, env: Env): Promise<Response
 
   if (new URL(request.url).pathname.endsWith("/clear")) {
     if (local) {
-      delete pasted.cookie;
+      forgetServerCookie(env);
       Object.assign(credentialHealth, { state: "unknown", status: undefined, at: undefined });
       await env.persistCookie?.("");
     }
@@ -79,19 +80,19 @@ export async function handleCookie(request: Request, env: Env): Promise<Response
   if (!cookie) return json(env, { error: "invalid" }, 400, none);
 
   // Keep it only if Atlas Earth accepts it for a read that needs a signed-in session.
-  const { result, status } = await checkCookie(env, cookie);
+  const { result, status, cookie: renewed } = await checkCookie(env, cookie);
   if (result === "rejected") return json(env, { error: "rejected" }, 401, none);
   if (result !== "ok") return json(env, { error: result }, 502, none);
+  const kept = renewed ?? cookie;
 
   // A helper on this computer uses it for the whole computer (saving parcels).
   if (local) {
-    pasted.cookie = cookie;
+    await acceptServerCookie(env, kept);
     Object.assign(credentialHealth, { state: "ok", status, at: Date.now() });
-    await env.persistCookie?.(cookie);
   }
 
   // A hosted site keeps it only on the visitor's own browser.
-  const sealed = perVisitor ? await visitorSetCookie(env, cookie) : null;
+  const sealed = perVisitor ? await visitorSetCookie(env, kept) : null;
   if (perVisitor && !sealed) return json(env, { error: "invalid" }, 400, none);
   return json(env, { ok: true }, 200, { ...none, ...(sealed ? { "set-cookie": sealed } : {}) });
 }

@@ -1,0 +1,12 @@
+# Sends a light signed-in request to the site every ten minutes, so Atlas Earth's session cookie
+# keeps sliding forward and the live map works 24/7. Deploy steps are in docs/DEPLOY_PROXY.md.
+name = "atlas-earth-keepalive"
+main = "index.js"
+compatibility_date = "2026-12-01"
+
+[triggers]
+crons = ["*/10 * * * *"]
+
+[vars]
+KEEPALIVE_URL = "https://atlasearthcalc.gregoryam.com/api/auth/keepalive"
+# Secret: KEEPALIVE_KEY (the same value as the Pages project secret).

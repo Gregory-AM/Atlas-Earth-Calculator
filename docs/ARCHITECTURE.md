@@ -59,13 +59,21 @@ src/map/client.ts          tile template, zoom limits and the shared view in the
 server/atlas.ts            the Atlas Earth base URL, the X-CSRF header and which credential to use
 server/leaderboard-proxy.ts  Request → Response handler (not deployed): /places/{scope}leaderboard/… then one
                              public profile per row, maps it to LeaderboardPage, caches it for 60 s
-server/map-proxy.ts        /map/tiles/{z}/{x}/{y}.mvt → /places/tiles/{z}/{x}/{y}.mvt, cached for 60 s in memory;
+server/map-proxy.ts        /map/tiles/{z}/{x}/{y}.mvt → /places/tiles/{z}/{x}/{y}.mvt, cached for 30 s in memory;
                              /map/players/{id} (name, parcels, badges, rent), cached for 5 min, `?fresh=1` for the calculator
+server/atlas.ts            keeps the rotating Atlas Earth Cookie header (merges every Set-Cookie it sends back),
+                             stores the latest in KV when bound and runs the light keep-alive read
+server/keepalive.ts        /auth/keepalive: a light signed-in read that slides Atlas Earth's BFF session cookie
+keepalive-worker/          scheduled Cloudflare Worker calling /auth/keepalive every 10 minutes
 scripts/api-check.ts       `npm run verify:api`: both routes against a pretend Atlas Earth (24 checks)
 ```
 
 The game's endpoints need a login, so the browser never calls Atlas Earth: the proxy holds the credential and
-the site only talks to the proxy.
+the site only talks to the proxy. Atlas Earth's web app signs in through an ASP.NET BFF (`/bff/user`, `/bff/login`) with a
+short sliding `__AE-Web` cookie and refresh tokens; its map loads `/api/places/tiles/{z}/{x}/{y}.mvt` with `X-CSRF: 1`
+and the session cookie, plus boundary tiles at lower zooms. The proxy merges the `Set-Cookie` renewals it receives and
+keeps the session alive with `/auth/keepalive`, so the live map no longer pauses after the copied cookie ages out. An
+open map also reloads its live tiles every 60 s (and when the tab returns), using a fresh URL to bypass caches.
 
 What the game answers, read from its own web client (`app.atlasearth.com`) on 2026-12-14:
 
