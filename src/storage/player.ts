@@ -31,20 +31,51 @@ export function savePlayerLoad(load: PlayerLoad): void {
 
 const SAVED_KEY = "ae-player-saved";
 
+/** The numbers the server last sent, so the next visit can tell them from numbers typed by hand. */
+export interface ServerNumbers {
+  counts: Record<ParcelId, number>;
+  badges: number | null;
+}
+
+export interface SavedPlayer {
+  id: string;
+  name: string | null;
+  /** The server numbers from the last visit. Null when an older save did not record them. */
+  numbers: ServerNumbers | null;
+}
+
+const readCounts = (value: unknown): Record<ParcelId, number> | null => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+  const counts = {} as Record<ParcelId, number>;
+  for (const id of PARCEL_IDS) {
+    const n = raw[id];
+    if (typeof n !== "number" || !Number.isFinite(n) || n < 0) return null;
+    counts[id] = Math.floor(n);
+  }
+  return counts;
+};
+
 /** The player this browser follows, so the next visit reads their numbers again. */
-export function rememberPlayer(id: string, name: string | null): void {
+export function rememberPlayer(id: string, name: string | null, numbers?: ServerNumbers): void {
   try {
-    localStorage.setItem(SAVED_KEY, JSON.stringify({ id, name }));
+    localStorage.setItem(SAVED_KEY, JSON.stringify(numbers ? { id, name, counts: numbers.counts, badges: numbers.badges } : { id, name }));
   } catch {
     // Storage blocked: the page just does not remember the player.
   }
 }
 
-export function savedPlayer(): { id: string; name: string | null } | null {
+export function savedPlayer(): SavedPlayer | null {
   try {
-    const raw = JSON.parse(localStorage.getItem(SAVED_KEY) ?? "null") as { id?: unknown; name?: unknown } | null;
+    const raw = JSON.parse(localStorage.getItem(SAVED_KEY) ?? "null") as { id?: unknown; name?: unknown; counts?: unknown; badges?: unknown } | null;
     if (!raw || typeof raw.id !== "string" || !raw.id) return null;
-    return { id: raw.id, name: typeof raw.name === "string" ? raw.name : null };
+    const counts = readCounts(raw.counts);
+    const badges = typeof raw.badges === "number" && Number.isFinite(raw.badges) ? Math.max(0, Math.floor(raw.badges)) : null;
+    return {
+      id: raw.id,
+      name: typeof raw.name === "string" ? raw.name : null,
+      numbers: counts ? { counts, badges } : null,
+    };
   } catch {
     return null;
   }

@@ -26,6 +26,8 @@ const check = (name: string, ok: boolean, detail = "") => {
 };
 
 // ---- the pretend Atlas Earth
+const FOLLOWED_ID = "11111111-1111-1111-1111-111111111111";
+let followedParcels = 3;
 const calls: { url: string; csrf: string | null; auth: string | null }[] = [];
 // A real-shaped tile: layer "parcels" with two parcels carrying x, owner and rarity.
 const text = (s: string) => [...new TextEncoder().encode(s)];
@@ -62,6 +64,9 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (url === "https://atlas.test/api/players/profile/p1") return Response.json({ id: "p1", username: "First", profileImageUrl: "https://img/p1.jpg", highestTitle: { name: "United States", titleName: "President" } });
   if (url === "https://atlas.test/api/players/profile/p2") return new Response("", { status: 500 });
   if (url === "https://atlas.test/api/players/profile/p3") return Response.json({ id: "p3", username: "Third" });
+  if (url === `https://atlas.test/api/players/profile/${FOLLOWED_ID}`) return Response.json({ id: FOLLOWED_ID, username: "Follower" });
+  if (url === `https://atlas.test/api/places/players/${FOLLOWED_ID}`) return Response.json({ parcelCount: followedParcels, rarities: { Common: followedParcels - 1, Rare: 1, Epic: 0, Legendary: 0 }, titles: { city: [{}] } });
+  if (url === `https://atlas.test/api/players/${FOLLOWED_ID}/rent`) return new Response('{"totalAccrued": 1.2345}', { headers: { "content-type": "application/json" } });
   if (url === "https://atlas.test/api/places/tiles/14/3743/6742.mvt") return new Response(tileBytes, { headers: { "content-type": "application/vnd.mapbox-vector-tile" } });
   if (url === "https://atlas.test/api/places/tiles/14/3744/6742.mvt") return new Response(null, { status: 204 });
   if (url === "https://atlas.test/api/places/tiles/14/3746/6742.mvt") return new Response("", { status: 403 });
@@ -126,6 +131,22 @@ check("a tile with a bad number is 404", (await call("/map/tiles/14/abc/6742.mvt
 const noCred = await call("/map/tiles/10/1/1.mvt", noKey);
 check("a tile without credentials is 503", noCred.status === 503);
 check("a failed tile is cached for 10 seconds, not retried at once", (noCred.headers.get("cache-control") ?? "") === "private, max-age=10");
+
+// 7. the calculator follows a player: a fresh read skips the cache so a parcel set down since shows up.
+const first = await call(`/map/players/${FOLLOWED_ID}`);
+const firstBody = (await first.json()) as { parcels: number | null; rarities: Record<string, number> | null; badges: number | null };
+check("a player's land comes with counts, badges and a five-minute cache", first.status === 200 && firstBody.parcels === 3 && firstBody.rarities?.common === 2 && firstBody.badges === 1 && (first.headers.get("cache-control") ?? "").includes("max-age=300"), JSON.stringify(firstBody));
+const profileHits = () => hits(`/places/players/${FOLLOWED_ID}`);
+const seen = profileHits();
+const sudden = await call(`/map/players/${FOLLOWED_ID}?fresh=1`);
+check("a fresh read right after is served from the proxy and never cached by the browser", sudden.status === 200 && sudden.headers.get("cache-control") === "private, no-store" && profileHits() === seen);
+followedParcels = 4;
+const realNow2 = Date.now;
+Date.now = () => realNow2() + 11_000;
+const next = await call(`/map/players/${FOLLOWED_ID}?fresh=1`);
+Date.now = realNow2;
+const nextBody = (await next.json()) as { parcels: number | null };
+check("a fresh read after ten seconds calls Atlas Earth again and sees the new parcel", nextBody.parcels === 4 && profileHits() > seen, JSON.stringify(nextBody));
 
 // An expired cookie or key: the board says "expired" (not a vague 502), or keeps the last board marked stale.
 const revoked: Env = { ...env, ATLAS_API_TOKEN: "revoked" };

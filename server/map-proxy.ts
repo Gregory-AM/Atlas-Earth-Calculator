@@ -7,7 +7,8 @@
  * A parcel carries `x`, `y`, `rarity` (0 common, 1 rare, 2 epic, 3 legendary), `owner` (player id, or
  * empty) and a `model`. The page shows the public name of a parcel's owner, so `owner` travels with the
  * tile and is turned into a name only when a parcel is opened. Tiles change as players buy land, so they
- * are kept for a minute at most; names hardly change, so they are kept for five.
+ * are kept for a minute at most; names hardly change, so they are kept for five. The calculator asks for
+ * `?fresh=1` while it follows a player, so a parcel set down since the last read shows up.
  */
 import { atlasGet, serverAuth, type AtlasAuth } from "./atlas";
 import { binary, json, type Env } from "./http";
@@ -22,6 +23,8 @@ const FAILURE_HEADERS = { "cache-control": "private, max-age=10" };
 const TILE_TYPE = "application/vnd.mapbox-vector-tile";
 
 const NAME_SECONDS = 300;
+/** A fresh read (?fresh=1) may reuse an answer this recent, so bursts from open calculator pages stay light. */
+const FRESH_SECONDS = 10;
 const MAX_NAMES = 5_000;
 /** Atlas Earth player ids are UUIDs. */
 const PLAYER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -99,15 +102,21 @@ export async function handleMapPlayer(request: Request, env: Env): Promise<Respo
   if (request.method !== "GET") return json(env, { error: "method" }, 405);
 
   // ["map", "players", id]
-  const id = new URL(request.url).pathname.split("/").filter(Boolean)[2] ?? "";
+  const url = new URL(request.url);
+  const id = url.pathname.split("/").filter(Boolean)[2] ?? "";
   if (!PLAYER_ID.test(id)) return json(env, { error: "not found" }, 404);
+  // The calculator follows a player: it asks for a fresh read, skipping the five-minute cache.
+  const fresh = url.searchParams.get("fresh") === "1";
 
   const gate = await authFor(request, env);
   if ("error" in gate) return gate.error;
   const { auth, cookie, own } = gate;
+  const freshHeaders = { "cache-control": "private, no-store" };
 
   const hit = names.get(id);
-  if (hit && Date.now() - hit.at < NAME_SECONDS * 1000) return json(env, hit.body, 200, { "cache-control": `${own ? "private" : "public"}, max-age=${NAME_SECONDS}`, ...(own ? { vary: "cookie" } : {}) });
+  if (hit && Date.now() - hit.at < (fresh ? FRESH_SECONDS : NAME_SECONDS) * 1000) {
+    return json(env, hit.body, 200, fresh ? freshHeaders : { "cache-control": `${own ? "private" : "public"}, max-age=${NAME_SECONDS}`, ...(own ? { vary: "cookie" } : {}) });
+  }
 
   // The name comes from the public profile, the land from the player's places and the rent from their rent record.
   // Each can fail on its own.
@@ -140,7 +149,7 @@ export async function handleMapPlayer(request: Request, env: Env): Promise<Respo
   });
   if (names.size >= MAX_NAMES) names.delete(names.keys().next().value as string);
   names.set(id, { at: Date.now(), body });
-  const response = json(env, body, 200, { "cache-control": `${own ? "private" : "public"}, max-age=${NAME_SECONDS}`, ...(own ? { vary: "cookie" } : {}) });
+  const response = json(env, body, 200, fresh ? freshHeaders : { "cache-control": `${own ? "private" : "public"}, max-age=${NAME_SECONDS}`, ...(own ? { vary: "cookie" } : {}) });
   if (cookie) response.headers.append("set-cookie", cookie);
   return response;
 }

@@ -74,9 +74,9 @@ export function tileTemplate(): string {
   return `${base}/map/tiles/{z}/{x}/{y}.mvt`;
 }
 
-/** The public name of one player, by id. Empty when no proxy is configured. */
-export function playerUrl(id: string): string {
+/** The public name of one player, by id. Empty when no proxy is configured. `fresh` skips the proxy's cache. */
+export function playerUrl(id: string, fresh = false): string {
   if (!API_BASE) return "";
   const base = API_BASE.startsWith("/") ? location.origin + API_BASE : API_BASE;
-  return `${base}/map/players/${encodeURIComponent(id)}`;
+  return `${base}/map/players/${encodeURIComponent(id)}${fresh ? "?fresh=1" : ""}`;
 }

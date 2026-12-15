@@ -24,7 +24,9 @@ opens on `/calculator/`, and a service worker precaches every page so they work 
 icons are generated from `public/favicon.svg` with `npx pwa-assets-generator` (`pwa-assets.config.ts`).
 
 All pages share the saved state through `storage/useAppState.ts`. On the calculator the player types parcels, badges, boosted hours a day
-and whether to count Super Rent Boost events; the page shows rent per day, week, month and year.
+and whether to count Super Rent Boost events; the page shows rent per day, week, month and year. A player opened from the map
+with Use in calculator is followed: the calculator reads their numbers again every 30 seconds and when the page comes back to
+the front, so a parcel set down since the last read is added automatically.
 
 ```
 src/
@@ -57,7 +59,8 @@ src/map/client.ts          tile template, zoom limits and the shared view in the
 server/atlas.ts            the Atlas Earth base URL, the X-CSRF header and which credential to use
 server/leaderboard-proxy.ts  Request → Response handler (not deployed): /places/{scope}leaderboard/… then one
                              public profile per row, maps it to LeaderboardPage, caches it for 60 s
-server/map-proxy.ts        /map/tiles/{z}/{x}/{y}.mvt → /places/tiles/{z}/{x}/{y}.mvt, cached for 60 s in memory
+server/map-proxy.ts        /map/tiles/{z}/{x}/{y}.mvt → /places/tiles/{z}/{x}/{y}.mvt, cached for 60 s in memory;
+                             /map/players/{id} (name, parcels, badges, rent), cached for 5 min, `?fresh=1` for the calculator
 scripts/api-check.ts       `npm run verify:api`: both routes against a pretend Atlas Earth (24 checks)
 ```
 

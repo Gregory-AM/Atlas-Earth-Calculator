@@ -620,15 +620,31 @@ function RatesLink() {
 
 /* ------------------------------------------------------------- page */
 
+/** How often the calculator reads a followed player's numbers again while the page is open. */
+const PLAYER_REFRESH_MS = 30_000;
+
+/** True when two rarity counts are the same, so a player's own edits can be told from the loaded numbers. */
+const sameCounts = (a: Record<ParcelId, number>, b: Record<ParcelId, number>) => PARCELS.every((parcel) => a[parcel.id] === b[parcel.id]);
+
 export default function App() {
   const { state, set, r, dark, toggleTheme } = useAppState();
   // Numbers handed over by the map page: read once, then put into the parcel rows.
   const [loaded, setLoaded] = useState(() => takePlayerLoad());
+  // The latest values, so the refresh timer always reads the current numbers.
+  const stateNow = useRef(state);
+  stateNow.current = state;
+  const loadedNow = useRef(loaded);
+  loadedNow.current = loaded;
   // Numbers come from Atlas Earth until the player asks to type their own.
-  /** Reads one player's real numbers from the proxy and puts them in the parcel rows. */
-  const findPlayer = async (id: string) => {
+  /**
+   * Reads one player's real numbers from the proxy and puts them in the parcel rows.
+   * `previous` is the server snapshot saved for a remembered player, used before this page holds the player.
+   * The rows are left alone when the player has typed different numbers by hand, so edits are never lost,
+   * even after a page refresh.
+   */
+  const findPlayer = async (id: string, previous: { counts: Record<ParcelId, number>; badges: number | null } | null = null) => {
     try {
-      const response = await fetch(playerUrl(id), { credentials: "include" });
+      const response = await fetch(playerUrl(id, true), { credentials: "include", cache: "no-store" });
       if (!response.ok) return;
       const data = (await response.json()) as {
         name: string | null;
@@ -640,10 +656,18 @@ export default function App() {
         at: number | null;
       };
       if (!data.parcels || !data.rarities) return;
+      const followed = loadedNow.current;
+      // The numbers the server sent last time: the player already followed, or the snapshot from the last visit.
+      const known = followed?.id === id ? followed : previous;
+      // With no earlier snapshot, hand edits cannot be told apart, so the saved inputs stay as they are.
+      const untouched =
+        known !== null &&
+        sameCounts(stateNow.current.counts, known.counts) &&
+        (known.badges === null || stateNow.current.badges === known.badges);
       // A server that does not send badges leaves the passport step as the player set it.
       const badges = typeof data.badges === "number" && Number.isFinite(data.badges) ? Math.max(0, Math.floor(data.badges)) : null;
-      set(badges === null ? { counts: data.rarities } : { counts: data.rarities, badges });
-      rememberPlayer(id, data.name);
+      if (untouched) set(badges === null ? { counts: data.rarities } : { counts: data.rarities, badges });
+      rememberPlayer(id, data.name, { counts: data.rarities, badges });
       setLoaded({
         id,
         name: data.name,
@@ -661,14 +685,35 @@ export default function App() {
   useEffect(() => {
     if (loaded) {
       set(loaded.badges === null ? { counts: loaded.counts } : { counts: loaded.counts, badges: loaded.badges });
-      if (loaded.id) rememberPlayer(loaded.id, loaded.name);
+      if (loaded.id) rememberPlayer(loaded.id, loaded.name, { counts: loaded.counts, badges: loaded.badges });
       return;
     }
     // A player this browser follows: read their numbers again, so a parcel bought since the last visit shows up.
     const saved = savedPlayer();
-    if (saved) void findPlayer(saved.id);
+    if (saved) void findPlayer(saved.id, saved.numbers);
     // Runs once: the handover is already used up after this.
   }, []);
+  // While a player is followed, read their numbers again every so often and as soon as this page comes back
+  // to the front (a player sets down a parcel in the game, then returns to the calculator).
+  const followedId = loaded?.id ?? null;
+  useEffect(() => {
+    if (!followedId) return;
+    let lastFetch = Date.now();
+    const refresh = () => {
+      if (document.visibilityState !== "visible" || Date.now() - lastFetch < 3000) return;
+      lastFetch = Date.now();
+      void findPlayer(followedId);
+    };
+    const timer = window.setInterval(refresh, PLAYER_REFRESH_MS);
+    const back = () => refresh();
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("focus", back);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", back);
+      window.removeEventListener("focus", back);
+    };
+  }, [followedId]);
   const { period, span } = state;
   const setPeriod = (period: PeriodId) => set({ period });
   const setSpan = (span: SpanId) => set({ span });

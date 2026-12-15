@@ -11,7 +11,7 @@ const MAP_URL = "/map/";
 
 /** The rent the game recorded, going up at the calculator's rate while the page is open. */
 function LiveRent({ accrued, readAt, rate }: { accrued: string; readAt: number; rate: Atto }) {
-  const start = useMemo(() => parseAtto(accrued) ?? 0n, [accrued]);
+  const start = useMemo(() => parseAtto(accrued) ?? 0n, [accrued, readAt]);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000);
