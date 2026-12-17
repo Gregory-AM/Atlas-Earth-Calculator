@@ -9,7 +9,7 @@ import { Calculator, Check, Copy, ExternalLink, Grid3x3, Layers, LocateFixed, Ma
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PARCELS } from "../config/game";
 import { sharedSession } from "../leaderboard/client";
-import { GRID_MIN_ZOOM, LOCATED_ZOOM, MAX_ZOOM, MIN_ZOOM, REFRESH_MS, playerUrl, TILE_ZOOM, WORLD, saveView, savedView, tilesAvailable, tileTemplate, viewFromUrl } from "../map/client";
+import { BOUNDARY_ZOOMS, GRID_MIN_ZOOM, LOCATED_ZOOM, MAX_ZOOM, MIN_ZOOM, REFRESH_MS, boundaryTileTemplate, mapMeUrl, playerUrl, TILE_ZOOM, WORLD, saveView, savedView, tilesAvailable, tileTemplate, viewFromUrl } from "../map/client";
 import { DATA_ZOOM, EMPTY_PARCELS, loadCoverage, loadPlayers, loadTile, tilesInView, type Coverage, type SavedPlayer } from "../map/parcels";
 import { gridLines, parcelAt, parcelCenter, parcelRing } from "../map/grid";
 import { savePlayerLoad } from "../storage/player";
@@ -58,6 +58,17 @@ function makeStyle(dark: boolean): StyleSpecification {
       { id: "saved-line", type: "line", source: "saved", minzoom: DATA_ZOOM, layout: { visibility: "none" }, paint: { "line-color": l.edge, "line-width": 0.5 } },
     );
   }
+  // The game's low-zoom boundary tiles: countries at zoom 3, states at 6, cities at 11, from `/api/earth-places/tiles`.
+  const boundaryLayers: LayerSpecification[] = tilesAvailable
+    ? [
+        { id: "countries-outline-high", type: "line", source: "boundariesHigh", "source-layer": "countries-boundary", minzoom: BOUNDARY_ZOOMS.high, layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "rgba(64, 32, 32, 0.8)", "line-width": 3 } },
+        { id: "states-outline-high", type: "line", source: "boundariesHigh", "source-layer": "states-boundary", minzoom: BOUNDARY_ZOOMS.high, layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "rgba(32, 64, 32, 0.7)", "line-width": 2 } },
+        { id: "cities-outline-high", type: "line", source: "boundariesHigh", "source-layer": "cities-boundary", minzoom: BOUNDARY_ZOOMS.high, layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "rgba(32, 32, 64, 0.5)", "line-width": 1.5 } },
+        { id: "countries-outline-medium", type: "line", source: "boundariesMedium", "source-layer": "countries-boundary", minzoom: BOUNDARY_ZOOMS.medium, maxzoom: BOUNDARY_ZOOMS.high, layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "rgba(64, 32, 32, 0.8)", "line-width": 2 } },
+        { id: "states-outline-medium", type: "line", source: "boundariesMedium", "source-layer": "states-boundary", minzoom: BOUNDARY_ZOOMS.medium, maxzoom: BOUNDARY_ZOOMS.high, layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "rgba(32, 64, 32, 0.7)", "line-width": 1.5 } },
+        { id: "countries-outline-low", type: "line", source: "boundariesLow", "source-layer": "countries-boundary", maxzoom: BOUNDARY_ZOOMS.medium, layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "rgba(64, 32, 32, 0.8)", "line-width": 1 } },
+      ]
+    : [];
   return {
     version: 8,
     sources: {
@@ -71,7 +82,14 @@ function makeStyle(dark: boolean): StyleSpecification {
       // Live: Atlas Earth's own tiles through the proxy, anywhere in the world.
       // Otherwise: the static snapshot, loaded below as the view reaches it.
       parcels: tilesAvailable ? { type: "vector", tiles: [tileTemplate()], minzoom: TILE_ZOOM, maxzoom: TILE_ZOOM } : { type: "geojson", data: EMPTY_PARCELS },
-      ...(tilesAvailable ? { saved: { type: "geojson", data: EMPTY_PARCELS } as const } : {}),
+      ...(tilesAvailable
+        ? {
+            saved: { type: "geojson", data: EMPTY_PARCELS } as const,
+            boundariesHigh: { type: "vector", tiles: [boundaryTileTemplate()], minzoom: BOUNDARY_ZOOMS.high, maxzoom: BOUNDARY_ZOOMS.high } as const,
+            boundariesMedium: { type: "vector", tiles: [boundaryTileTemplate()], minzoom: BOUNDARY_ZOOMS.medium, maxzoom: BOUNDARY_ZOOMS.medium } as const,
+            boundariesLow: { type: "vector", tiles: [boundaryTileTemplate()], minzoom: BOUNDARY_ZOOMS.low, maxzoom: BOUNDARY_ZOOMS.low } as const,
+          }
+        : {}),
       grid: { type: "geojson", data: EMPTY },
       hover: { type: "geojson", data: EMPTY },
       picked: { type: "geojson", data: EMPTY },
@@ -79,6 +97,7 @@ function makeStyle(dark: boolean): StyleSpecification {
     layers: [
       { id: "streets", type: "raster", source: "streets", paint: l.street },
       ...parcelLayers,
+      ...boundaryLayers,
       { id: "grid-lines", type: "line", source: "grid", paint: l.grid },
       { id: "hover-line", type: "line", source: "hover", paint: { "line-color": "#3ee0a1", "line-width": 1.6 } },
       { id: "picked-fill", type: "fill", source: "picked", paint: { "fill-color": "#f6c453", "fill-opacity": 0.4 } },
@@ -277,6 +296,8 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
   const [showParcels, setShowParcels] = useState(true);
   const [showGrid, setShowGrid] = useState(true);
   const [active, setActive] = useState<number[]>(() => PARCELS.map((_, i) => i));
+  /** The signed-in player's own id, so their parcels get the game's gold outline. */
+  const [ownOwner, setOwnOwner] = useState<string | null>(null);
   const darkNow = useRef(dark);
   darkNow.current = dark;
   /** Live parcels are failing, so the saved ones stand in. */
@@ -509,7 +530,20 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
     };
   }, []);
 
-  // The theme: street colours, grid and outline colours follow it.
+  // Which player this browser is signed in as, for the gold outline on their own parcels (as the game's map does).
+  useEffect(() => {
+    if (!tilesAvailable) return;
+    const controller = new AbortController();
+    fetch(mapMeUrl(), { credentials: "include", cache: "no-store", headers: { accept: "application/json" }, signal: controller.signal })
+      .then((response) => (response.ok ? (response.json() as Promise<{ playerId?: string | null }>) : null))
+      .then((data) => {
+        if (data?.playerId) setOwnOwner(data.playerId.toUpperCase());
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+
+  // The theme: street colours, grid and outline colours follow it; the player's own parcels get a gold outline.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -521,14 +555,16 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
         map.setPaintProperty("grid-lines", "line-opacity", l.grid["line-opacity"]);
         for (const id of ["parcels", "saved"]) {
           if (!map.getLayer(`${id}-line`)) continue;
-          map.setPaintProperty(`${id}-line`, "line-color", l.edge);
+          const mine = id === "parcels" && ownOwner ? ownOwner : null;
+          map.setPaintProperty(`${id}-line`, "line-color", mine ? ["case", ["==", ["get", "owner"], mine], "#ffd700", l.edge] : l.edge);
+          map.setPaintProperty(`${id}-line`, "line-width", mine ? ["case", ["==", ["get", "owner"], mine], 2, 0.5] : 0.5);
           map.setPaintProperty(`${id}-fill`, "fill-opacity", l.fill);
         }
         map.triggerRepaint();
       });
     if (map.getLayer("streets")) apply();
     else map.once("load", apply);
-  }, [dark]);
+  }, [dark, ownOwner]);
 
   // The layer switches: parcels on or off, the grid on or off, which rarities show, and (live) whether the saved parcels stand in.
   // Applied now and again whenever the map settles, because the style may not be ready the moment a switch changes.

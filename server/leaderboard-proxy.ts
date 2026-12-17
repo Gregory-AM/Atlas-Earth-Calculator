@@ -18,7 +18,7 @@ import type { LeaderboardEntry, LeaderboardPage, LeaderboardScope } from "../src
 import { atlasGet, serverAuth, type AtlasAuth } from "./atlas";
 import { sessionToken } from "./auth";
 import { json, type Env } from "./http";
-import { visitorCookie } from "./visitor";
+import { renewVisitorCookie, visitorCookie } from "./visitor";
 
 const CACHE_SECONDS = 60;
 const PAGE_SIZE = 25;
@@ -106,6 +106,8 @@ export async function handleLeaderboard(request: Request, env: Env): Promise<Res
   }
 
   const upstream = await atlasGet(env, path, auth);
+  // Keep the visitor's own session alive: Atlas Earth slides its cookie with Set-Cookie.
+  const renewed = visitor ? await renewVisitorCookie(env, visitor, [upstream]) : null;
   // A page past the end of the board is 204 with no body.
   const rows = upstream.status === 204 ? [] : upstream.ok ? ((await upstream.json()) as Row[] | null) : null;
   if (!Array.isArray(rows)) {
@@ -136,5 +138,6 @@ export async function handleLeaderboard(request: Request, env: Env): Promise<Res
   if (!perPlayer) cache.set(key, { at: Date.now(), body: text });
   const response = json(env, text, 200, { "cache-control": perPlayer ? "private, no-store" : `public, max-age=${CACHE_SECONDS}`, ...(perPlayer ? { vary: "cookie" } : {}) });
   if (session?.cookie) response.headers.append("set-cookie", session.cookie);
+  if (renewed) response.headers.append("set-cookie", renewed);
   return response;
 }

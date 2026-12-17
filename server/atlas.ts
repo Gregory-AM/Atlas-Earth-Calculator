@@ -159,7 +159,10 @@ export async function atlasGet(env: Env, path: string, auth: AtlasAuth, accept =
   const serverToken = Boolean(env.ATLAS_API_TOKEN && auth && "token" in auth && auth.token === env.ATLAS_API_TOKEN);
   // Without a valid session Atlas Earth redirects to its sign-in page. Following that would end on a 200 HTML page that
   // looks like success, so a redirect is treated as "not signed in" (401).
-  let response = await fetch(atlasUrl(env, path), { headers: headers(auth, accept), redirect: "manual" });
+  const requestHeaders = headers(auth, accept);
+  // The game's tile reads send this content type too; match it so Atlas Earth answers the same way.
+  if (accept === "application/vnd.mapbox-vector-tile") requestHeaders["content-type"] = accept;
+  let response = await fetch(atlasUrl(env, path), { headers: requestHeaders, redirect: "manual" });
   if (response.status >= 300 && response.status < 400) response = new Response(null, { status: 401 });
   // Atlas Earth's BFF renews its session cookie with Set-Cookie. Keep that renewed cookie for the next call.
   if (mine && auth && "cookie" in auth && (response.ok || response.status === 204)) {

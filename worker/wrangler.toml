@@ -1,0 +1,37 @@
+# The proxy as its own Cloudflare Worker, served at https://atlasearthcalc.gregoryam.com/api/*.
+# Only /api/* requests go to this Worker; Cloudflare Pages keeps serving the static site on the same
+# address. Deploy with `npm run worker:deploy`. Secrets are set with
+# `npx wrangler secret put <NAME> -c worker/wrangler.toml`.
+name = "atlas-earth-proxy"
+main = "index.ts"
+compatibility_date = "2026-12-01"
+
+routes = [
+  { pattern = "atlasearthcalc.gregoryam.com/api/*", zone_name = "gregoryam.com" },
+]
+
+[vars]
+ATLAS_API_BASE = "https://app.atlasearth.com/api"
+ATLAS_ME_PATH = "/players/me"
+# The site's own address (no trailing slash). The Worker is called from the same site under /api.
+ALLOWED_ORIGIN = "https://atlasearthcalc.gregoryam.com"
+PUBLIC_BASE = "https://atlasearthcalc.gregoryam.com/api"
+# "true": each visitor signs in with their own Atlas Earth session. The map and leaderboards read with that
+# visitor's own cookie only (nothing shared or cached between visitors), and a signed-out visitor gets 401
+# and sees the saved parcels. Do not set ATLAS_COOKIE or ATLAS_API_TOKEN on the Worker.
+LEADERBOARD_REQUIRES_LOGIN = "true"
+# "true": the site takes a visitor's own session (POST /auth/cookie) and keeps it sealed on that visitor's
+# browser only (server/visitor.ts).
+VISITOR_SIGN_IN = "true"
+OAUTH_AUTHORIZE_URL = ""
+OAUTH_TOKEN_URL = ""
+OAUTH_SCOPE = ""
+
+# The shared Atlas Earth session cookie (old shared setup / owner keepalive) is renewed with Set-Cookie and
+# kept in this KV namespace. A scheduled Worker in keepalive-worker/ calls /auth/keepalive every 10 minutes
+# with the KEEPALIVE_KEY secret.
+[[kv_namespaces]]
+binding = "ATLAS_KV"
+id = "cc6f5d4d3d434a7fb71b66749d4ce5b8"
+
+# Secrets (never put these here): SESSION_SECRET, OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET, KEEPALIVE_KEY

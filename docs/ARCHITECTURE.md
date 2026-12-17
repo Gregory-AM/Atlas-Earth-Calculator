@@ -59,11 +59,15 @@ src/map/client.ts          tile template, zoom limits and the shared view in the
 server/atlas.ts            the Atlas Earth base URL, the X-CSRF header and which credential to use
 server/leaderboard-proxy.ts  Request → Response handler (not deployed): /places/{scope}leaderboard/… then one
                              public profile per row, maps it to LeaderboardPage, caches it for 60 s
-server/map-proxy.ts        /map/tiles/{z}/{x}/{y}.mvt → /places/tiles/{z}/{x}/{y}.mvt, cached for 30 s in memory;
-                             /map/players/{id} (name, parcels, badges, rent), cached for 5 min, `?fresh=1` for the calculator
+server/map-proxy.ts        /map/tiles/{z}/{x}/{y}.mvt → /places/tiles/{z}/{x}/{y}.mvt (parcels, zoom 14), cached for 30 s;
+                             /map/boundaries/{z}/{x}/{y}.mvt → /earth-places/tiles/{z}/{x}/{y}.mvt (country/state/city outlines at
+                             zooms 3, 6, 11 — the same paths and zooms the game's own map uses);
+                             /map/players/{id} (name, parcels, badges, rent), cached for 5 min, `?fresh=1` for the calculator;
+                             /map/me (the signed-in player's own id, for the gold outline on their parcels)
 server/atlas.ts            keeps the rotating Atlas Earth Cookie header (merges every Set-Cookie it sends back),
                              stores the latest in KV when bound and runs the light keep-alive read
 server/keepalive.ts        /auth/keepalive: a light signed-in read that slides Atlas Earth's BFF session cookie
+worker/                    the proxy as a Cloudflare Worker, routed at /api/* on the site
 keepalive-worker/          scheduled Cloudflare Worker calling /auth/keepalive every 10 minutes
 scripts/api-check.ts       `npm run verify:api`: both routes against a pretend Atlas Earth (24 checks)
 ```
@@ -105,9 +109,9 @@ Players sign in on Atlas Earth's own page, so the site never sees a password. Th
 only in a sealed cookie the page's scripts cannot read. The page polls every 60 s while visible, and again when
 the tab regains focus or the network returns, so a connected player's stats and the board stay current.
 
-**Going live** (the data half works today; the sign-in half waits on Atlas Earth enabling OAuth):
+**Going live** (the data half and per-visitor cookie sign-in work today; password-less OAuth waits on Atlas Earth enabling it):
 1. Deploy `server/` **on the same site as the page**: the session cookie is `SameSite=Lax`, so a different site would not send it.
-   The ready-made way is Cloudflare Pages: the site plus `functions/api/[[path]].ts` (the proxy under `/api`), see `docs/DEPLOY_PROXY.md`.
+   The static site is on Cloudflare Pages and the proxy is a Cloudflare Worker routed at `/api/*` on the same address (`worker/index.ts`, `worker/wrangler.toml`), see `docs/DEPLOY_PROXY.md`.
 2. Set the secrets on the host: every field of `Env` in `server/http.ts` (`SESSION_SECRET` = 32+ random characters,
    `ATLAS_API_BASE=https://app.atlasearth.com/api`), and one credential:
    * `ATLAS_API_TOKEN`: a bearer token, if Atlas Earth ever issues one. Atlas Earth's own site authenticates with a session cookie, not a bearer header, so this has not been shown to work.
@@ -120,17 +124,16 @@ the tab regains focus or the network returns, so a connected player's stats and 
      with `npm run proxy`). With no proxy configured, the popout switches the page to `http://localhost:8787` (stored in `localStorage`).
      The endpoint is off unless `ALLOW_COOKIE_PASTE=true` (only `scripts/dev-proxy.ts` sets it, because there the cookie is one shared login for your
      own computer) or `VISITOR_SIGN_IN=true` (a hosted site, where the session is sealed into that visitor's own browser cookie by
-     `server/visitor.ts`, so each visitor reads with their own account and nothing is shared).
+     `server/visitor.ts`, so each visitor reads with their own account and nothing is shared). The live site uses the hosted
+     visitor sign-in: the site is built with `VITE_SHARED_SESSION=false`, so every page shows **Sign in**.
+     Whenever Atlas Earth sends a renewed session cookie (`Set-Cookie`), the proxy merges it and seals a fresh `ae_atlas`
+     cookie back to that visitor, so their own session stays alive while they use the map.
 3. Build the site with `VITE_LEADERBOARD_API=https://yoursite.com/api` (on Pages, put it in `.env.production`).
 4. For "Connect your Atlas Earth account", get the OAuth settings from Atlas Earth (client ID and secret, the
    authorize and token URLs, the scope, the "me" path), set them, and give them the redirect URL
    `${PUBLIC_BASE}/auth/callback`. Then fill in the one remaining `TODO` (`toPlayerStats` in auth.ts).
 
-`LEADERBOARD_REQUIRES_LOGIN=true` makes the leaderboard and the map read with the signed-in player's own session
-(nothing cached or shared between visitors), and a signed-out visitor gets a 401. A visitor's session comes first, whether
-it is a per-visitor sealed cookie (`server/visitor.ts`) or an OAuth token (not available from Atlas Earth yet). Without the
-flag the proxy uses the server credential above and shares a 60-second cache. Be considerate: the boards and tiles are
-Atlas Earth's data.
+`LEADERBOARD_REQUIRES_LOGIN=true` (set on the live proxy Worker in `worker/wrangler.toml`) makes the leaderboard and the map read with the signed-in player's own session (nothing cached or shared between visitors), and a signed-out visitor gets a 401 and sees the saved parcels. A visitor's session comes first, whether it is a per-visitor sealed cookie (`server/visitor.ts`) or an OAuth token (not available from Atlas Earth yet). Without the flag the proxy uses the server credential above and shares a 60-second cache. Do not set `ATLAS_COOKIE` or `ATLAS_API_TOKEN` on the per-visitor site. Be considerate: the boards and tiles are Atlas Earth's data.
 
 ## Rent model
 

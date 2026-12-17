@@ -1,6 +1,7 @@
 /** The live data routes against a pretend Atlas Earth: leaderboard mapping, caching, and map tiles. `npm run verify:api` */
 import { handle } from "../server";
 import type { Env } from "../server/http";
+import { open } from "../server/session";
 
 const env: Env = {
   ALLOWED_ORIGIN: "https://site.test",
@@ -74,6 +75,9 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (url === "https://atlas.test/api/places/tiles/14/3747/6742.mvt") return new Response(tileBytes, { headers: { "content-type": "application/vnd.mapbox-vector-tile", "set-cookie": "__AE-Web=fresh-cookie-1; Path=/; HttpOnly; Secure; SameSite=Lax" } });
   if (url === "https://atlas.test/api/places/tiles/14/3748/6742.mvt") return new Response(tileBytes, { headers: { "content-type": "application/vnd.mapbox-vector-tile" } });
   if (url === "https://atlas.test/api/places/tiles/14/3749/6742.mvt") return new Response(tileBytes, { headers: { "content-type": "application/vnd.mapbox-vector-tile", "set-cookie": "__AE-Web=fresh-cookie-2; Path=/; HttpOnly; Secure" } });
+  if (url === "https://atlas.test/api/places/tiles/14/3750/6742.mvt") return new Response(tileBytes, { headers: { "content-type": "application/vnd.mapbox-vector-tile", "set-cookie": "__AE-Web=visitor-renewed-1; Path=/; HttpOnly; Secure; SameSite=Lax" } });
+  if (url === "https://atlas.test/api/earth-places/tiles/3/1/1.mvt") return new Response(tileBytes, { headers: { "content-type": "application/vnd.mapbox-vector-tile" } });
+  if (url === "https://atlas.test/bff/user") return Response.json([{ type: "sub", value: FOLLOWED_ID }, { type: "name", value: "Tester" }]);
   return new Response("", { status: 404 });
 }) as typeof fetch;
 
@@ -199,6 +203,18 @@ check("/auth/status says this browser is signed in", ((await (await asVisitor("/
 check("a signed-out visitor is refused the map", (await handle(new Request("https://api.site.test/map/tiles/14/3744/6742.mvt"), hosted)).status === 401);
 const visitTile = await asVisitor("/map/tiles/14/3744/6742.mvt");
 check("a signed-in visitor reads the map", visitTile.status === 204, `${visitTile.status} ${await visitTile.text()}`);
+const boundary = await asVisitor("/map/boundaries/3/1/1.mvt");
+check("a signed-in visitor reads boundary tiles from earth-places", boundary.status === 200 && boundary.headers.get("content-type") === "application/vnd.mapbox-vector-tile", `${boundary.status}`);
+const me = await asVisitor("/map/me");
+check("the map can learn the signed-in visitor's player id", me.status === 200 && ((await me.json()) as { playerId: string | null }).playerId === FOLLOWED_ID);
+const renewTile = await asVisitor("/map/tiles/14/3750/6742.mvt");
+const renewJar = (renewTile.headers.get("set-cookie") ?? "").split(";")[0];
+const renewKept = await open<{ cookie: string }>(hosted.SESSION_SECRET, renewJar.replace(/^ae_atlas=/, ""));
+check(
+  "a visitor's renewed Atlas Earth cookie is sealed back into their own cookie",
+  renewTile.status === 200 && renewJar.startsWith("ae_atlas=") && renewJar !== jar && Boolean(renewKept?.cookie.includes("session=good-cookie-value-123")) && Boolean(renewKept?.cookie.includes("__AE-Web=visitor-renewed-1")),
+  `${renewTile.status} ${renewJar.slice(0, 24)}`,
+);
 const ownBoard = await asVisitor("/leaderboard/global?page=1");
 check("a signed-in visitor reads the board, privately", ownBoard.status === 200 && (ownBoard.headers.get("cache-control") ?? "") === "private, no-store", `${ownBoard.status} ${ownBoard.headers.get("cache-control")} ${await ownBoard.text()}`);
 

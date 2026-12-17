@@ -1,31 +1,6 @@
-# The site and its proxy on Cloudflare Pages: the static pages come from `dist`, the proxy from functions/api.
-# Only non-secret settings live here; secrets are set with `npx wrangler pages secret put <NAME> --project-name atlas-earth-calculator`.
+# The static site on Cloudflare Pages (`dist`). The proxy is a separate Cloudflare Worker in worker/,
+# routed at /api/* on the same site (see worker/wrangler.toml and docs/DEPLOY_PROXY.md).
+# Deploy the site with `npm run pages:deploy` and the proxy with `npm run worker:deploy`.
 name = "atlas-earth-calculator"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-12-01"
-
-[vars]
-ATLAS_API_BASE = "https://app.atlasearth.com/api"
-ATLAS_ME_PATH = "/players/me"
-# The site's own address (no trailing slash). The proxy lives on the same site, under /api:
-ALLOWED_ORIGIN = "https://atlasearthcalc.gregoryam.com"
-PUBLIC_BASE = "https://atlasearthcalc.gregoryam.com/api"
-# "false": the site owner's Atlas Earth session (the ATLAS_COOKIE secret) serves every visitor, and no visitor signs in.
-# This is what the live site uses: the map must work for everyone with no login. The session expires every few days;
-# refresh it with `npm run proxy` + Sign in, then `npm run pages:refresh`.
-LEADERBOARD_REQUIRES_LOGIN = "false"
-# "true": the site may also take a visitor's own session (POST /auth/cookie) and keep it on that visitor's browser only.
-# Not used by the live site, which serves everyone from the shared session; kept for per-visitor sign-in later.
-VISITOR_SIGN_IN = "true"
-OAUTH_AUTHORIZE_URL = ""
-OAUTH_TOKEN_URL = ""
-OAUTH_SCOPE = ""
-
-# The shared Atlas Earth session cookie is renewed with Set-Cookie and kept in this KV namespace,
-# so every visitor and proxy instance uses the same current session. A scheduled Worker in
-# keepalive-worker/ calls /auth/keepalive every 10 minutes with the KEEPALIVE_KEY secret.
-[[kv_namespaces]]
-binding = "ATLAS_KV"
-id = "cc6f5d4d3d434a7fb71b66749d4ce5b8"
-
-# Secrets (never put these here): SESSION_SECRET, OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET, KEEPALIVE_KEY

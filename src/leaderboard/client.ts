@@ -32,7 +32,9 @@ const onThisComputer = (url: string | undefined) => !url || /^https?:\/\/(localh
 // A helper the player connected on their own computer wins over the built-in feed: that is how the owner signs in on the live site.
 // A site that serves everyone from the owner's session always uses its own feed, so a helper link left in this browser cannot break it.
 const SHARED = import.meta.env.VITE_SHARED_SESSION === "true" && !onThisComputer(BUILT_IN);
-export const API_BASE = isMobile || SHARED ? (onThisComputer(BUILT_IN) ? undefined : BUILT_IN) : storedProxy() || BUILT_IN;
+// A hosted per-visitor site always uses its own feed: an old local-helper pointer saved in this browser must not replace it.
+const PER_VISITOR_HOSTED = Boolean(BUILT_IN) && !onThisComputer(BUILT_IN) && !SHARED;
+export const API_BASE = isMobile || SHARED ? (onThisComputer(BUILT_IN) ? undefined : BUILT_IN) : PER_VISITOR_HOSTED ? BUILT_IN : storedProxy() || BUILT_IN;
 
 /** The page itself is open on this computer (a dev server). A published site cannot reach the helper that runs here, so it has no local sign-in. */
 export const onThisComputerPage = typeof location !== "undefined" && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
@@ -55,17 +57,18 @@ function ownerMode(): boolean {
   }
 }
 
-/**
- * The site owner signs in through the helper (`npm run proxy`) from a page on their own computer, or from the published site
- * in owner mode: that session is what `npm run parcels:collect` uses to save parcels for everyone. Never on a phone.
- */
-export const helperSignIn = !isMobile && (onThisComputerPage || ownerMode());
-
 /** The feed is a hosted proxy, not the helper on the player's own computer. There each player signs in with their own Atlas Earth account. */
 export const isHosted = Boolean(API_BASE) && !onThisComputer(API_BASE);
 
 /** The hosted feed reads with the site owner's own session, so visitors do not sign in (build flag VITE_SHARED_SESSION=true). */
 export const sharedSession = isHosted && import.meta.env.VITE_SHARED_SESSION === "true";
+
+/**
+ * The site owner signs in through the helper (`npm run proxy`) from a page on their own computer, or from a shared-session
+ * published site in owner mode. On a hosted site where each player signs in with their own session, the helper is never
+ * used: every player, the owner included, signs in on the site itself. Never on a phone.
+ */
+export const helperSignIn = !isMobile && (onThisComputerPage || ownerMode()) && !(isHosted && !sharedSession);
 
 /**
  * Whether this device can sign in to Atlas Earth for live data. A hosted feed that asks each player for their own
@@ -76,7 +79,7 @@ export const canSignIn = (isHosted && !sharedSession) || helperSignIn;
 export const isLive = Boolean(API_BASE);
 
 /** True when the live feed was switched on from the popout (not built in), so the popout can offer to switch it off. */
-export const proxyChosenByPlayer = !isMobile && !SHARED && Boolean(storedProxy());
+export const proxyChosenByPlayer = !isMobile && !SHARED && !PER_VISITOR_HOSTED && Boolean(storedProxy());
 
 export function setLocalProxy(on: boolean): void {
   try {

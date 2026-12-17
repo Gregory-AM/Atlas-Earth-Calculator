@@ -6,6 +6,7 @@
  * the page's scripts cannot read and no other visitor receives. The map and the leaderboard then read the game with
  * it, so each visitor sees live parcels anywhere, with their own account.
  */
+import { mergeCookieHeader, responseSetCookies } from "./atlas";
 import type { Env } from "./http";
 import { clearCookie, open, readCookie, seal, setCookie } from "./session";
 
@@ -24,6 +25,20 @@ export async function visitorCookie(request: Request, env: Env): Promise<string 
 export async function visitorSetCookie(env: Env, cookie: string): Promise<string | null> {
   const value = await seal(env.SESSION_SECRET, { cookie }, SECONDS);
   return value.length > MAX_LENGTH ? null : setCookie(NAME, value, SECONDS);
+}
+
+/**
+ * Atlas Earth slides its session cookie with Set-Cookie on each call. Merge any renewals into the visitor's
+ * cookie and seal a fresh one, so the visitor's own session stays alive. Null when nothing changed or it no longer fits.
+ */
+export async function renewVisitorCookie(env: Env, current: string, responses: Response[]): Promise<string | null> {
+  let merged = current;
+  for (const response of responses) {
+    const updates = responseSetCookies(response);
+    if (updates.length) merged = mergeCookieHeader(merged, updates);
+  }
+  if (!merged || merged === current) return null;
+  return visitorSetCookie(env, merged);
 }
 
 export const visitorClearCookie = (): string => clearCookie(NAME);

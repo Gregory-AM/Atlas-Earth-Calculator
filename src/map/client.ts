@@ -71,17 +71,34 @@ export const TILE_ZOOM = 14;
 /** How often an open map loads its live tiles again, so parcels bought since the last load appear. */
 export const REFRESH_MS = 60_000;
 
+/** The proxy's base address for browser and worker requests. Empty when no proxy is configured. */
+function absoluteBase(): string {
+  return (API_BASE?.startsWith("/") ? location.origin + API_BASE : API_BASE) ?? "";
+}
+
+/** The game's boundary tiles: countries at zoom 3, states at 6, cities at 11 (the same levels its own map uses). */
+export const BOUNDARY_ZOOMS = { low: 3, medium: 6, high: 11 } as const;
+
 /** The live tile template. A version adds a query string so a refresh is never served from an old cache entry. */
 export function tileTemplate(version?: number | string): string {
   // MapLibre fetches tiles from a worker, which needs an absolute address.
-  const base = API_BASE?.startsWith("/") ? location.origin + API_BASE : API_BASE;
-  const url = `${base}/map/tiles/{z}/{x}/{y}.mvt`;
+  const url = `${absoluteBase()}/map/tiles/{z}/{x}/{y}.mvt`;
   return version === undefined ? url : `${url}?v=${encodeURIComponent(String(version))}`;
+}
+
+/** Atlas Earth's country/state/city boundary tiles, the same `/earth-places` tiles the game's map draws at low zooms. */
+export function boundaryTileTemplate(version?: number | string): string {
+  const url = `${absoluteBase()}/map/boundaries/{z}/{x}/{y}.mvt`;
+  return version === undefined ? url : `${url}?v=${encodeURIComponent(String(version))}`;
+}
+
+/** The signed-in player's own id (from the proxy), so the map can outline the parcels they own. */
+export function mapMeUrl(): string {
+  return `${absoluteBase()}/map/me`;
 }
 
 /** The public name of one player, by id. Empty when no proxy is configured. `fresh` skips the proxy's cache. */
 export function playerUrl(id: string, fresh = false): string {
   if (!API_BASE) return "";
-  const base = API_BASE.startsWith("/") ? location.origin + API_BASE : API_BASE;
-  return `${base}/map/players/${encodeURIComponent(id)}${fresh ? "?fresh=1" : ""}`;
+  return `${absoluteBase()}/map/players/${encodeURIComponent(id)}${fresh ? "?fresh=1" : ""}`;
 }

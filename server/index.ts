@@ -1,8 +1,5 @@
 /**
- * The proxy's single entry point: `handle(request, env)`. Wrap it for your host, e.g. on Cloudflare Workers:
- *
- *   import { handle } from "./server";
- *   export default { fetch: (request: Request, env: Env) => handle(request, env) };
+ * The proxy's single entry point: `handle(request, env)`. The Cloudflare Worker wrapper is worker/index.ts.
  */
 import { credentialHealth, credentialKind, loadServerCookie } from "./atlas";
 import { handleCookie } from "./cookie";
@@ -10,7 +7,7 @@ import { handleCallback, handleLogin, handleLogout, handleMe } from "./auth";
 import { corsHeaders, json, type Env } from "./http";
 import { handleKeepAlive } from "./keepalive";
 import { handleLeaderboard } from "./leaderboard-proxy";
-import { handleMapPlayer, handleMapTile } from "./map-proxy";
+import { handleMapBoundaryTile, handleMapMe, handleMapPlayer, handleMapTile } from "./map-proxy";
 import { visitorCookie } from "./visitor";
 
 export async function handle(request: Request, env: Env): Promise<Response> {
@@ -34,6 +31,8 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   if (pathname === "/auth/keepalive") return handleKeepAlive(request, env);
   if (pathname.startsWith("/leaderboard/")) return handleLeaderboard(request, env);
   if (pathname.startsWith("/map/tiles/")) return handleMapTile(request, env);
+  if (pathname.startsWith("/map/boundaries/")) return handleMapBoundaryTile(request, env);
+  if (pathname === "/map/me") return handleMapMe(request, env);
   if (pathname.startsWith("/map/players/")) return handleMapPlayer(request, env);
   return json(env, { error: "not found" }, 404);
 }
