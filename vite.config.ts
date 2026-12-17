@@ -44,7 +44,6 @@ export default defineConfig({
         ],
         shortcuts: [
           { name: "Calculator", url: "/calculator/", icons: [{ src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" }] },
-          { name: "Map", url: "/map/", icons: [{ src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" }] },
           { name: "Atlas Bucks", url: "/bucks/", icons: [{ src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" }] },
           { name: "Rates & tiers", url: "/rates/", icons: [{ src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" }] },
         ],
@@ -84,13 +83,12 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      // Five pages: the product homepage, the calculator, Atlas Bucks, rates & tiers, and the map (which carries the leaderboard).
+      // Four pages: the product homepage, the calculator, Atlas Bucks and rates & tiers. The map is hidden for now.
       input: {
         home: "index.html",
         calculator: "calculator/index.html",
         bucks: "bucks/index.html",
         rates: "rates/index.html",
-        map: "map/index.html",
       },
     },
   },

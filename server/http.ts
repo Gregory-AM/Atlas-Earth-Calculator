@@ -59,6 +59,6 @@ export function redirect(location: string, cookies: string[] = []): Response {
 }
 
 /** Only a path on our own site; anything else (a full URL, "//evil.com", a backslash trick) becomes the default. */
-export function safeReturnPath(value: string | null, fallback = "/map/"): string {
+export function safeReturnPath(value: string | null, fallback = "/"): string {
   return value && /^\/[A-Za-z0-9\-._~/%?=&#]*$/.test(value) && !value.startsWith("//") ? value : fallback;
 }

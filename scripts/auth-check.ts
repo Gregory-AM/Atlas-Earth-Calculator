@@ -103,10 +103,10 @@ check("a cookie sealed with another secret is rejected", (await call("/auth/me",
 const evil = await call("/auth/login?return=%2F%2Fevil.com");
 const evilFlow = cookieOf(evil, "ae_oauth")!;
 const evilBack = await call(`/auth/callback?code=good-code&state=${new URL(evil.headers.get("location")!).searchParams.get("state")}`, { cookie: pair(evilFlow) });
-check("a '//evil.com' return path falls back to our own page", evilBack.headers.get("location") === "https://site.test/map/");
+check("a '//evil.com' return path falls back to our own page", evilBack.headers.get("location") === "https://site.test/");
 const full = await call("/auth/login?return=https%3A%2F%2Fevil.com%2F");
 const fullBack = await call(`/auth/callback?code=good-code&state=${new URL(full.headers.get("location")!).searchParams.get("state")}`, { cookie: pair(cookieOf(full, "ae_oauth")!) });
-check("a full-URL return path falls back to our own page", fullBack.headers.get("location") === "https://site.test/map/");
+check("a full-URL return path falls back to our own page", fullBack.headers.get("location") === "https://site.test/");
 check("logout by GET is refused", (await call("/auth/logout")).status === 403);
 check("logout from another site is refused", (await call("/auth/logout", { method: "POST", headers: { origin: "https://evil.test" } })).status === 403);
 const out = await call("/auth/logout", { method: "POST", headers: { origin: "https://site.test" } });

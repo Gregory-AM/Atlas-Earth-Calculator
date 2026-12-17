@@ -1,14 +1,12 @@
 /**
- * The homepage. An editorial layout: a sharp product panel that previews the rent, Atlas Bucks and map tools,
- * a numbered index of every tool, then a section each for the map and the Atlas Bucks calculator, the method,
- * the FAQ and a closing call to action. The nav and footer are shared by every page.
+ * The homepage. An editorial layout: a sharp product panel that previews the rent and Atlas Bucks tools,
+ * then a section for each, the method, the FAQ and a closing call to action. The nav and footer are shared by every page.
+ * The map section is kept below for when sign-in is approved, but is not shown on the homepage.
  */
 import {
   ArrowRight,
-  ArrowUpRight,
   Calculator,
   Coins,
-  Compass,
   Gauge,
   Gift,
   Grid3x3,
@@ -42,8 +40,6 @@ import { calculate, MONTH_DAYS, type Results } from "../engine";
 import { bucksFor, daysToBucks, project } from "../engine/bucks";
 import type { AppState, Counts } from "../models/types";
 import { formatAmount, formatCount, formatMultiplier } from "../utilities/money";
-import { AccountButton } from "./account";
-import { SignInNote } from "./sign-in";
 import { Amount, IconButton, cx } from "./ui";
 
 const TOP_PASSPORT = PASSPORT_TIERS[PASSPORT_TIERS.length - 1].percent;
@@ -60,7 +56,6 @@ export const PAGES: { page: Page; href: string; label: string; short: string }[]
   { page: "home", href: "/", label: "Home", short: "Home" },
   { page: "calculator", href: CALCULATOR_URL, label: "Rent calculator", short: "Rent" },
   { page: "bucks", href: BUCKS_URL, label: "Atlas Bucks", short: "Bucks" },
-  { page: "map", href: MAP_URL, label: "Map", short: "Map" },
   { page: "rates", href: RATES_URL, label: "Rates & tiers", short: "Rates" },
 ];
 
@@ -68,7 +63,6 @@ export const PAGES: { page: Page; href: string; label: string; short: string }[]
 export const NAV_LINKS = [
   { href: "#rent", label: "Rent" },
   { href: "#bucks", label: "Atlas Bucks" },
-  { href: "#map", label: "Map" },
   { href: "#how-it-works", label: "Method" },
   { href: "#faq", label: "FAQ" },
 ];
@@ -162,7 +156,7 @@ export function SiteNav({ page, dark, onToggleTheme }: { page: Page; dark: boole
           <img src="/favicon.svg" alt="" width={30} height={30} className="size-[30px]" />
           <span className="leading-none">
             <span className="block text-[14.5px] font-semibold tracking-[-0.025em] text-fg">Atlas Earth Calculator</span>
-            <span className="mt-1.5 block font-mono text-[9.5px] uppercase tracking-[0.2em] text-subtle">Rent · Bucks · Map</span>
+            <span className="mt-1.5 block font-mono text-[9.5px] uppercase tracking-[0.2em] text-subtle">Rent · Bucks</span>
           </span>
         </a>
         <nav aria-label="Pages" className="hidden items-center gap-7 md:flex">
@@ -187,8 +181,6 @@ export function SiteNav({ page, dark, onToggleTheme }: { page: Page; dark: boole
           <IconButton aria-label="Toggle light or dark theme" onClick={onToggleTheme}>
             {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
           </IconButton>
-          <AccountButton />
-          <SignInNote />
           {page !== "calculator" ? (
             <PrimaryLink href={CALCULATOR_URL} className="h-9 gap-1.5 px-3.5 text-[12.5px]" aria-label="Open the calculator">
               <Calculator className="size-[15px]" /> <span className="hidden sm:inline">Open calculator</span>
@@ -326,12 +318,11 @@ function bucksPreview(state: AppState) {
 
 /* ------------------------------------------------------------- hero */
 
-type HeroView = "rent" | "bucks" | "map";
+type HeroView = "rent" | "bucks";
 
 const HERO_TABS: { id: HeroView; label: string }[] = [
   { id: "rent", label: "Rent" },
   { id: "bucks", label: "Atlas Bucks" },
-  { id: "map", label: "Map" },
 ];
 
 /** One thin figure in a strip, divided by hairlines. */
@@ -441,32 +432,6 @@ function HeroPanel({ state, r, view, onChange }: { state: AppState; r: Results; 
             </>
           ) : null}
 
-          {view === "map" ? (
-            <>
-              <div className="flex items-baseline justify-between gap-3">
-                <Label>The parcel map</Label>
-                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-subtle">Worldwide</span>
-              </div>
-              <div className="mt-3 overflow-hidden rounded-[8px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)]">
-                <MapArt className="h-[178px] w-full" />
-              </div>
-              <p className="mt-4 text-[12.5px] leading-relaxed text-muted">
-                Search a place and zoom to the parcel grid. Each parcel shows its rarity in the calculator's colours.
-              </p>
-              <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2">
-                {PARCELS.map((parcel) => (
-                  <span key={parcel.id} className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-subtle">
-                    <span className="size-1.5 rounded-[1px]" style={{ background: parcel.color }} />
-                    {parcel.label}
-                  </span>
-                ))}
-              </div>
-              <div className="mt-auto flex items-end justify-between gap-4 pt-6">
-                <TextLink href={MAP_URL}>Open the map</TextLink>
-                <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-subtle">Live</span>
-              </div>
-            </>
-          ) : null}
         </div>
       </div>
     </div>
@@ -490,8 +455,7 @@ export function Intro({ state, r }: { state: AppState; r: Results }) {
               <span className="tone-normal tone-text">Every Atlas Buck.</span>
             </h1>
             <p className="mt-6 max-w-[480px] text-[15.5px] leading-[1.7] text-muted">
-              Three precise tools for Atlas Earth. See what your land earns to the last digit, plan the Atlas Bucks for your next parcel, and find any
-              parcel on the map.
+              Two precise tools for Atlas Earth. See what your land earns to the last digit, and plan the Atlas Bucks for your next parcel.
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-3">
               <PrimaryLink href={CALCULATOR_URL}>
@@ -501,9 +465,6 @@ export function Intro({ state, r }: { state: AppState; r: Results }) {
                 <Coins className="size-4 text-gold" /> Atlas Bucks calculator
               </SecondaryLink>
             </div>
-            <a href={MAP_URL} className="group mt-5 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-muted transition-colors hover:text-fg">
-              <Compass className="size-3.5" /> Or open the map <ArrowUpRight className="size-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-            </a>
           </div>
 
           <div className="animate-fade-in [animation-delay:100ms]">
@@ -801,7 +762,7 @@ export function HowItWorksSection() {
     <section id="how-it-works" className="scroll-mt-16 border-t border-line">
       <div className="mx-auto w-full max-w-[1160px] px-5 py-16 sm:px-8 sm:py-24">
         <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6">
-          <SectionHeading index="04" label="The method" title="The maths, in the open." intro="The same formula the game uses, applied exactly. A month is the current calendar month; a year is 365 days." />
+          <SectionHeading index="03" label="The method" title="The maths, in the open." intro="The same formula the game uses, applied exactly. A month is the current calendar month; a year is 365 days." />
           <a href={RATES_URL} className="group hidden items-center gap-2 pb-2 text-[12.5px] font-semibold text-accent sm:inline-flex">
             Every rate and tier <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
           </a>
@@ -858,7 +819,7 @@ export function Features() {
 const FAQ: { q: string; a: string }[] = [
   {
     q: "What is on this site?",
-    a: "Three tools for Atlas Earth. The rent calculator shows what your parcels earn. The Atlas Bucks calculator shows when you reach an Atlas Bucks goal. The map shows every parcel and the landowners around any place.",
+    a: "Two tools for Atlas Earth. The rent calculator shows what your parcels earn. The Atlas Bucks calculator shows when you reach an Atlas Bucks goal.",
   },
   {
     q: "Are these the exact amounts I'll see in the game?",
@@ -871,14 +832,6 @@ const FAQ: { q: string; a: string }[] = [
   {
     q: "How does the Atlas Bucks calculator work?",
     a: `It adds ${BUCKS_PER_AD} Atlas Bucks for each ad you watch, one every ${AD_INTERVAL_MINUTES} minutes, to the daily login bonus of the ${LOGIN_CYCLE_DAYS}-day cycle. Then it counts the days until your goal, or the Atlas Bucks you earn in the days you choose.`,
-  },
-  {
-    q: "What does the map show?",
-    a: "Streets and the Atlas Earth parcel grid. Zoom in to see each parcel's rarity, tap one for its grid number, position and owner, and open the leaderboard for the biggest landowners around the centre of the view.",
-  },
-  {
-    q: "Does the map show who owns a parcel?",
-    a: "Yes, when the map is live. Tap a parcel and its card shows the public name of the player who owns it. The saved map has no owner names.",
   },
   {
     q: "What is a Super Rent Boost?",
@@ -901,7 +854,7 @@ export function FaqSection() {
   return (
     <section id="faq" className="scroll-mt-16 border-t border-line">
       <div className="mx-auto w-full max-w-[1160px] px-5 py-16 sm:px-8 sm:py-24">
-        <SectionHeading index="05" label="FAQ" title={<>Questions, answered.</>} intro="Pick a question to see the short answer." />
+        <SectionHeading index="04" label="FAQ" title={<>Questions, answered.</>} intro="Pick a question to see the short answer." />
         <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16">
           <ul role="tablist" aria-label="Questions" className="divide-y divide-line border-y border-line">
             {FAQ.map((entry, i) => {
@@ -980,9 +933,6 @@ export function ClosingCta() {
             <SecondaryLink href={BUCKS_URL}>
               <Coins className="size-4 text-gold" /> Atlas Bucks calculator
             </SecondaryLink>
-            <SecondaryLink href={MAP_URL}>
-              <Compass className="size-4 text-muted" /> Open the map
-            </SecondaryLink>
           </div>
         </div>
       </div>
@@ -996,14 +946,12 @@ export const KOFI_URL = "https://ko-fi.com/gregoryam";
 const FOOTER_TOOLS = [
   { href: CALCULATOR_URL, label: "Rent calculator", note: "Rent per second, day, month and year" },
   { href: BUCKS_URL, label: "Atlas Bucks calculator", note: "Goals, ads and login bonuses" },
-  { href: MAP_URL, label: "Parcel map", note: "Every parcel and the biggest landowners" },
   { href: RATES_URL, label: "Rates & tiers", note: "Base rates, boosts and passport" },
 ];
 
 const FOOTER_LEARN = [
   { href: "/#rent", label: "Rent calculator" },
   { href: "/#bucks", label: "Atlas Bucks calculator" },
-  { href: "/#map", label: "Map" },
   { href: "/#how-it-works", label: "The method" },
   { href: "/#faq", label: "FAQ" },
 ];
@@ -1018,11 +966,11 @@ export function SiteFooter() {
               <img src="/favicon.svg" alt="" width={30} height={30} className="size-[30px]" />
               <span className="leading-tight">
                 <span className="block text-[14px] font-semibold tracking-[-0.025em] text-fg">Atlas Earth Calculator</span>
-                <span className="mt-1 block font-mono text-[9px] uppercase tracking-[0.18em] text-subtle">Rent · Bucks · Map</span>
+                <span className="mt-1 block font-mono text-[9px] uppercase tracking-[0.18em] text-subtle">Rent · Bucks</span>
               </span>
             </a>
             <p className="mt-5 max-w-[320px] text-[12.5px] leading-relaxed text-muted">
-              Every digit of what your land earns, every Atlas Buck on the way to your next goal, and every parcel on the map.
+              Every digit of what your land earns, and every Atlas Buck on the way to your next goal.
             </p>
             <a
               href={CALCULATOR_URL}
@@ -1079,7 +1027,7 @@ export function SiteFooter() {
         <div className="mt-12 flex flex-wrap items-start justify-between gap-x-8 gap-y-4 border-t border-line pt-6">
           <p className="max-w-[620px] text-[11px] leading-relaxed text-subtle">
             Unofficial and not affiliated with Atlas Reality. Estimates use Atlas Earth's published base rates, your passport tier and the ad boost for your parcel
-            count, so in-game amounts may differ slightly. The live map shows the public name of each parcel's owner.
+            count, so in-game amounts may differ slightly.
           </p>
           <div className="flex w-full items-center justify-between gap-4 text-[11.5px] text-subtle sm:w-auto sm:justify-start">
             <span>© {new Date().getFullYear()} GregoryAM</span>
@@ -1107,7 +1055,6 @@ export function HomePage({ state, r, dark, onToggleTheme }: { state: AppState; r
         <Intro state={state} r={r} />
         <RentSection state={state} r={r} />
         <BucksSection state={state} />
-        <MapSection />
         <HowItWorksSection />
         <Features />
         <FaqSection />

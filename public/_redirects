@@ -1,0 +1,3 @@
+# The map is hidden for now; send old links to the homepage.
+/map / 302
+/map/* / 302

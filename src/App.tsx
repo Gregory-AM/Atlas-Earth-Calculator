@@ -756,7 +756,7 @@ export default function App() {
               <Label className="text-muted">Rent calculator</Label>
             </div>
             <h1 className="mt-4 text-[32px] font-semibold leading-[1.02] tracking-[-0.05em] text-fg sm:text-[44px]">Run your numbers.</h1>
-            <p className="mt-3 max-w-[480px] text-[13.5px] leading-relaxed text-muted">Open the map, tap your parcel, then choose Use in calculator. Every figure updates as you type.</p>
+            <p className="mt-3 max-w-[480px] text-[13.5px] leading-relaxed text-muted">Enter your parcel counts and settings. Every figure updates as you type.</p>
           </div>
           <button
             type="button"

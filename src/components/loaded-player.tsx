@@ -1,13 +1,11 @@
 /**
  * The player the map sent to the calculator: their name, parcels, badges and rent.
- * The map is the way in, so there is no search here.
+ * The map is hidden for now, so the empty prompt is not shown.
  */
-import { ArrowRight, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { PlayerLoad } from "../storage/player";
 import { formatAmount, formatCount, parseAtto, type Atto } from "../utilities/money";
-
-const MAP_URL = "/map/";
 
 /** The rent the game recorded, going up at the calculator's rate while the page is open. */
 function LiveRent({ accrued, readAt, rate }: { accrued: string; readAt: number; rate: Atto }) {
@@ -33,21 +31,7 @@ export function LoadedPlayer({
   rate: Atto;
   onClear: () => void;
 }) {
-  if (!loaded) {
-    return (
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-[10px] px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--c-line)]">
-        <p className="min-w-0 text-[11.5px] leading-snug text-muted">
-          Own parcels? Open the map, tap your parcel, then choose <span className="font-medium text-fg">Use in calculator</span>.
-        </p>
-        <a
-          href={MAP_URL}
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[6px] px-3 text-[11.5px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)]"
-        >
-          Open the map <ArrowRight className="size-3.5" />
-        </a>
-      </div>
-    );
-  }
+  if (!loaded) return null;
 
   return (
     <div className="mt-6 flex flex-wrap items-center gap-3 rounded-[10px] px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--c-line)]">
