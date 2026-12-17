@@ -48,6 +48,10 @@ const pair = (c: string) => c.split(";")[0];
 // 1. not connected yet
 check("me without a session is 401", (await call("/auth/me")).status === 401);
 check("leaderboard without a session is 401", (await call("/leaderboard/global")).status === 401);
+check("/auth/status says OAuth sign-in is ready", ((await (await call("/auth/status")).json()) as { oauth: boolean }).oauth === true);
+const noOauth: Env = { ...env, OAUTH_AUTHORIZE_URL: "" };
+check("/auth/status says OAuth sign-in is not configured", ((await (await handle(new Request("https://api.site.test/auth/status"), noOauth)).json()) as { oauth: boolean }).oauth === false);
+check("/auth/login without OAuth settings is refused cleanly", (await handle(new Request("https://api.site.test/auth/login"), noOauth)).status === 503);
 
 // 2. login redirects to Atlas Earth with PKCE and state, and sets a sealed, HttpOnly flow cookie
 const login = await call("/auth/login?return=%2Fleaderboard%2F");

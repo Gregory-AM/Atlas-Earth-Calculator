@@ -22,7 +22,7 @@ Read "Going live" in ARCHITECTURE.md alongside this.
 ## For per-player OAuth (not available yet)
 
 - [ ] Atlas Earth has sent you an OAuth client id and secret, the authorize and token URLs and the scope
-      (see `ATLAS_EARTH_OAUTH_REQUEST.md`).
+      (see `ATLAS_EARTH_OAUTH_REQUEST.md`). Atlas Earth's current sign-in (Descope) refuses other sites with `E011016 Redirect URL does not match the approved domain list` and `E108202 Flow is running from a non-approved domain`, so the request asks for an approved client or callback address. When the settings are added, the Sign in dialog shows **Sign in with Atlas Earth**; until then it keeps the copied-session fallback.
 - [ ] You know whether their access token works against `/api` (bearer) or not. If it does not, the OAuth path cannot
       work; the visitor sign-in above is the way in until they answer.
 - [ ] The site is on Cloudflare Pages, so the proxy and the site share one address.

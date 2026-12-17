@@ -3,7 +3,7 @@
  */
 import { credentialHealth, credentialKind, loadServerCookie } from "./atlas";
 import { handleCookie } from "./cookie";
-import { handleCallback, handleLogin, handleLogout, handleMe } from "./auth";
+import { handleCallback, handleLogin, handleLogout, handleMe, oauthConfigured } from "./auth";
 import { corsHeaders, json, type Env } from "./http";
 import { handleKeepAlive } from "./keepalive";
 import { handleLeaderboard } from "./leaderboard-proxy";
@@ -21,7 +21,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     const kind = credentialKind(env);
     const state = kind === "none" ? "missing" : credentialHealth.state;
     const visitor = Boolean(await visitorCookie(request, env));
-    return json(env, { mode: env.LEADERBOARD_REQUIRES_LOGIN === "true" ? "login" : "server", kind, state, visitor, checkedAt: credentialHealth.at ? new Date(credentialHealth.at).toISOString() : null }, 200, { "cache-control": "private, no-store", vary: "cookie" });
+    return json(env, { mode: env.LEADERBOARD_REQUIRES_LOGIN === "true" ? "login" : "server", kind, state, visitor, oauth: oauthConfigured(env), checkedAt: credentialHealth.at ? new Date(credentialHealth.at).toISOString() : null }, 200, { "cache-control": "private, no-store", vary: "cookie" });
   }
   if (pathname === "/auth/cookie" || pathname === "/auth/cookie/clear") return handleCookie(request, env);
   if (pathname === "/auth/login") return handleLogin(request, env);

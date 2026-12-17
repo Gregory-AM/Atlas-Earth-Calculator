@@ -18,6 +18,11 @@ const FLOW_COOKIE = "ae_oauth";
 const SESSION_SECONDS = 60 * 60 * 24 * 30;
 const FLOW_SECONDS = 600;
 
+/** True when Atlas Earth has given this site its OAuth settings, so the "Sign in with Atlas Earth" button can work. */
+export function oauthConfigured(env: Env): boolean {
+  return Boolean(env.OAUTH_AUTHORIZE_URL && env.OAUTH_TOKEN_URL && env.OAUTH_CLIENT_ID && env.OAUTH_CLIENT_SECRET);
+}
+
 interface Flow {
   state: string;
   verifier: string;
@@ -48,6 +53,7 @@ async function requestTokens(env: Env, params: Record<string, string>): Promise<
 }
 
 export async function handleLogin(request: Request, env: Env): Promise<Response> {
+  if (!oauthConfigured(env)) return json(env, { error: "Atlas Earth sign-in is not enabled yet." }, 503, { "cache-control": "no-store" });
   const url = new URL(request.url);
   const flow: Flow = { state: randomToken(), verifier: randomToken(48), returnTo: safeReturnPath(url.searchParams.get("return")) };
   const authorize = new URL(env.OAUTH_AUTHORIZE_URL);

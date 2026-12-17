@@ -7,8 +7,9 @@
 import { Info, LoaderCircle, LogIn, X } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { proxyAnswers, signInProgress, startSignIn, submitCookie, type SignInState } from "../leaderboard/auth";
+import { connectUrl, proxyAnswers, signInProgress, startSignIn, submitCookie, type SignInState } from "../leaderboard/auth";
 import { API_BASE, LOCAL_PROXY, canSignIn, helperSignIn, isHosted, isMobile, setLocalProxy, sharedSession } from "../leaderboard/client";
+import { useCredentialStatus } from "./use-credential-status";
 import { cx } from "./ui";
 
 /** Set before a reload so the window opens by itself once the page is talking to the helper. */
@@ -117,7 +118,7 @@ async function signIn() {
 }
 
 /** A dialog that takes the visitor's own Atlas Earth session. Rendered once, by the map page. */
-function ConnectDialog({ onClose }: { onClose: () => void }) {
+function ConnectDialog({ onClose, oauth }: { onClose: () => void; oauth: boolean }) {
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -176,6 +177,22 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
+        {oauth ? (
+          <>
+            <a href={connectUrl()} className={cx(primary, "mt-3 w-full px-4 text-[13.5px]")}>
+              <LogIn className="size-4" /> Sign in with Atlas Earth
+            </a>
+            <p className="mt-2 text-[11px] leading-snug text-subtle">You sign in on Atlas Earth's own page. Your password and phone PIN never reach this site.</p>
+          </>
+        ) : (
+          <p className="mt-3 rounded-[6px] bg-inset p-2.5 text-[12px] leading-relaxed text-muted shadow-[inset_0_0_0_1px_var(--c-line)]">
+            Atlas Earth has not approved sign-in for this site yet. Until it does, connect with a copied session below.
+          </p>
+        )}
+
+        <details open={!oauth} className={oauth ? "mt-3 rounded-[6px] bg-inset px-2.5 py-2 shadow-[inset_0_0_0_1px_var(--c-line)]" : undefined}>
+          <summary className={oauth ? "cursor-pointer select-none text-[12px] text-muted hover:text-fg" : "hidden"}>Use a copied session instead</summary>
+
         {isMobile ? (
           <p className="mt-2 text-[12px] leading-snug text-warn">A phone has no browser developer tools, so these steps need a computer. On a phone the saved parcels are shown.</p>
         ) : null}
@@ -230,6 +247,7 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
             {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <LogIn className="size-3.5" />} {busy ? "Checking…" : "Connect"}
           </button>
         </div>
+        </details>
       </div>
     </div>
   );
@@ -238,9 +256,13 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
 /** The sign-in window's note, and the dialog that takes a session. Rendered once, by the map page. */
 export function SignInNote() {
   const current = useFlow();
+  const status = useCredentialStatus();
   useEffect(() => stopWatching, []);
   if (current.kind === "idle") return null;
-  if (current.kind === "connect") return createPortal(<ConnectDialog onClose={() => set({ kind: "idle" })} />, document.body);
+  if (current.kind === "connect") {
+    const oauth = status !== null && status !== "unreachable" && status.oauth === true;
+    return createPortal(<ConnectDialog onClose={() => set({ kind: "idle" })} oauth={oauth} />, document.body);
+  }
   return createPortal(
     <div role={current.kind === "problem" ? "alert" : "status"} className="map-glass fixed bottom-[6rem] left-1/2 sm:bottom-16 z-[100] flex w-[min(92vw,460px)] -translate-x-1/2 items-start gap-3 px-4 py-3 text-[12.5px] leading-relaxed text-fg animate-fade-in">
       {current.kind === "waiting" ? <LoaderCircle className="mt-0.5 size-4 shrink-0 animate-spin text-muted" /> : current.kind === "info" ? <Info className="mt-0.5 size-4 shrink-0 text-muted" /> : <LogIn className="mt-0.5 size-4 shrink-0 text-gold" />}

@@ -28,6 +28,8 @@ export interface CredentialStatus {
   state: "unknown" | "ok" | "expired" | "missing";
   /** This browser has signed in with its own Atlas Earth session (see server/visitor.ts). */
   visitor: boolean;
+  /** Atlas Earth has given this site OAuth settings, so "Sign in with Atlas Earth" can start the real login. */
+  oauth: boolean;
   checkedAt: string | null;
 }
 

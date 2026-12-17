@@ -102,7 +102,7 @@ server/auth.ts               OAuth 2.0 authorization code + PKCE; tokens kept se
 server/session.ts            AES-GCM sealed cookies (HttpOnly, Secure, SameSite=Lax), PKCE helpers
 server/http.ts               Env settings, CORS for the one allowed origin, safe return paths
 src/leaderboard/auth.ts      the page's three calls: connectUrl(), loadMe(), disconnect()
-scripts/auth-check.ts        `npm run verify:auth`: the whole flow against a pretend Atlas Earth (26 checks)
+scripts/auth-check.ts        `npm run verify:auth`: the whole flow against a pretend Atlas Earth (29 checks)
 ```
 
 Players sign in on Atlas Earth's own page, so the site never sees a password. The access and refresh tokens live
