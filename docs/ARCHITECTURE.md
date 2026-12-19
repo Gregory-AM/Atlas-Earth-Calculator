@@ -1,6 +1,6 @@
 # Atlas Earth Calculator: architecture
 
-Five static pages (React, TypeScript, Vite, Tailwind), all built by `vite build`:
+Four static pages (React, TypeScript, Vite, Tailwind), all built by `vite build`. The dashboard and the map are hidden for now: their code and pages stay in the repo, but they are not in the build, not in the site navigation, and old links redirect to the homepage (`public/_redirects`).
 
 * `/` (`index.html` → `src/home-main.tsx`): the product homepage. It explains the calculator, shows
   a live preview from the player's saved numbers and an FAQ.
@@ -11,7 +11,7 @@ Five static pages (React, TypeScript, Vite, Tailwind), all built by `vite build`
 * `/rates/` (`rates/index.html` → `src/rates-main.tsx` → `components/rates.tsx`): base rates, ad
   boost tiers, passport bonuses and SRB rules, one topic per section, with the player's tier marked.
 
-* `/map/` (`map/index.html` → `src/map-main.tsx` → `components/map.tsx`): the parcel map, a full-screen app. The map fills the
+* `/map/` (hidden; `map/index.html` → `src/map-main.tsx` → `components/map.tsx`): the parcel map, a full-screen app. The map fills the
   window and everything floats over it: a top bar (page menu, place search, leaderboard switch, account), a layer dock,
   zoom/locate buttons, a parcel card and the **leaderboard** (the biggest landowners, global down to city, docked on
   the right). It opens on the player's own location (browser geolocation), else a shared link, else the last view, else
@@ -153,3 +153,16 @@ the tab regains focus or the network returns, so a connected player's stats and 
 
 Money is held as BigInt attodollars (10⁻¹⁸ USD) and multipliers as exact ratios, so nothing is
 rounded until it is shown.
+
+## Player dashboard pages (`/tracker/`, hidden)
+
+The dashboard is hidden from the application: `/tracker/` is not a build input, not in the navigation, tools grid, footer or PWA shortcuts, and old links redirect to the homepage. To show it again, add `tracker: "tracker/index.html"` to the build inputs in `vite.config.ts`, add the tracker entry to `PAGES`, `TOOLS` and `FOOTER_TOOLS` in `src/components/home.tsx`, restore the PWA shortcut and remove the `/tracker` redirects in `public/_redirects`.
+
+The signed-in dashboard (`src/tracker/dashboard.tsx`) is a full-width workspace (`.dl` design tokens in `src/index.css`) with a grouped sidebar, a context top bar and a slide-over navigation drawer on small screens. It has twelve pages in four sidebar groups:
+
+* **Account**: Overview (rent rate, account position, rent by period from snapshots or estimates, account history chart with metric and range selectors, rarity composition, four progression tracks, insights, goals, activity, minigames, growth), Portfolio (rarity table with odds and drift, income, passport, boost tiers, projections, parcel form), Earnings (rent at every scale, history chart with metric and range switches, period changes, projection horizon, rent milestones, sortable rarity income, what-if calculator).
+* **Income**: Boost (multiplier, manual override and timer, with/without boost, missed rent, boost-day log and chart, US tier table), Passport (badges, tiers, state vs city, bonus rent, badge collection and log), Atlas Bucks (balance, earned/spent, filterable and sortable transaction ledger, purchase milestones, manual transaction and rollup forms), Minigames.
+* **Plan**: Goals & milestones (CRUD goals in `users/{uid}/goals`, progress, filters and ETAs from history), Insights (derived alerts with read state, read filter and category preferences, next milestones).
+* **Manage**: History & data (ROI, break-even, snapshots with filter, CSV/JSON exports, sync status, event ledger), Daily sheet, Settings (profile, theme, display currency, overview layout, connection status, exports, account deletion).
+
+All pages read `PageProps` from `src/tracker/dash/props.ts` and build on the shared kit in `src/tracker/dash/kit.tsx` (`PageHeader`, `Panel`, `Metric`, `Tag`, `Segmented`, `Bar`, `EmptyState`, `ErrorState`, `Skeleton`, `Disclosure`, `useSort`/`SortHeader`, `EventList`, `SourcesBody`). Flat surfaces, hairline borders and the `var(--d-*)` tokens replace the old gradients and glow cards. Figures come from `deriveDashboard` (`src/tracker/dash/derive.ts`) which combines `src/domain/tracker.ts` with `src/domain/analytics.ts`. Charts (`src/tracker/dash/charts.tsx`) are plain SVG (line/area with axes and hover inspector, signed bars, donut, stacked bar, sparkline) with no chart dependency. `PlayerDashboard` also takes a `preview` prop with static data; in that mode it does not open Firestore listeners.

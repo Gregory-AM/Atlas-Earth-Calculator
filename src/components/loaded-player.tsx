@@ -34,7 +34,7 @@ export function LoadedPlayer({
   if (!loaded) return null;
 
   return (
-    <div className="mt-6 flex flex-wrap items-center gap-3 rounded-[10px] px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--c-line)]">
+    <div className="flex flex-wrap items-center gap-3 rounded-[8px] bg-inset px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--c-line)]">
       {loaded.avatar ? <img src={loaded.avatar} alt="" width={32} height={32} loading="lazy" className="size-8 shrink-0 rounded-full object-cover" /> : null}
       <div className="min-w-0">
         <p className="truncate text-[13px] font-semibold text-fg">{loaded.name ?? "Player"}</p>

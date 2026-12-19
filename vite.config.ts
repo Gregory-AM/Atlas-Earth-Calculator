@@ -2,7 +2,6 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
-// @ts-expect-error this project has no Node typings; Vite runs this file in Node
 import { readFileSync } from "node:fs";
 
 const DARK = "#060708";
@@ -50,7 +49,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,mjs,css,html,svg,png,ico}"],
-        // Three real pages, each precached at its own URL ("/calculator/" → calculator/index.html).
+        // Real pages, each precached at its own URL ("/calculator/" → calculator/index.html).
         navigateFallback: null,
         cleanupOutdatedCaches: true,
         // A new version takes over straight away instead of waiting for every tab to close.
@@ -83,7 +82,7 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      // Four pages: the product homepage, the calculator, Atlas Bucks and rates & tiers. The map is hidden for now.
+      // The homepage, the calculator, Atlas Bucks and rates & tiers. The dashboard and the map are hidden for now.
       input: {
         home: "index.html",
         calculator: "calculator/index.html",

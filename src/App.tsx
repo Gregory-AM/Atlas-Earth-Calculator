@@ -1,10 +1,11 @@
 /**
- * The rent calculator. Inputs sit in one hairline panel on the left; the answer and the breakdown stack on the
- * right. On phones the answer comes first, then the inputs, then the breakdown, with a floating answer bar.
+ * The rent calculator, built as a dashboard: a framed shell with a top bar, a control sidebar, a headline
+ * answer, a metric strip and a bento grid of breakdown panels. On phones the answer comes first, then the
+ * inputs, then the breakdown, with a floating answer bar.
  */
-import { ArrowRight, ArrowUp, BookOpen, ChevronDown, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowRight, ArrowUp, BookOpen, LayoutDashboard, Lock, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { RATES_URL, SiteFooter, SiteNav } from "./components/home";
+import { DashboardNav, RATES_URL, SiteFooter } from "./components/home";
 import { Amount, Chip, InfoTip, Progress, Segmented, Stepper, Switch, cx } from "./components/ui";
 import { MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCELS, PASSPORT_TIERS, RATES, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PARCEL_CAP, type ParcelId } from "./config/game";
 import { AVG_MONTH_DAYS, daysToReach, GOALS, MONTH_DAYS, MONTH_NOTE, PERIODS, SPANS, type PeriodId, type Results, type SpanId } from "./engine";
@@ -49,60 +50,62 @@ function Label({ children, className }: { children: ReactNode; className?: strin
   return <p className={cx("font-mono text-[9.5px] uppercase tracking-[0.16em] text-subtle", className)}>{children}</p>;
 }
 
-/** A card in the breakdown stack. */
-function Card({ title, note, aside, children, className }: { title: ReactNode; note?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
+/** A panel in the breakdown grid: a solid card with a ruled header. */
+function Card({ title, note, aside, children, className, tone }: { title: ReactNode; note?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string; tone?: "srb" }) {
   return (
-    <section className={cx("panel rounded-[14px]", className)}>
-      <div className="flex items-start justify-between gap-3 px-5 pt-5">
+    <section className={cx("calc-card", tone === "srb" && "tone-srb", className)}>
+      <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
         <div className="min-w-0">
-          <h2 className="text-[14px] font-semibold tracking-[-0.02em] text-fg">{title}</h2>
-          {note ? <p className="mt-1 text-[11.5px] leading-snug text-muted">{note}</p> : null}
+          <h2 className="text-[13.5px] font-semibold tracking-[-0.015em] text-fg">{title}</h2>
+          {note ? <p className="mt-1 text-[11px] leading-snug text-muted">{note}</p> : null}
         </div>
-        {aside ? <div className="shrink-0">{aside}</div> : null}
-      </div>
-      <div className="px-5 pb-5 pt-4">{children}</div>
+        {aside ? <div className="shrink-0 pt-0.5">{aside}</div> : null}
+      </header>
+      <div className="p-5">{children}</div>
     </section>
   );
 }
 
-/** One figure in a strip: a row on phones, a column with a hairline on wider screens. */
-function Figure({ label, value, tone, className }: { label: ReactNode; value: ReactNode; tone?: boolean; className?: string }) {
+/** One figure in an inset strip. */
+function Figure({ label, value, tone }: { label: ReactNode; value: ReactNode; tone?: boolean }) {
   return (
-    <div className={cx("flex min-w-0 items-baseline justify-between gap-4 py-2.5 sm:block sm:px-4 sm:py-3 sm:first:pl-0 sm:last:pr-0", className)}>
+    <div className="min-w-0 px-4 py-3.5">
       <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-subtle">{label}</p>
-      <p className={cx("text-[13.5px] font-semibold tracking-[-0.02em] tabular sm:mt-1", tone ? "tone-text" : "text-fg")}>
+      <p className={cx("mt-1.5 text-[14px] font-semibold tracking-[-0.02em] tabular", tone ? "tone-text" : "text-fg")}>
         {typeof value === "string" ? <Amount value={value} /> : value}
       </p>
     </div>
   );
 }
 
-/** The strip that holds a few figures. */
-const figureStrip = "divide-y divide-line border-y border-line sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0";
+/** The inset strip that holds a few figures. */
+const figureStrip = "grid grid-cols-1 divide-y divide-line overflow-hidden rounded-[8px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)] sm:grid-cols-3 sm:divide-x sm:divide-y-0";
 
-/** A numbered block in the inputs panel. */
+/** A numbered block in the control sidebar. */
 function InputSection({ step, title, note, aside, children }: { step: string; title: string; note: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <div>
+    <section>
       <div className="flex items-start justify-between gap-3 px-5 pb-1 pt-5">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="mt-px font-mono text-[10px] tabular text-subtle">{step}</span>
+          <span className="mt-px inline-flex h-[18px] min-w-[24px] shrink-0 items-center justify-center rounded-[3px] bg-inset px-1 font-mono text-[9.5px] font-medium tabular text-subtle shadow-[inset_0_0_0_1px_var(--c-line)]">
+            {step}
+          </span>
           <div className="min-w-0">
-            <h2 className="text-[13.5px] font-semibold tracking-[-0.015em] text-fg">{title}</h2>
-            <p className="mt-0.5 text-[11.5px] leading-snug text-muted">{note}</p>
+            <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-fg">{title}</h2>
+            <p className="mt-0.5 text-[11px] leading-snug text-muted">{note}</p>
           </div>
         </div>
         {aside ? <div className="shrink-0">{aside}</div> : null}
       </div>
       <div className="px-5 pb-4 pt-2">{children}</div>
-    </div>
+    </section>
   );
 }
 
 /** A label and a control, with a hairline above every row but the first. */
 function InputRow({ label, note, lead, children }: { label: ReactNode; note?: ReactNode; lead?: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex min-h-[52px] items-center justify-between gap-3 border-t border-line py-2 first:border-t-0">
+    <div className="flex min-h-[50px] items-center justify-between gap-3 border-t border-line py-2 first:border-t-0">
       <div className="flex min-w-0 items-center gap-2.5">
         {lead}
         <div className="min-w-0">
@@ -113,6 +116,11 @@ function InputRow({ label, note, lead, children }: { label: ReactNode; note?: Re
       <div className="shrink-0">{children}</div>
     </div>
   );
+}
+
+/** A row in a selectable list, used by the period tables. */
+function rowClass(active: boolean) {
+  return cx("group relative flex w-full items-center justify-between gap-3 px-2.5 py-2.5 text-left transition-colors", active ? "bg-accent-soft" : "hover:bg-elevated");
 }
 
 /* ------------------------------------------------------------- answer */
@@ -141,7 +149,7 @@ function Answer({
   const value = srbMode ? r.srbNow.srb[span] : r.withBoosts[period];
 
   return (
-    <section ref={heroRef} className={cx("panel rounded-[14px]", srbMode ? "tone-srb" : "tone-normal")}>
+    <section ref={heroRef} className={cx("calc-card hero", srbMode ? "tone-srb" : "tone-normal")}>
       <div className="p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="inline-flex items-center gap-2">
@@ -173,7 +181,7 @@ function Answer({
         <div className="mt-8">
           <Label>{srbMode ? "Earned during the event" : "Estimated rent"}</Label>
         </div>
-        <p key={value.toString()} className="animate-num mt-3 break-all text-[42px] font-semibold leading-[0.95] tracking-[-0.05em] text-fg sm:text-[68px]">
+        <p key={value.toString()} className="animate-num mt-3 break-all text-[42px] font-semibold leading-[0.95] tracking-[-0.05em] text-fg sm:text-[66px]">
           <Amount value={money(value)} prefixClass="mr-[0.04em] inline-block -translate-y-[0.44em] text-[0.44em] font-medium tracking-normal text-muted" dimClass="text-subtle" />
         </p>
         <p className="mt-3 text-[12.5px] text-muted">
@@ -205,7 +213,7 @@ function Answer({
           )}
         </div>
 
-        <div className={cx("mt-5", figureStrip)}>
+        <div className={cx("mt-6", figureStrip)}>
           {srbMode ? (
             <>
               <Figure label="Same time, normal" value={money(r.srbNow.normal[span])} />
@@ -327,31 +335,27 @@ function BoostStep({ state, set, r }: { state: AppState; set: Set; r: Results })
 function PeriodsBlock({ state, r, period, setPeriod }: { state: AppState; r: Results; period: PeriodId; setPeriod: (p: PeriodId) => void }) {
   const boostOn = state.boostEnabled;
   return (
-    <Card title="Rent by period" note="Tap a row to show it in the answer." aside={boostOn ? <Label className="pt-1">Boost on</Label> : <Label className="pt-1">No boost</Label>}>
-      <div className="divide-y divide-line border-y border-line">
+    <Card title="Rent by period" note="Tap a row to show it in the answer." aside={<Chip tone={boostOn ? "accent" : "neutral"}>{boostOn ? "Boost on" : "No boost"}</Chip>}>
+      <div className="-mx-2.5 divide-y divide-line">
         {PERIODS.map((p) => {
           const active = period === p.id;
           return (
-            <button
-              key={p.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setPeriod(p.id)}
-              className={cx("group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-2 py-2.5 text-left transition-colors", active ? "bg-elevated" : "hover:bg-elevated/60")}
-            >
-              <span className={cx("flex min-w-0 items-center gap-2 text-[12.5px]", active ? "text-fg" : "text-muted group-hover:text-fg")}>
-                {p.label}
-                {p.id === "month" ? <InfoTip text={MONTH_NOTE} /> : null}
-              </span>
-              <span className="min-w-0 text-right">
-                <span className="block text-[13px] font-semibold tracking-[-0.01em] text-fg tabular">
-                  <Amount value={money(r.withBoosts[p.id])} dimClass="text-subtle" />
+            <button key={p.id} type="button" aria-pressed={active} onClick={() => setPeriod(p.id)} className={rowClass(active)}>
+              <span className="min-w-0">
+                <span className={cx("flex items-center gap-1.5 text-[12.5px] font-medium", active ? "text-fg" : "text-muted group-hover:text-fg")}>
+                  {p.label}
+                  {p.id === "month" ? <InfoTip text={MONTH_NOTE} /> : null}
                 </span>
                 {boostOn ? (
                   <span className="mt-0.5 block text-[10px] text-subtle tabular">
                     <Amount value={money(r.noAds[p.id])} dimClass="text-subtle" /> without
                   </span>
                 ) : null}
+              </span>
+              <span className="min-w-0 text-right">
+                <span className={cx("block text-[12.5px] font-semibold tracking-[-0.01em] tabular", active ? "text-accent" : "text-fg")}>
+                  <Amount value={money(r.withBoosts[p.id])} dimClass="text-subtle" />
+                </span>
               </span>
             </button>
           );
@@ -364,7 +368,7 @@ function PeriodsBlock({ state, r, period, setPeriod }: { state: AppState; r: Res
 function SrbEventsBlock({ state, r }: { state: AppState; r: Results }) {
   return (
     <Card
-      className="tone-srb"
+      tone="srb"
       title="Super Rent Boost events"
       note={`${formatCount(state.srbEventsPerMonth)} a month, ${SRB_EVENT_HOURS} hours each.`}
       aside={<Chip tone="gold">{srbBoost(r)}</Chip>}
@@ -375,15 +379,15 @@ function SrbEventsBlock({ state, r }: { state: AppState; r: Results }) {
         <Figure label={`A year · ${formatCount(r.srb.hoursPerMonth * 12)} h`} value={money(r.srb.year)} />
       </div>
       <div className="mt-4 space-y-2">
-        <div className="flex items-baseline justify-between gap-3 rounded-[8px] bg-gold-soft px-3.5 py-2.5 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_24%,transparent)]">
+        <div className="flex items-baseline justify-between gap-3 rounded-[6px] bg-gold-soft px-3.5 py-2.5 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_24%,transparent)]">
           <span className="text-[11.5px] text-muted">Average month with SRB</span>
-          <span className="text-[13px] font-semibold text-gold tabular">
+          <span className="text-[12.5px] font-semibold text-gold tabular">
             <Amount value={money(r.averageMonth)} />
           </span>
         </div>
-        <div className="flex items-baseline justify-between gap-3 rounded-[8px] bg-gold-soft px-3.5 py-2.5 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_24%,transparent)]">
+        <div className="flex items-baseline justify-between gap-3 rounded-[6px] bg-gold-soft px-3.5 py-2.5 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_24%,transparent)]">
           <span className="text-[11.5px] text-muted">Year with SRB events</span>
-          <span className="text-[13px] font-semibold text-gold tabular">
+          <span className="text-[12.5px] font-semibold text-gold tabular">
             <Amount value={money(r.yearWithSrb)} />
           </span>
         </div>
@@ -422,10 +426,7 @@ function GoalsBlock({ r }: { r: Results }) {
   const longest = Math.max(1e-9, ...rows.map((row) => row.result?.days ?? 0));
 
   return (
-    <Card
-      title="Time to a goal"
-      note={events ? "Long goals count your SRB events." : "Based on your daily rent."}
-    >
+    <Card title="Time to a goal" note={events ? "Long goals count your SRB events." : "Based on your daily rent."}>
       <div className="rounded-[8px] bg-inset px-4 py-3.5 shadow-[inset_0_0_0_1px_var(--c-line)]">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -459,12 +460,12 @@ function GoalsBlock({ r }: { r: Results }) {
               type="button"
               onClick={() => setCustom(amount)}
               aria-pressed={active}
-              className={cx("group grid w-full grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-3 rounded-[6px] px-1.5 py-2 text-left transition-colors hover:bg-elevated", active && "bg-elevated")}
+              className={cx("group grid w-full grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-3 rounded-[4px] px-1.5 py-2 text-left transition-colors hover:bg-elevated", active && "bg-elevated")}
             >
               <span className="text-[12px] font-semibold text-fg tabular">${formatCount(amount)}</span>
-              <span className="h-1 overflow-hidden rounded-full bg-[var(--c-line)]">
+              <span className="h-1 overflow-hidden rounded-[2px] bg-[var(--c-line)]">
                 <span
-                  className={cx("block h-full rounded-full transition-[width] duration-500", active ? "bg-accent" : "bg-[color-mix(in_oklab,var(--c-accent)_40%,transparent)]")}
+                  className={cx("block h-full rounded-[2px] transition-[width] duration-500", active ? "bg-accent" : "bg-[color-mix(in_oklab,var(--c-accent)_40%,transparent)]")}
                   style={{ width: `${result ? Math.max(3, (result.days / longest) * 100) : 0}%` }}
                 />
               </span>
@@ -521,25 +522,19 @@ function SrbBreakdown({ r, span, setSpan }: { r: Results; span: SpanId; setSpan:
   const { srb, normal } = r.srbNow;
   return (
     <Card
-      className="tone-srb"
+      tone="srb"
       title="This event vs your normal boost"
       note="Gold is what the event pays, with your normal boost underneath."
       aside={<Chip tone="gold">{srbBoost(r)}</Chip>}
     >
-      <div className="divide-y divide-line border-y border-line">
+      <div className="-mx-2.5 divide-y divide-line">
         {SPANS.map((s) => {
           const active = span === s.id;
           return (
-            <button
-              key={s.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setSpan(s.id)}
-              className={cx("grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-2 py-2.5 text-left transition-colors", active ? "bg-elevated" : "hover:bg-elevated/60")}
-            >
-              <span className={cx("text-[12.5px]", active ? "text-fg" : "text-muted")}>{s.label}</span>
+            <button key={s.id} type="button" aria-pressed={active} onClick={() => setSpan(s.id)} className={rowClass(active)}>
+              <span className={cx("text-[12.5px]", active ? "font-medium text-fg" : "text-muted")}>{s.label}</span>
               <span className="text-right">
-                <span className="block text-[13px] font-semibold text-gold tabular">
+                <span className="block text-[12.5px] font-semibold text-gold tabular">
                   <Amount value={money(srb[s.id])} />
                 </span>
                 <span className="mt-0.5 block text-[10px] text-subtle tabular">
@@ -550,9 +545,9 @@ function SrbBreakdown({ r, span, setSpan }: { r: Results; span: SpanId; setSpan:
           );
         })}
       </div>
-      <div className="mt-4 flex items-baseline justify-between gap-3 rounded-[8px] bg-gold-soft px-3.5 py-2.5 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_24%,transparent)]">
+      <div className="mt-4 flex items-baseline justify-between gap-3 rounded-[6px] bg-gold-soft px-3.5 py-2.5 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_24%,transparent)]">
         <span className="text-[11.5px] text-muted">Extra from this event</span>
-        <span className="text-[13px] font-semibold text-gold tabular">
+        <span className="text-[12.5px] font-semibold text-gold tabular">
           +<Amount value={money(srb.event - normal.event)} />
         </span>
       </div>
@@ -560,6 +555,7 @@ function SrbBreakdown({ r, span, setSpan }: { r: Results; span: SpanId; setSpan:
   );
 }
 
+/** The method, always open: one numbered row for each step behind the answer. */
 function HowItWorks({ state, r }: { state: AppState; r: Results }) {
   const boostOn = state.boostEnabled;
   const passportX = r.passport ? ` × ${round(1 + r.passport / 100)} passport` : "";
@@ -581,22 +577,16 @@ function HowItWorks({ state, r }: { state: AppState; r: Results }) {
   lines.push(`A month is the current one (${MONTH_DAYS} days) and a year is 365 days. Every digit is shown, never rounded to cents.`);
 
   return (
-    <details className="panel group rounded-[14px]">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
-        <span className="text-[13.5px] font-semibold tracking-[-0.01em] text-fg">How it's worked out</span>
-        <span className="grid size-7 place-items-center rounded-[6px] text-muted shadow-[inset_0_0_0_1px_var(--c-line)]">
-          <ChevronDown className="size-3.5 transition-transform duration-300 group-open:rotate-180" />
-        </span>
-      </summary>
-      <ul className="space-y-2.5 px-5 pb-5 text-[12.5px] leading-relaxed text-muted">
-        {lines.map((line) => (
-          <li key={line} className="flex gap-2.5">
-            <span className="mt-[7px] size-1 shrink-0 bg-accent" />
-            <span>{line}</span>
+    <Card title="How it's worked out" note="The steps behind the number above, with your current inputs.">
+      <ol className="divide-y divide-line">
+        {lines.map((line, index) => (
+          <li key={line} className="flex items-start gap-3.5 py-3 first:pt-0 last:pb-0">
+            <span className="mt-[3px] font-mono text-[9.5px] tabular text-accent">{String(index + 1).padStart(2, "0")}</span>
+            <span className="text-[12px] leading-relaxed text-muted">{line}</span>
           </li>
         ))}
-      </ul>
-    </details>
+      </ol>
+    </Card>
   );
 }
 
@@ -604,10 +594,12 @@ function RatesLink() {
   return (
     <a
       href={RATES_URL}
-      className="group flex items-center justify-between gap-4 rounded-[14px] px-5 py-4 shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)]"
+      className="calc-card group flex items-center justify-between gap-4 px-5 py-4 transition-shadow hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)]"
     >
       <span className="flex min-w-0 items-center gap-3">
-        <BookOpen className="size-4 shrink-0 text-muted" strokeWidth={1.6} />
+        <span className="grid size-8 shrink-0 place-items-center rounded-[6px] bg-inset text-muted shadow-[inset_0_0_0_1px_var(--c-line)]">
+          <BookOpen className="size-4" strokeWidth={1.6} />
+        </span>
         <span className="min-w-0">
           <span className="block text-[13px] font-semibold tracking-[-0.01em] text-fg">Rates and tiers</span>
           <span className="mt-0.5 block text-[11.5px] leading-snug text-muted">Every rate, boost tier and passport bonus, with yours marked.</span>
@@ -615,6 +607,51 @@ function RatesLink() {
       </span>
       <ArrowRight className="size-4 shrink-0 text-subtle transition-transform group-hover:translate-x-0.5" />
     </a>
+  );
+}
+
+/* ------------------------------------------------------------- dashboard KPIs */
+
+const PERIOD_KPI: Record<PeriodId, string> = { second: "Second", hour: "Hour", day: "Day", week: "Week", month: "Month", year: "Year" };
+
+/** The metric strip: rent at every period in one band. Each cell jumps the answer to that period. */
+function KpiStrip({ state, r, period, setPeriod }: { state: AppState; r: Results; period: PeriodId; setPeriod: (p: PeriodId) => void }) {
+  const srb = r.schedule.srbEnabled;
+  return (
+    <section aria-label="Rent at a glance" className="calc-card tone-normal overflow-hidden">
+      <div className="grid grid-cols-2 gap-px bg-[var(--c-line)] sm:grid-cols-3 xl:grid-cols-6">
+        {PERIODS.map((p) => {
+          const active = period === p.id;
+          const showSrbYear = p.id === "year" && srb;
+          const value = showSrbYear ? r.yearWithSrb : r.withBoosts[p.id];
+          return (
+            <button
+              key={p.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setPeriod(p.id)}
+              data-active={active}
+              className="calc-cell relative min-w-0 bg-[var(--c-surface-solid)] px-4 py-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
+            >
+              <span className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[9px] uppercase tracking-[0.15em] text-subtle">{PERIOD_KPI[p.id]}</span>
+                {showSrbYear ? (
+                  <span className="rounded-[3px] bg-gold-soft px-1.5 py-px font-mono text-[8px] uppercase tracking-[0.08em] text-gold">SRB</span>
+                ) : active ? (
+                  <span className="size-1.5 rounded-[1px] bg-accent" />
+                ) : null}
+              </span>
+              <span className={cx("mt-2 block break-all text-[14.5px] font-semibold leading-tight tracking-[-0.03em] tabular", active ? "text-accent" : "text-fg")}>
+                <Amount value={money(value)} dimClass="text-subtle" />
+              </span>
+              <span className="mt-1.5 block truncate text-[10px] text-subtle">
+                {showSrbYear ? "Includes events" : p.id === "second" || p.id === "hour" ? (state.boostEnabled ? "Boosted rate" : "No boost") : state.boostEnabled ? "With boost" : "No boost"}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -743,74 +780,114 @@ export default function App() {
 
   const barValue = srbMode ? r.srbNow.srb[span] : r.withBoosts[period];
   const barLabel = srbMode ? `SRB · ${SPAN_SHORT[span].toLowerCase()}` : `Per ${PERIOD_SHORT[period] === "Sec" ? "second" : PERIOD_SHORT[period].toLowerCase()}`;
+  const hasParcels = r.totalParcels > 0;
 
   return (
     <div className="min-h-screen">
-      <SiteNav page="calculator" dark={dark} onToggleTheme={toggleTheme} />
+      <main className="w-full pb-28 lg:pb-10">
+        <div className="calc-shell calc-shell-full tone-normal">
+          <DashboardNav page="calculator" dark={dark} onToggleTheme={toggleTheme} />
 
-      <main className="mx-auto w-full max-w-[1160px] px-5 pb-28 pt-10 sm:px-8 sm:pt-14 lg:pb-20">
-        <div className="flex animate-fade-in flex-wrap items-end justify-between gap-5">
-          <div>
-            <div className="flex items-center gap-3">
-              <span className="inline-flex size-1.5 rounded-full bg-accent" />
-              <Label className="text-muted">Rent calculator</Label>
+          <div className="mx-auto w-full max-w-[1320px]">
+          {/* Top bar: the page name and a live summary of the numbers. */}
+          <header className="flex flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
+            <div className="flex min-w-0 items-center gap-3.5">
+              <span className="grid size-10 shrink-0 place-items-center rounded-[8px] bg-accent-soft text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_30%,transparent)]">
+                <LayoutDashboard className="size-[18px]" strokeWidth={1.8} />
+              </span>
+              <div className="min-w-0">
+                <Label>Rent calculator</Label>
+                <h1 className="mt-1 text-[22px] font-semibold leading-none tracking-[-0.035em] text-fg sm:text-[26px]">Rent overview</h1>
+              </div>
             </div>
-            <h1 className="mt-4 text-[32px] font-semibold leading-[1.02] tracking-[-0.05em] text-fg sm:text-[44px]">Run your numbers.</h1>
-            <p className="mt-3 max-w-[480px] text-[13.5px] leading-relaxed text-muted">Enter your parcel counts and settings. Every figure updates as you type.</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              if (window.confirm("Reset all parcels, badges and boost settings to the defaults?")) set({ ...createDefaultState(), theme: state.theme });
-            }}
-            className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[7px] px-3.5 text-[12px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
-          >
-            <RotateCcw className="size-3.5" /> Reset
-          </button>
-        </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-inset px-3 text-[12px] text-muted shadow-[inset_0_0_0_1px_var(--c-line)] tabular">
+                <span className="font-semibold text-fg">{formatCount(r.totalParcels)}</span> parcels
+              </span>
+              <span className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-inset px-3 text-[12px] text-muted shadow-[inset_0_0_0_1px_var(--c-line)] tabular">
+                Boost <span className="font-semibold text-fg">{state.boostEnabled ? formatMultiplier(r.regular.multiplier) : "off"}</span>
+              </span>
+              <span className="hidden h-9 items-center gap-1.5 rounded-[6px] bg-inset px-3 text-[12px] text-muted shadow-[inset_0_0_0_1px_var(--c-line)] tabular sm:inline-flex">
+                Passport <span className="font-semibold text-fg">+{r.passport}%</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm("Reset all parcels, badges and boost settings to the defaults?")) set({ ...createDefaultState(), theme: state.theme });
+                }}
+                className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[6px] px-3.5 text-[12px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
+              >
+                <RotateCcw className="size-3.5" /> Reset
+              </button>
+            </div>
+          </header>
 
-        <LoadedPlayer
-          loaded={loaded}
-          perSecond={money(r.withBoosts.second)}
-          rate={r.withBoosts.second}
-          onClear={() => {
-            setLoaded(null);
-            forgetPlayer();
-          }}
-        />
-
-        <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start lg:gap-6">
-          {/* Phones: the answer first, then the three input steps, then the breakdown. Desktop: inputs on the left. */}
-          <div className="contents lg:col-start-2 lg:row-start-1 lg:block lg:space-y-5">
-            <div className="order-1">
-              <Answer state={state} set={set} r={r} period={period} setPeriod={setPeriod} span={span} setSpan={setSpan} heroRef={heroRef} />
+          {loaded ? (
+            <div className="border-t border-line px-4 py-3 sm:px-6">
+              <LoadedPlayer
+                loaded={loaded}
+                perSecond={money(r.withBoosts.second)}
+                rate={r.withBoosts.second}
+                onClear={() => {
+                  setLoaded(null);
+                  forgetPlayer();
+                }}
+              />
             </div>
-            <div className="order-3 space-y-4 pt-1 lg:space-y-5 lg:pt-0">
-              {srbMode ? (
-                <SrbBreakdown r={r} span={span} setSpan={setSpan} />
-              ) : (
-                <>
-                  <PeriodsBlock state={state} r={r} period={period} setPeriod={setPeriod} />
-                  {r.schedule.srbEnabled ? <SrbEventsBlock state={state} r={r} /> : null}
-                  <GoalsBlock r={r} />
-                </>
-              )}
-              <RentByRarity state={state} r={r} />
-              <HowItWorks state={state} r={r} />
-              <RatesLink />
-            </div>
+          ) : null}
           </div>
 
-          <div className="order-2 lg:sticky lg:top-24 lg:col-start-1 lg:row-start-1">
-            <div className="mb-2.5 flex items-center justify-between gap-3 px-1">
-              <Label className="text-muted">Your numbers</Label>
+          <div className="calc-body border-t border-line">
+          <div className="mx-auto grid w-full max-w-[1320px] grid-cols-1 lg:grid-cols-[332px_minmax(0,1fr)] lg:items-start">
+            {/* Phones: the answer and metrics first, then the inputs, then the breakdown. Desktop: inputs on the left. */}
+            <div className="contents lg:col-start-2 lg:row-start-1 lg:block lg:divide-y lg:divide-line">
+              <div className="order-1 p-4 sm:p-5">
+                <Answer state={state} set={set} r={r} period={period} setPeriod={setPeriod} span={span} setSpan={setSpan} heroRef={heroRef} />
+              </div>
+              <div className="order-2 px-4 pb-4 sm:px-5 sm:pb-5 lg:py-5">
+                <KpiStrip state={state} r={r} period={period} setPeriod={setPeriod} />
+              </div>
+              <div className="order-4 space-y-4 p-4 pt-1 sm:p-5 sm:pt-1 lg:space-y-4 lg:p-5">
+                {srbMode ? (
+                  <SrbBreakdown r={r} span={span} setSpan={setSpan} />
+                ) : (
+                  <>
+                    <div className={cx("grid gap-4", r.schedule.srbEnabled && "md:grid-cols-2")}>
+                      <PeriodsBlock state={state} r={r} period={period} setPeriod={setPeriod} />
+                      {r.schedule.srbEnabled ? <SrbEventsBlock state={state} r={r} /> : null}
+                    </div>
+                    <GoalsBlock r={r} />
+                  </>
+                )}
+                <div className={cx("grid gap-4", hasParcels && "xl:grid-cols-2")}>
+                  <HowItWorks state={state} r={r} />
+                  <RentByRarity state={state} r={r} />
+                </div>
+                <RatesLink />
+              </div>
             </div>
-            <div className="panel divide-y divide-line rounded-[14px]">
-              <ParcelsStep state={state} set={set} r={r} />
-              <PassportStep state={state} set={set} r={r} />
-              <BoostStep state={state} set={set} r={r} />
-            </div>
-            <p className="mt-3 px-1 text-[10.5px] leading-relaxed text-subtle">Saved in this browser. No account, nothing to sign up for.</p>
+
+            {/* The control sidebar: all inputs in one column. */}
+            <aside className="order-3 border-t border-line lg:sticky lg:top-0 lg:col-start-1 lg:row-start-1 lg:border-t-0 lg:border-r lg:bg-[color-mix(in_oklab,var(--c-canvas)_45%,var(--c-surface-solid))]">
+              <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-5">
+                <div>
+                  <Label>Control panel</Label>
+                  <h2 className="mt-1.5 text-[15px] font-semibold tracking-[-0.02em] text-fg">Your numbers</h2>
+                </div>
+                <span className="grid size-8 shrink-0 place-items-center rounded-[6px] bg-inset text-muted shadow-[inset_0_0_0_1px_var(--c-line)]">
+                  <SlidersHorizontal className="size-4" strokeWidth={1.7} />
+                </span>
+              </div>
+              <div className="divide-y divide-line border-t border-line">
+                <ParcelsStep state={state} set={set} r={r} />
+                <PassportStep state={state} set={set} r={r} />
+                <BoostStep state={state} set={set} r={r} />
+              </div>
+              <div className="flex items-center gap-2 border-t border-line px-5 py-3 text-[10.5px] leading-relaxed text-subtle">
+                <Lock className="size-3 shrink-0" /> Saved in this browser. No account needed.
+              </div>
+            </aside>
+          </div>
           </div>
         </div>
       </main>
@@ -824,7 +901,7 @@ export default function App() {
         aria-hidden={barHidden}
         tabIndex={barHidden ? -1 : 0}
         className={cx(
-          "panel fixed inset-x-3 bottom-3 z-20 flex items-center justify-between gap-3 rounded-[12px] bg-surface-solid/92 py-2 pl-4 pr-2 text-left transition-all duration-300 lg:hidden",
+          "calc-shell fixed inset-x-3 bottom-3 z-20 flex items-center justify-between gap-3 rounded-[10px] py-2 pl-4 pr-2 text-left transition-all duration-300 lg:hidden",
           srbMode ? "tone-srb" : "tone-normal",
           barHidden ? "pointer-events-none translate-y-[140%] opacity-0" : "translate-y-0 opacity-100",
         )}
@@ -833,7 +910,7 @@ export default function App() {
           <span className="block font-mono text-[9.5px] uppercase tracking-[0.14em] text-subtle">{barLabel}</span>
           <span className="mt-0.5 block truncate text-[16px] font-semibold tracking-[-0.02em] tone-text tabular">{money(barValue)}</span>
         </span>
-        <span className="grid size-9 shrink-0 place-items-center rounded-[7px] bg-gradient-to-br from-[var(--tone)] to-[var(--tone-2)] text-on-tone">
+        <span className="grid size-9 shrink-0 place-items-center rounded-[6px] bg-gradient-to-br from-[var(--tone)] to-[var(--tone-2)] text-on-tone">
           <ArrowUp className="size-4" strokeWidth={2.4} />
         </span>
       </button>

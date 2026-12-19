@@ -22,20 +22,30 @@
     "verify:grid": "esbuild scripts/grid-check.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/grid-check.mjs && node node_modules/.cache/grid-check.mjs",
     "verify:auth": "esbuild scripts/auth-check.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/auth-check.mjs && node node_modules/.cache/auth-check.mjs",
     "verify": "esbuild scripts/verify.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/verify.mjs && node node_modules/.cache/verify.mjs",
-    "parcels:collect": "esbuild scripts/collect-parcels.ts --bundle --platform=node --format=esm --log-level=warning --define:import.meta.env.BASE_URL=\"\\\"/\\\"\" --outfile=node_modules/.cache/collect-parcels.mjs && node node_modules/.cache/collect-parcels.mjs"
+    "parcels:collect": "esbuild scripts/collect-parcels.ts --bundle --platform=node --format=esm --log-level=warning --define:import.meta.env.BASE_URL=\"\\\"/\\\"\" --outfile=node_modules/.cache/collect-parcels.mjs && node node_modules/.cache/collect-parcels.mjs",
+    "test:domain": "esbuild tests/domain.test.ts --bundle --platform=node --format=esm --packages=external --log-level=warning --outfile=node_modules/.cache/domain.test.mjs && node node_modules/.cache/domain.test.mjs",
+    "test:rules": "esbuild tests/rules.test.ts --bundle --platform=node --format=esm --packages=external --log-level=warning --outfile=node_modules/.cache/rules.test.mjs && node node_modules/.cache/rules.test.mjs",
+    "seed:emulator": "esbuild scripts/seed-emulator.ts --bundle --platform=node --format=esm --packages=external --log-level=warning --outfile=node_modules/.cache/seed-emulator.mjs && node node_modules/.cache/seed-emulator.mjs",
+    "emulators": "firebase emulators:start --only firestore --project demo-atlas-tracker",
+    "test": "npm run test:domain && npm run test:analytics && npm run test:render && npm run test:rules",
+    "test:analytics": "esbuild tests/analytics.test.ts --bundle --platform=node --format=esm --packages=external --log-level=warning --outfile=node_modules/.cache/analytics.test.mjs && node node_modules/.cache/analytics.test.mjs",
+    "test:render": "esbuild tests/render-smoke.tsx --bundle --platform=node --format=esm --packages=external --jsx=automatic --define:import.meta.env={} --log-level=warning --outfile=node_modules/.cache/render-smoke.mjs && node node_modules/.cache/render-smoke.mjs"
   },
   "dependencies": {
+    "firebase": "^13.5.1",
     "lucide-react": "^0.475.0",
     "maplibre-gl": "^6.22.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@tailwindcss/vite": "^4.1.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vite-pwa/assets-generator": "^2.0.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "firebase-tools": "^16.0.1",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.7.3",
     "vite": "^6.1.0",

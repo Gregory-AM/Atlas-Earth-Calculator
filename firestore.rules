@@ -1,0 +1,311 @@
+rules_version = '2';
+
+// Firestore Security Rules for the Atlas Earth player tracker.
+//
+// - users/{uid} and its subcollections (snapshots, events, sheets) are private to that signed-in player.
+// - snapshots and events are append-only: once written they cannot be changed or removed.
+// - publicLeaderboards/{uid} is readable by everyone and may only be written by its owner,
+//   with exactly the non-sensitive display fields.
+// - config/boostTiers is read-only reference data for every player (writes denied for clients).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /users/{uid} {
+      // Current profile, portfolio, Atlas Bucks and totals.
+      allow get, list: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validProfile(request.resource.data);
+      // Account deletion removes the profile first; history becomes removable only after that.
+      allow delete: if isOwner(uid);
+
+      // Growth history checkpoints: append only. Removable only during account deletion
+      // (after the profile document is gone).
+      match /snapshots/{snapshotId} {
+        allow get: if isOwner(uid);
+        allow list: if isOwner(uid);
+        allow create: if isOwner(uid) && validSnapshot(request.resource.data);
+        allow update: if false;
+        allow delete: if isOwner(uid) && !profileExists(database, uid);
+      }
+
+      // Audit and history ledger: append only. Removable only during account deletion.
+      match /events/{eventId} {
+        allow get: if isOwner(uid);
+        allow list: if isOwner(uid);
+        allow create: if isOwner(uid) && validEvent(request.resource.data);
+        allow update: if false;
+        allow delete: if isOwner(uid) && !profileExists(database, uid);
+      }
+
+      // Player goals: owner only, fully editable.
+      match /goals/{goalId} {
+        allow get, list: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validGoal(request.resource.data);
+        allow delete: if isOwner(uid);
+      }
+
+      // The simple tracker sheet (one document, rows array) used by the tracker page.
+      match /sheets/{sheetId} {
+        allow get: if isOwner(uid) && sheetId == 'main';
+        allow create, update: if isOwner(uid) && sheetId == 'main' && validSheet(request.resource.data);
+        allow delete, list: if false;
+      }
+    }
+
+    // Public leaderboard: read by anyone, written only by the owner with display fields only.
+    match /publicLeaderboards/{uid} {
+      allow get, list: if true;
+      allow create, update: if isOwner(uid) && validLeaderboard(request.resource.data);
+      allow delete: if isOwner(uid) && !profileExists(database, uid);
+    }
+
+    // Reference config (boost tiers per country). Players can read it; only the console/admin may write.
+    match /config/{docId} {
+      allow get, list: if true;
+      allow write: if false;
+    }
+  }
+
+  /* ------------------------------------------------------------- helpers */
+
+  function isOwner(uid) {
+    return request.auth != null && request.auth.uid == uid;
+  }
+
+  function profileExists(db, uid) {
+    return exists(/databases/$(db)/documents/users/$(uid));
+  }
+
+  function isIntInRange(value, low, high) {
+    return value is int && value >= low && value <= high;
+  }
+
+  function isNumberInRange(value, low, high) {
+    return value is number && value >= low && value <= high;
+  }
+
+  function validCountryCode(code) {
+    return code is string && code.size() == 2 && code.matches('^[A-Z]{2}$');
+  }
+
+  function validHandle(handle) {
+    return handle is string && handle.size() >= 3 && handle.size() <= 24 && handle.matches('^[A-Za-z0-9 _.-]+$');
+  }
+
+  function validPassportPct(pct) {
+    return pct in [0, 5, 10, 15, 20, 25];
+  }
+
+  // 1-10 = +5%, 11-30 = +10%, 31-60 = +15%, 61-100 = +20%, 101+ = +25%.
+  function passportPctFor(badges) {
+    return badges < 1 ? 0
+      : badges < 11 ? 5
+      : badges < 31 ? 10
+      : badges < 61 ? 15
+      : badges < 101 ? 20
+      : 25;
+  }
+
+  function validCounts(counts) {
+    return counts is map
+      && counts.keys().hasOnly(['common', 'rare', 'epic', 'legendary'])
+      && counts.keys().hasAll(['common', 'rare', 'epic', 'legendary'])
+      && isIntInRange(counts.common, 0, 1000000)
+      && isIntInRange(counts.rare, 0, 1000000)
+      && isIntInRange(counts.epic, 0, 1000000)
+      && isIntInRange(counts.legendary, 0, 1000000);
+  }
+
+  function validActiveTitles(titles) {
+    return titles is map
+      && titles.keys().hasOnly(['mayor', 'governor', 'president'])
+      && titles.keys().hasAll(['mayor', 'governor', 'president'])
+      && isIntInRange(titles.mayor, 0, 100000)
+      && isIntInRange(titles.governor, 0, 100000)
+      && isIntInRange(titles.president, 0, 100000);
+  }
+
+  function validTotals(totals) {
+    return totals is map
+      && totals.keys().hasOnly([
+        'lifetimeRentUsd', 'currentRentBalanceUsd', 'withdrawnUsd', 'rentConvertedToAbUsd',
+        'outOfPocketSpendUsd', 'adCyclesLogged', 'minigameNetAb', 'arcadeAb', 'surveyAb',
+        'wheelAb', 'merchantAb'
+      ])
+      && totals.keys().hasAll([
+        'lifetimeRentUsd', 'currentRentBalanceUsd', 'withdrawnUsd', 'rentConvertedToAbUsd',
+        'outOfPocketSpendUsd', 'adCyclesLogged', 'minigameNetAb', 'arcadeAb', 'surveyAb',
+        'wheelAb', 'merchantAb'
+      ])
+      && isNumberInRange(totals.lifetimeRentUsd, 0, 1000000000)
+      && isNumberInRange(totals.currentRentBalanceUsd, 0, 1000000000)
+      && isNumberInRange(totals.withdrawnUsd, 0, 1000000000)
+      && isNumberInRange(totals.rentConvertedToAbUsd, 0, 1000000000)
+      && isNumberInRange(totals.outOfPocketSpendUsd, 0, 1000000000)
+      && isIntInRange(totals.adCyclesLogged, 0, 1000000000)
+      && isNumberInRange(totals.minigameNetAb, -1000000000, 1000000000)
+      && isNumberInRange(totals.arcadeAb, -1000000000, 1000000000)
+      && isNumberInRange(totals.surveyAb, -1000000000, 1000000000)
+      && isNumberInRange(totals.wheelAb, -1000000000, 1000000000)
+      && isNumberInRange(totals.merchantAb, -1000000000, 1000000000);
+  }
+
+  function validProfile(data) {
+    return data.keys().hasOnly([
+        'handle', 'countryCode', 'startedAt', 'parcels', 'passportBadges',
+        'passportBonusPct', 'explorerClub', 'activeTitles', 'currentAbBalance',
+        'streakDay', 'lastStreakDate', 'totals', 'updatedAt'
+      ])
+      && data.keys().hasAll([
+        'countryCode', 'startedAt', 'parcels', 'passportBadges',
+        'passportBonusPct', 'explorerClub', 'currentAbBalance',
+        'streakDay', 'lastStreakDate', 'totals', 'updatedAt'
+      ])
+      && (!('handle' in data) || validHandle(data.handle))
+      && validCountryCode(data.countryCode)
+      && data.startedAt is timestamp
+      && validCounts(data.parcels)
+      && isIntInRange(data.passportBadges, 0, 1000000)
+      && validPassportPct(data.passportBonusPct)
+      && passportPctFor(data.passportBadges) == data.passportBonusPct
+      && data.explorerClub is bool
+      && (!('activeTitles' in data) || validActiveTitles(data.activeTitles))
+      && isNumberInRange(data.currentAbBalance, 0, 1000000000000)
+      && isIntInRange(data.streakDay, 1, 90)
+      && data.lastStreakDate is timestamp
+      && validTotals(data.totals)
+      && data.updatedAt is timestamp;
+  }
+
+  function validSnapshot(data) {
+    return data.keys().hasOnly([
+        'recordedAt', 'reason', 'totalParcels', 'rarityCounts', 'passportBonusPct',
+        'boostTierMultiplier', 'effectiveRatePerSecUsd', 'estimatedBoostUptimePct',
+        'rentBalanceUsd', 'cumulativeWithdrawnUsd', 'note'
+      ])
+      && data.keys().hasAll([
+        'recordedAt', 'reason', 'totalParcels', 'rarityCounts', 'passportBonusPct',
+        'boostTierMultiplier', 'effectiveRatePerSecUsd', 'estimatedBoostUptimePct',
+        'rentBalanceUsd', 'cumulativeWithdrawnUsd', 'note'
+      ])
+      && data.recordedAt is timestamp
+      && data.reason in ['manual', 'parcel_purchase', 'badge_tier_up', 'cashout', 'tier_jump']
+      && validCounts(data.rarityCounts)
+      && isIntInRange(data.totalParcels, 0, 4000000)
+      && data.totalParcels == data.rarityCounts.common + data.rarityCounts.rare + data.rarityCounts.epic + data.rarityCounts.legendary
+      && validPassportPct(data.passportBonusPct)
+      && isNumberInRange(data.boostTierMultiplier, 1, 100)
+      && isNumberInRange(data.effectiveRatePerSecUsd, 0, 10000)
+      && isNumberInRange(data.estimatedBoostUptimePct, 0, 100)
+      && isNumberInRange(data.rentBalanceUsd, 0, 1000000000)
+      && isNumberInRange(data.cumulativeWithdrawnUsd, 0, 1000000000)
+      && data.note is string
+      && data.note.size() <= 280;
+  }
+
+  // Minigame session metadata: one post-event summary, never individual matches.
+  function validMinigameMetadata(m) {
+    return m is map
+      && m.keys().hasOnly(['game', 'abSpent', 'abWon', 'netAb', 'wins', 'rank', 'placementBracket', 'region'])
+      && m.keys().hasAll(['game', 'abSpent', 'abWon', 'netAb'])
+      && m.game in ['racer', 'fishing', 'golf', 'warship', 'bowling', 'other']
+      && isNumberInRange(m.abSpent, 0, 1000000000)
+      && isNumberInRange(m.abWon, 0, 1000000000)
+      && isNumberInRange(m.netAb, -1000000000, 1000000000)
+      && (!('wins' in m) || isIntInRange(m.wins, 0, 1000000))
+      && (!('rank' in m) || isIntInRange(m.rank, 1, 1000000))
+      && (!('placementBracket' in m) || (m.placementBracket is string && m.placementBracket.size() <= 32))
+      && (!('region' in m) || m.region in ['state', 'country']);
+  }
+
+  // Atlas Bucks rollup metadata: a daily or weekly total for one source.
+  function validRollupMetadata(m) {
+    return m is map
+      && m.keys().hasOnly(['source', 'count'])
+      && m.keys().hasAll(['source'])
+      && m.source in ['ads', 'arcade', 'surveys', 'wheel_spin', 'merchant', 'mayor_royalties']
+      && (!('count' in m) || isIntInRange(m.count, 0, 1000000));
+  }
+
+  // Passport badge metadata: which badge, where, and what it cost.
+  function validBadgeMetadata(m) {
+    return m is map
+      && m.keys().hasOnly(['kind', 'name', 'region', 'costAb', 'count'])
+      && m.keys().hasAll(['kind', 'name'])
+      && m.kind in ['city', 'state']
+      && m.name is string && m.name.size() >= 1 && m.name.size() <= 60
+      && (!('region' in m) || (m.region is string && m.region.size() <= 60))
+      && (!('costAb' in m) || isNumberInRange(m.costAb, 0, 1000000))
+      && (!('count' in m) || isIntInRange(m.count, 1, 1000));
+  }
+
+  // Manual boost log: one day, hours boosted (0–24) and the multiplier used.
+  function validBoostMetadata(m) {
+    return m is map
+      && m.keys().hasOnly(['date', 'hours', 'multiplier', 'note'])
+      && m.keys().hasAll(['date', 'hours', 'multiplier'])
+      && m.date is string && m.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+      && isNumberInRange(m.hours, 0, 24)
+      && isNumberInRange(m.multiplier, 1, 100)
+      && (!('note' in m) || (m.note is string && m.note.size() <= 280));
+  }
+
+  // Manual Atlas Bucks transaction: category, optional label/count/note.
+  function validAbTransactionMetadata(m) {
+    return m is map
+      && m.keys().hasOnly(['category', 'label', 'count', 'note'])
+      && m.keys().hasAll(['category'])
+      && m.category in ['parcel_purchase', 'badge_purchase', 'rent_to_ab', 'cashout', 'other_spend', 'other_income']
+      && (!('label' in m) || (m.label is string && m.label.size() <= 60))
+      && (!('count' in m) || isIntInRange(m.count, 0, 1000000))
+      && (!('note' in m) || (m.note is string && m.note.size() <= 280));
+  }
+
+  function validGoal(data) {
+    return data.keys().hasOnly(['metric', 'target', 'label', 'createdAt', 'updatedAt'])
+      && data.keys().hasAll(['metric', 'target', 'createdAt', 'updatedAt'])
+      && data.metric in ['parcels', 'legendary', 'rent_balance', 'lifetime_rent', 'badges', 'atlas_bucks']
+      && isNumberInRange(data.target, 0, 1000000000000)
+      && (!('label' in data) || (data.label is string && data.label.size() <= 40))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+  }
+
+  function validEvent(data) {
+    return data.keys().hasOnly(['type', 'occurredAt', 'abDelta', 'usdDelta', 'parcelDelta', 'metadata'])
+      && data.keys().hasAll(['type', 'occurredAt', 'abDelta', 'usdDelta', 'parcelDelta', 'metadata'])
+      && data.type in [
+        'parcels_delta', 'badge_purchase', 'cashout', 'rent_to_ab', 'streak_milestone',
+        'srb_session', 'ab_rollup', 'minigame_session', 'boost_session', 'ab_transaction'
+      ]
+      && data.occurredAt is timestamp
+      && isNumberInRange(data.abDelta, -1000000000, 1000000000)
+      && isNumberInRange(data.usdDelta, -1000000000, 1000000000)
+      && isIntInRange(data.parcelDelta, -4000000, 4000000)
+      && data.metadata is map
+      && data.metadata.size() >= 1
+      && data.metadata.size() <= 20
+      && (data.type != 'minigame_session' || validMinigameMetadata(data.metadata))
+      && (data.type != 'ab_rollup' || validRollupMetadata(data.metadata))
+      && (data.type != 'badge_purchase' || validBadgeMetadata(data.metadata))
+      && (data.type != 'boost_session' || validBoostMetadata(data.metadata))
+      && (data.type != 'ab_transaction' || validAbTransactionMetadata(data.metadata))
+      && (data.type != 'boost_session' || data.abDelta == 0 && data.usdDelta == 0 && data.parcelDelta == 0);
+  }
+
+  function validLeaderboard(data) {
+    return data.keys().hasOnly(['handle', 'countryCode', 'totalParcels', 'passportBonusPct', 'updatedAt'])
+      && data.keys().hasAll(['handle', 'countryCode', 'totalParcels', 'passportBonusPct', 'updatedAt'])
+      && validHandle(data.handle)
+      && validCountryCode(data.countryCode)
+      && isIntInRange(data.totalParcels, 0, 4000000)
+      && validPassportPct(data.passportBonusPct)
+      && data.updatedAt is timestamp;
+  }
+
+  function validSheet(data) {
+    return data.keys().hasOnly(['rows', 'updatedAt', 'version'])
+      && data.rows is list
+      && data.rows.size() <= 2000
+      && data.updatedAt is timestamp;
+  }
+}

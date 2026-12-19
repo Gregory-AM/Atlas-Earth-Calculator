@@ -315,9 +315,90 @@ body.bucks-page {
     background: linear-gradient(90deg, transparent, var(--c-line-strong) 20%, var(--c-line-strong) 80%, transparent);
   }
 
+  /* Rent calculator dashboard: solid surfaces, crisp hairlines, no glass. */
+  .calc-shell {
+    border-radius: 12px;
+    background: var(--c-surface-solid);
+    box-shadow:
+      0 0 0 1px var(--c-line),
+      inset 0 1px 0 var(--c-edge-top),
+      0 44px 90px -60px rgba(0, 0, 0, 0.9);
+    overflow: clip;
+  }
+  [data-theme="light"] .calc-shell {
+    box-shadow:
+      0 0 0 1px var(--c-line),
+      inset 0 1px 0 #fff,
+      0 30px 60px -46px rgba(15, 25, 20, 0.3);
+  }
+  /* Dashboard pages: the shell starts at the top of the page and runs edge to edge. */
+  .calc-shell-full {
+    border-radius: 0;
+    border-bottom: 1px solid var(--c-line);
+    box-shadow: none;
+    overflow: visible;
+  }
+  [data-theme="light"] .calc-shell-full {
+    box-shadow: none;
+  }
+  .calc-body {
+    background: color-mix(in oklab, var(--c-canvas) 45%, var(--c-surface-solid));
+  }
+  .calc-card {
+    position: relative;
+    border-radius: 10px;
+    background: var(--c-surface-solid);
+    box-shadow: inset 0 0 0 1px var(--c-line);
+  }
+  /* The answer card keeps its tone glow and rings inside the solid dashboard. */
+  .calc-card.hero {
+    background:
+      radial-gradient(90% 120% at 100% 0%, var(--tone-glow), transparent 60%),
+      linear-gradient(170deg, color-mix(in oklab, var(--tone) 5%, var(--c-surface-solid)), var(--c-surface-solid) 55%);
+    transition: background 0.5s ease;
+  }
+  .calc-cell {
+    transition: background 0.18s ease;
+  }
+  .calc-cell:hover {
+    background: var(--c-elevated);
+  }
+  .calc-cell[data-active="true"] {
+    background: color-mix(in oklab, var(--tone, var(--c-accent)) 7%, transparent);
+  }
+  .calc-cell[data-active="true"]::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--tone, var(--c-accent));
+  }
+
   .tabular {
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum", "ss01";
+  }
+
+  /* Player dashboard cards and page change motion. */
+  .dash-card {
+    position: relative;
+    border-radius: 14px;
+    background: color-mix(in oklab, var(--c-surface-solid) 88%, var(--c-canvas));
+    box-shadow:
+      inset 0 0 0 1px var(--c-line),
+      inset 0 1px 0 var(--c-edge-top),
+      0 24px 48px -36px rgba(0, 0, 0, 0.75);
+  }
+  [data-theme="light"] .dash-card {
+    box-shadow:
+      inset 0 0 0 1px var(--c-line),
+      inset 0 1px 0 #fff,
+      0 20px 40px -34px rgba(15, 25, 20, 0.28);
+  }
+  .dash-page-enter {
+    animation: fade-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 }
 
@@ -449,4 +530,137 @@ body.bucks-page {
   background: var(--c-accent);
   box-shadow: 0 0 0 3px var(--c-canvas), 0 0 0 5px var(--c-accent);
   animation: pulse-dot 2.2s ease-out infinite;
+}
+
+/* ---- Analytics workspace: the redesigned dashboard design system ------------------------------- */
+.dl {
+  --d-bg: #0a0a0b;
+  --d-side: #0a0a0b;
+  --d-panel: #0f1011;
+  --d-raised: #17181a;
+  --d-hover: #1c1d20;
+  --d-line: rgba(255, 255, 255, 0.065);
+  --d-line-2: rgba(255, 255, 255, 0.14);
+  --d-text: #f2f3f2;
+  --d-muted: #919793;
+  --d-subtle: #626865;
+  --d-accent: #34d399;
+  --d-accent-ink: #03110b;
+  --d-accent-soft: rgba(52, 211, 153, 0.1);
+  --d-gold: #e8b84f;
+  --d-gold-soft: rgba(232, 184, 79, 0.1);
+  --d-danger: #f07171;
+  --d-danger-soft: rgba(240, 113, 113, 0.1);
+  --d-warn: #e8b84f;
+  background: var(--d-bg);
+  color: var(--d-text);
+}
+[data-theme="light"] .dl {
+  --d-bg: #f7f7f5;
+  --d-side: #fbfbfa;
+  --d-panel: #ffffff;
+  --d-raised: #f3f4f1;
+  --d-hover: #ecedea;
+  --d-line: rgba(15, 25, 20, 0.08);
+  --d-line-2: rgba(15, 25, 20, 0.18);
+  --d-text: #0c100e;
+  --d-muted: #58605c;
+  --d-subtle: #858e89;
+  --d-accent: #067a56;
+  --d-accent-ink: #ffffff;
+  --d-accent-soft: rgba(6, 122, 86, 0.08);
+  --d-gold: #8f5309;
+  --d-gold-soft: rgba(143, 83, 9, 0.07);
+  --d-danger: #b42318;
+  --d-danger-soft: rgba(180, 35, 24, 0.07);
+  --d-warn: #8f5309;
+}
+.dl-panel {
+  background: var(--d-panel);
+  border: 1px solid var(--d-line);
+  border-radius: 8px;
+}
+.dl-raised {
+  background: var(--d-raised);
+  border: 1px solid var(--d-line);
+  border-radius: 6px;
+}
+.dl-enter {
+  animation: dl-enter 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes dl-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.dl-skeleton {
+  background: var(--d-raised);
+  animation: dl-pulse 1.5s ease-in-out infinite;
+}
+@keyframes dl-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.dl-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--d-line-2) transparent;
+}
+
+/* ---- Homepage: a quiet editorial layout -------------------------------------------------------- */
+.hp-wrap {
+  width: 100%;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding-inline: 20px;
+}
+@media (min-width: 640px) {
+  .hp-wrap {
+    padding-inline: 32px;
+  }
+}
+.hp-pad {
+  padding-block: 64px;
+}
+@media (min-width: 640px) {
+  .hp-pad {
+    padding-block: 92px;
+  }
+}
+.hp-card {
+  position: relative;
+  border-radius: 4px;
+  background: var(--c-surface-solid);
+  box-shadow: inset 0 0 0 1px var(--c-line);
+}
+.hp-inset {
+  border-radius: 3px;
+  background: var(--c-inset);
+  box-shadow: inset 0 0 0 1px var(--c-line);
+}
+.hp-kicker {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--c-subtle);
+}
+.hp-num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.hp-row {
+  transition: background-color 0.15s ease;
+}
+.hp-row:hover {
+  background: color-mix(in oklab, var(--c-elevated) 55%, transparent);
 }
