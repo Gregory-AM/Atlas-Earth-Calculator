@@ -10,7 +10,7 @@ export function boardUrl(scope: LeaderboardScope, place: LeaderboardPlace, page:
   if (scope !== "global") parts.push(place.country ?? "");
   if (scope === "state" || scope === "city") parts.push(place.state ?? "");
   if (scope === "city") parts.push(place.city ?? "");
-  return `${apiBase()}/leaderboard/${parts.map(encodeURIComponent).join("/")}?page=${page}`;
+  return `${apiBase()}/leaderboard/${parts.map(encodeURIComponent).join("/")}/${page}.json`;
 }
 
 export async function loadBoard(scope: LeaderboardScope, place: LeaderboardPlace, page: number, signal?: AbortSignal): Promise<LeaderboardPage> {

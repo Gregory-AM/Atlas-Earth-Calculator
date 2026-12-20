@@ -184,6 +184,25 @@ export class Store {
     return r ? { body: r.body instanceof Uint8Array ? r.body : null, fetchedAt: Number(r.fetched_at) } : null;
   }
 
+  /** Every stored tile of one kind, with its bytes (null for a tile Atlas Earth reported as empty). Used to write the static map. */
+  allTiles(kind: TileKind): { z: number; x: number; y: number; body: Uint8Array | null; fetchedAt: number }[] {
+    return this.db
+      .prepare("SELECT z, x, y, body, fetched_at FROM tiles WHERE kind = ? ORDER BY z, x, y")
+      .all(kind)
+      .map((r) => ({ z: Number(r.z), x: Number(r.x), y: Number(r.y), body: r.body instanceof Uint8Array ? r.body : null, fetchedAt: Number(r.fetched_at) }));
+  }
+  /** Ids of the owners of stored parcels whose name is known. */
+  namedOwners(): string[] {
+    return this.db
+      .prepare("SELECT DISTINCT pl.id AS id FROM players pl WHERE pl.username IS NOT NULL AND pl.username <> '' AND EXISTS (SELECT 1 FROM parcels p WHERE p.owner_id = pl.id)")
+      .all()
+      .map((r) => String(r.id));
+  }
+  /** Every saved leaderboard page: key is `scope/slug/.../page`. */
+  allBoards(): { key: string; body: string }[] {
+    return this.db.prepare("SELECT key, body FROM boards").all().map((r) => ({ key: String(r.key), body: String(r.body) }));
+  }
+
   // ---- parcels
   /** Saves the parcels of one tile. Parcels that left the tile since the last read are removed. */
   replaceTileParcels(z: number, tx: number, ty: number, parcels: ParcelRow[]): void {

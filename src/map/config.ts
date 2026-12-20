@@ -4,8 +4,8 @@
  * Atlas Earth.
  */
 
-/** Where the public map API lives: the same site by default (`/api/public`), or a full address in VITE_MAP_API. */
-const BASE = ((import.meta.env.VITE_MAP_API as string | undefined) || "/api/public").replace(/\/+$/, "");
+/** Where the map's data files live: static files on the same site by default (`/map-data`, written by `npm run map:export`), or a full address in VITE_MAP_API. */
+const BASE = ((import.meta.env.VITE_MAP_API as string | undefined) || "/map-data").replace(/\/+$/, "");
 
 export const MIN_ZOOM = 2;
 export const MAX_ZOOM = 20;
@@ -40,13 +40,13 @@ export const apiBase = () => (BASE.startsWith("/") ? location.origin + BASE : BA
 /** `version` goes in the query string so a refresh is never answered from an old cache entry. */
 const withVersion = (url: string, version?: number | string) => (version === undefined ? url : `${url}?v=${encodeURIComponent(String(version))}`);
 
-export const parcelTiles = (version?: number | string) => withVersion(`${apiBase()}/map/tiles/{z}/{x}/{y}.mvt`, version);
-export const boundaryTiles = (version?: number | string) => withVersion(`${apiBase()}/map/boundaries/{z}/{x}/{y}.mvt`, version);
+export const parcelTiles = (version?: number | string) => withVersion(`${apiBase()}/tiles/{z}/{x}/{y}.mvt`, version);
+export const boundaryTiles = (version?: number | string) => withVersion(`${apiBase()}/boundaries/{z}/{x}/{y}.mvt`, version);
 
 /** One parcel by its grid position: rarity, model and owner (with the owner's name). */
-export const parcelUrl = (x: number, y: number) => `${apiBase()}/parcels/${x}_${y}`;
-export const leaderboardUrl = (page: number) => `${apiBase()}/leaderboard?page=${page}`;
-export const statusUrl = () => `${apiBase()}/map/status`;
+export const parcelUrl = (x: number, y: number) => `${apiBase()}/parcels/${x}_${y}.json`;
+export const leaderboardUrl = (page: number) => `${apiBase()}/leaderboard/global/${page}.json`;
+export const statusUrl = () => `${apiBase()}/status.json`;
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(Math.max(n, lo), hi);
 
@@ -83,4 +83,4 @@ export function saveView(view: View): void {
 }
 
 /** One player's public name and land, from the site's own API. */
-export const playerUrl = (id: string) => `${apiBase()}/players/${encodeURIComponent(id)}`;
+export const playerUrl = (id: string) => `${apiBase()}/players/${encodeURIComponent(id)}.json`;
