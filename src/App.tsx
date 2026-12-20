@@ -10,8 +10,8 @@ import { Amount, Chip, InfoTip, Progress, Segmented, Stepper, Switch, cx } from 
 import { MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCELS, PASSPORT_TIERS, RATES, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PARCEL_CAP, type ParcelId } from "./config/game";
 import { AVG_MONTH_DAYS, daysToReach, GOALS, MONTH_DAYS, MONTH_NOTE, PERIODS, SPANS, type PeriodId, type Results, type SpanId } from "./engine";
 import type { AppState } from "./models/types";
+import { playerUrl } from "./leaderboard/client";
 import { LoadedPlayer } from "./components/loaded-player";
-import { playerUrl } from "./map/client";
 import { forgetPlayer, rememberPlayer, savedPlayer, takePlayerLoad } from "./storage/player";
 import { createDefaultState } from "./storage/state";
 import { useAppState } from "./storage/useAppState";

@@ -74,7 +74,8 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 5173,
     // Forward /api to the local helper (`npm run proxy`), which holds the live Atlas Earth session.
-    proxy: { "/api": { target: "http://localhost:8787", changeOrigin: true, rewrite: (path) => path.replace(/^\/api/, "") } },
+    // The map backend (npm run map:serve) answers /api/public; everything else under /api is the calculator's helper.
+    proxy: { "/api/public": { target: "http://localhost:8788", changeOrigin: true }, "/api": { target: "http://localhost:8787", changeOrigin: true, rewrite: (path) => path.replace(/^\/api/, "") } },
   },
   // MapLibre starts its parser in a worker next to its own file; pre-bundling would leave that worker behind.
   optimizeDeps: {
@@ -82,12 +83,13 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      // The homepage, the calculator, Atlas Bucks and rates & tiers. The dashboard and the map are hidden for now.
+      // The homepage, the calculator, Atlas Bucks and rates & tiers. The map is open to everyone; the dashboard is hidden for now.
       input: {
         home: "index.html",
         calculator: "calculator/index.html",
         bucks: "bucks/index.html",
         rates: "rates/index.html",
+        map: "map/index.html",
       },
     },
   },

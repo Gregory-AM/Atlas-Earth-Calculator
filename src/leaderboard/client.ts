@@ -137,3 +137,9 @@ export async function loadLeaderboard(scope: LeaderboardScope, place: Leaderboar
   if (!response.ok) throw new Error(`The leaderboard could not be loaded (${response.status}).`);
   return { ...((await response.json()) as LeaderboardPage), source: "live" };
 }
+
+/** One player's public name and land, by id (proxy route for the calculator's follow-a-player mode). `fresh` skips the proxy cache. */
+export function playerUrl(id: string, fresh = false): string {
+  if (!API_BASE) return "";
+  return `${API_BASE.replace(/\/$/, "")}/map/players/${encodeURIComponent(id)}${fresh ? "?fresh=1" : ""}`;
+}

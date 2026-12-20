@@ -1,0 +1,30 @@
+# The map backend as its own Cloudflare Worker, served at https://atlasearthcalc.gregoryam.com/api/public/* and /api/admin/*.
+# The proxy Worker (worker/) keeps the rest of /api/*; the more specific routes here win. Deploy with `npm run worker:map:deploy`.
+# Secrets (never put these here), set with `npx wrangler secret put <NAME> -c worker-map/wrangler.toml`:
+#   SESSION_SECRET   16+ random characters: encrypts the stored Atlas Earth session
+#   ADMIN_TOKEN      long random text: the owner's key for /api/admin/*
+name = "atlas-earth-map"
+main = "index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+routes = [
+  { pattern = "atlasearthcalc.gregoryam.com/api/public/*", zone_name = "gregoryam.com" },
+  { pattern = "atlasearthcalc.gregoryam.com/api/admin/*", zone_name = "gregoryam.com" },
+]
+
+[vars]
+ATLAS_API_BASE = "https://app.atlasearth.com/api"
+REFRESH_HOURS = "6"
+
+[[durable_objects.bindings]]
+name = "MAP"
+class_name = "MapBackend"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MapBackend"]
+
+# Keeps the session alive and reads queued tiles in small slices.
+[triggers]
+crons = ["*/5 * * * *"]

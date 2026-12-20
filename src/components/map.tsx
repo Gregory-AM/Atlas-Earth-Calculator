@@ -2,20 +2,17 @@
  * The Map page, built as a full-screen app: the map fills the window, and everything else floats over it as
  * glass panels (top bar, layer dock, parcel inspector, leaderboard). It opens where the player is.
  */
-import { Map as MapLibreMap, Marker, type FilterSpecification, type GeoJSONSource, type LayerSpecification, type MapSourceDataEvent, type StyleSpecification, type VectorTileSource } from "maplibre-gl";
+import { Map as MapLibreMap, Marker, type FilterSpecification, type GeoJSONSource, type LayerSpecification, type StyleSpecification, type VectorTileSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import type { Feature, FeatureCollection, Polygon } from "geojson";
+import type { FeatureCollection } from "geojson";
 import { Calculator, Check, Copy, ExternalLink, Grid3x3, Layers, LocateFixed, MapPin, Minus, Plus, X, ZoomIn } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PARCELS } from "../config/game";
-import { sharedSession } from "../leaderboard/client";
-import { BOUNDARY_ZOOMS, GRID_MIN_ZOOM, LOCATED_ZOOM, MAX_ZOOM, MIN_ZOOM, REFRESH_MS, boundaryTileTemplate, mapMeUrl, playerUrl, TILE_ZOOM, WORLD, saveView, savedView, tilesAvailable, tileTemplate, viewFromUrl } from "../map/client";
-import { DATA_ZOOM, EMPTY_PARCELS, loadCoverage, loadPlayers, loadTile, tilesInView, type Coverage, type SavedPlayer } from "../map/parcels";
+import { BOUNDARY_ZOOMS, GRID_MIN_ZOOM, LOCATED_ZOOM, MAX_ZOOM, MIN_ZOOM, REFRESH_MS, TILE_ZOOM, WORLD, boundaryTiles, parcelTiles, playerUrl, saveView, savedView, viewFromUrl } from "../map/config";
 import { gridLines, parcelAt, parcelCenter, parcelRing } from "../map/grid";
 import { savePlayerLoad } from "../storage/player";
 import { MapTopBar } from "./map-chrome";
 import { MapLeaderboard } from "./map-leaderboard";
-import { SignInButton, SignInNote } from "./sign-in";
 import { cx } from "./ui";
 
 const EMPTY: FeatureCollection = { type: "FeatureCollection", features: [] };
@@ -39,36 +36,27 @@ function look(dark: boolean) {
 // carries its owner's player id, which becomes a name when the parcel is opened.
 function makeStyle(dark: boolean): StyleSpecification {
   const l = look(dark);
-  const sourceLayer = tilesAvailable ? { "source-layer": "parcels" } : {};
+  const sourceLayer = { "source-layer": "parcels" };
   const parcelLayers: LayerSpecification[] = [
     {
       id: "parcels-fill",
       type: "fill",
       source: "parcels",
       ...sourceLayer,
-      minzoom: DATA_ZOOM,
+      minzoom: TILE_ZOOM,
       paint: { "fill-color": ["match", ["get", "rarity"], 0, rarities[0], 1, rarities[1], 2, rarities[2], 3, rarities[3], rarities[0]], "fill-opacity": l.fill },
     },
-    { id: "parcels-line", type: "line", source: "parcels", ...sourceLayer, minzoom: DATA_ZOOM, paint: { "line-color": l.edge, "line-width": 0.5 } },
+    { id: "parcels-line", type: "line", source: "parcels", ...sourceLayer, minzoom: TILE_ZOOM, paint: { "line-color": l.edge, "line-width": 0.5 } },
   ];
-  // Live, the saved parcels are the backup: drawn only while live parcels are paused.
-  if (tilesAvailable) {
-    parcelLayers.push(
-      { id: "saved-fill", type: "fill", source: "saved", minzoom: DATA_ZOOM, layout: { visibility: "none" }, paint: { "fill-color": ["match", ["get", "rarity"], 0, rarities[0], 1, rarities[1], 2, rarities[2], 3, rarities[3], rarities[0]], "fill-opacity": l.fill } },
-      { id: "saved-line", type: "line", source: "saved", minzoom: DATA_ZOOM, layout: { visibility: "none" }, paint: { "line-color": l.edge, "line-width": 0.5 } },
-    );
-  }
   // The game's low-zoom boundary tiles: countries at zoom 3, states at 6, cities at 11, from `/api/earth-places/tiles`.
-  const boundaryLayers: LayerSpecification[] = tilesAvailable
-    ? [
+  const boundaryLayers: LayerSpecification[] = [
         { id: "countries-outline-high", type: "line", source: "boundariesHigh", "source-layer": "countries-boundary", minzoom: BOUNDARY_ZOOMS.high, layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "rgba(64, 32, 32, 0.8)", "line-width": 3 } },
         { id: "states-outline-high", type: "line", source: "boundariesHigh", "source-layer": "states-boundary", minzoom: BOUNDARY_ZOOMS.high, layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "rgba(32, 64, 32, 0.7)", "line-width": 2 } },
         { id: "cities-outline-high", type: "line", source: "boundariesHigh", "source-layer": "cities-boundary", minzoom: BOUNDARY_ZOOMS.high, layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "rgba(32, 32, 64, 0.5)", "line-width": 1.5 } },
         { id: "countries-outline-medium", type: "line", source: "boundariesMedium", "source-layer": "countries-boundary", minzoom: BOUNDARY_ZOOMS.medium, maxzoom: BOUNDARY_ZOOMS.high, layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "rgba(64, 32, 32, 0.8)", "line-width": 2 } },
         { id: "states-outline-medium", type: "line", source: "boundariesMedium", "source-layer": "states-boundary", minzoom: BOUNDARY_ZOOMS.medium, maxzoom: BOUNDARY_ZOOMS.high, layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "rgba(32, 64, 32, 0.7)", "line-width": 1.5 } },
         { id: "countries-outline-low", type: "line", source: "boundariesLow", "source-layer": "countries-boundary", maxzoom: BOUNDARY_ZOOMS.medium, layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "rgba(64, 32, 32, 0.8)", "line-width": 1 } },
-      ]
-    : [];
+  ];
   return {
     version: 8,
     sources: {
@@ -79,17 +67,11 @@ function makeStyle(dark: boolean): StyleSpecification {
         maxzoom: 19,
         attribution: "© OpenStreetMap contributors",
       },
-      // Live: Atlas Earth's own tiles through the proxy, anywhere in the world.
-      // Otherwise: the static snapshot, loaded below as the view reaches it.
-      parcels: tilesAvailable ? { type: "vector", tiles: [tileTemplate()], minzoom: TILE_ZOOM, maxzoom: TILE_ZOOM } : { type: "geojson", data: EMPTY_PARCELS },
-      ...(tilesAvailable
-        ? {
-            saved: { type: "geojson", data: EMPTY_PARCELS } as const,
-            boundariesHigh: { type: "vector", tiles: [boundaryTileTemplate()], minzoom: BOUNDARY_ZOOMS.high, maxzoom: BOUNDARY_ZOOMS.high } as const,
-            boundariesMedium: { type: "vector", tiles: [boundaryTileTemplate()], minzoom: BOUNDARY_ZOOMS.medium, maxzoom: BOUNDARY_ZOOMS.medium } as const,
-            boundariesLow: { type: "vector", tiles: [boundaryTileTemplate()], minzoom: BOUNDARY_ZOOMS.low, maxzoom: BOUNDARY_ZOOMS.low } as const,
-          }
-        : {}),
+      // Parcels and outlines come from the site's own public map API: data the backend collected, no Atlas Earth call.
+      parcels: { type: "vector", tiles: [parcelTiles()], minzoom: TILE_ZOOM, maxzoom: TILE_ZOOM },
+      boundariesHigh: { type: "vector", tiles: [boundaryTiles()], minzoom: BOUNDARY_ZOOMS.high, maxzoom: BOUNDARY_ZOOMS.high } as const,
+      boundariesMedium: { type: "vector", tiles: [boundaryTiles()], minzoom: BOUNDARY_ZOOMS.medium, maxzoom: BOUNDARY_ZOOMS.medium } as const,
+      boundariesLow: { type: "vector", tiles: [boundaryTiles()], minzoom: BOUNDARY_ZOOMS.low, maxzoom: BOUNDARY_ZOOMS.low } as const,
       grid: { type: "geojson", data: EMPTY },
       hover: { type: "geojson", data: EMPTY },
       picked: { type: "geojson", data: EMPTY },
@@ -105,19 +87,6 @@ function makeStyle(dark: boolean): StyleSpecification {
     ],
   };
 }
-
-/** Says why live parcels failed, from the HTTP status the proxy (or the network) gave. */
-function failureReason(status: number | undefined): string {
-  if (sharedSession) return "Live parcels are paused for a moment. Please try again soon.";
-  if (status === undefined || status === 0) return "The proxy can't be reached. Is `npm run proxy` running?";
-  if (status === 503) return "The proxy has no Atlas Earth session yet.";
-  if (status === 401) return "You are not signed in to Atlas Earth, or the session has expired.";
-  if (status === 403) return "Atlas Earth refused the request.";
-  return `The proxy could not get the parcels (error ${status}).`;
-}
-
-/** Whether signing in again would fix a failure. */
-const needsSignIn = (status: number | undefined) => !sharedSession && (status === 503 || status === 401 || status === 403);
 
 /** The rarities left switched on, as a layer filter (null shows everything). */
 function rarityFilter(active: number[]): FilterSpecification | null {
@@ -164,7 +133,18 @@ interface Owner {
   readAt: number | null;
 }
 
-/** A parcel owner's public name and land, looked up once. The proxy keeps the answer for five minutes, so a repeat click is quick. */
+/** What the public API says about a player. */
+interface PublicPlayer {
+  name: string | null;
+  avatarUrl: string | null;
+  parcels: number | null;
+  rarities: Rarities | null;
+  badges: number | null;
+  accrued: string | null;
+  asOf: string | null;
+}
+
+/** A parcel owner's public name and land, looked up once from the site's own API. */
 function useOwner(id: string | null) {
   const [found, setFound] = useState<Owner | null>(null);
   const [failed, setFailed] = useState(false);
@@ -173,28 +153,11 @@ function useOwner(id: string | null) {
     setFailed(false);
     if (!id) return;
     const controller = new AbortController();
-    // Live: ask the proxy. Otherwise read the owners saved with the parcels (see scripts/collect-parcels.ts).
-    const saved = () => loadPlayers().then((all) => all[id.toLowerCase()] ?? Promise.reject(new Error("unknown")));
-    (tilesAvailable
-      ? fetch(playerUrl(id), { signal: controller.signal, credentials: "include" })
-          .then((response) => (response.ok ? (response.json() as Promise<SavedPlayer>) : Promise.reject(new Error(String(response.status)))))
-          // A paused session still answers 200, with nothing in it: that is no answer.
-          .then((data) => (data.name || data.parcels ? data : Promise.reject(new Error("empty"))))
-          .catch((error) => (controller.signal.aborted ? Promise.reject(error) : saved())) // live is paused: the owners saved with the parcels
-      : saved()
-    )
-      .then((data) => {
-        setFound({
-          name: data.name,
-          avatar: data.avatarUrl,
-          parcels: data.parcels,
-          rarities: data.rarities,
-          badges: data.badges,
-          accrued: typeof data.accrued === "string" ? data.accrued : null,
-          readAt: typeof data.at === "number" ? data.at : null,
-        });
-        // The name search on this device learns every owner the map shows.
-      })
+    fetch(playerUrl(id), { signal: controller.signal })
+      .then((response) => (response.ok ? (response.json() as Promise<PublicPlayer>) : Promise.reject(new Error(String(response.status)))))
+      .then((data) =>
+        setFound({ name: data.name, avatar: data.avatarUrl, parcels: data.parcels, rarities: data.rarities, badges: data.badges, accrued: typeof data.accrued === "string" ? data.accrued : null, readAt: data.asOf ? Date.parse(data.asOf) : null }),
+      )
       .catch(() => {
         if (!controller.signal.aborted) setFailed(true);
       });
@@ -283,9 +246,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
   const locateRef = useRef<() => void>(() => undefined);
   const readout = useRef<HTMLSpanElement>(null);
   const [zoomedOut, setZoomedOut] = useState(true);
-  const [coverage, setCoverage] = useState<Coverage | null>(null);
-  const [uncovered, setUncovered] = useState(false);
-  const [failed, setFailed] = useState<{ text: string; signIn: boolean } | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [locating, setLocating] = useState<Locating>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -296,8 +257,6 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
   const [showParcels, setShowParcels] = useState(true);
   const [showGrid, setShowGrid] = useState(true);
   const [active, setActive] = useState<number[]>(() => PARCELS.map((_, i) => i));
-  /** The signed-in player's own id, so their parcels get the game's gold outline. */
-  const [ownOwner, setOwnOwner] = useState<string | null>(null);
   const darkNow = useRef(dark);
   darkNow.current = dark;
   /** Live parcels are failing, so the saved ones stand in. */
@@ -348,42 +307,22 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
       source.setData(lines ?? EMPTY);
       setZoomedOut(!lines);
     };
-    // Parcels come from static files, one per zoom-14 tile, loaded as the view reaches them.
-    const loaded = new Set<string>();
-    const features: Feature<Polygon>[] = [];
-    let covered: Coverage | null = null;
-    const loadParcels = async () => {
-      if (!covered || map.getZoom() < DATA_ZOOM) return setUncovered(false);
-      const b = map.getBounds();
-      const wanted = tilesInView(b.getWest(), b.getSouth(), b.getEast(), b.getNorth()).filter(({ tx, ty }) => `${tx}_${ty}` in covered!.tiles);
-      setUncovered(wanted.length === 0);
-      const fresh = wanted.filter(({ tx, ty }) => !loaded.has(`${tx}_${ty}`));
-      if (!fresh.length) return;
-      fresh.forEach(({ tx, ty }) => loaded.add(`${tx}_${ty}`));
-      for (const tile of await Promise.all(fresh.map(({ tx, ty }) => loadTile(tx, ty)))) features.push(...tile);
-      (map.getSource(tilesAvailable ? "saved" : "parcels") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features });
-    };
-    // Live tiles are loaded again every minute (and when the tab comes back), with a new URL so neither the
-    // browser nor MapLibre serves the old tile. A paused map waits for the retry probe instead.
+    // Tiles are loaded again every minute (and when the tab comes back), with a new URL so neither the browser nor MapLibre
+    // serves an old one: whatever the backend has collected since appears.
     const refreshLive = (force = false) => {
-      if (!tilesAvailable) return;
       if (!force && (document.visibilityState === "hidden" || switches.current.paused || !switches.current.showParcels)) return;
-      const source = map.getSource("parcels") as VectorTileSource | undefined;
-      if (!source) return;
-      source.setTiles([tileTemplate(Date.now())]);
+      (map.getSource("parcels") as VectorTileSource | undefined)?.setTiles([parcelTiles(Date.now())]);
     };
     const onVisible = () => {
       if (document.visibilityState === "visible") refreshLive();
     };
     const onOnline = () => refreshLive();
-    // Live mode: a tile the proxy cannot serve (no credential, expired session, an outage) must say so.
-    // A failure that signing in cannot fix is retried on its own, backing off from 3s to 30s.
+    // A tile the API cannot serve (it is down, or the network dropped) must say so, and is retried on its own, backing off from 3s to 30s.
+    // An empty tile (204: nothing collected there) is not a failure.
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
-    let refreshTimer: ReturnType<typeof setInterval> | undefined;
     let attempts = 0;
     let cancelled = false;
-    // While paused the live layers are hidden, so MapLibre asks for no live tiles at all. A probe of the tile under
-    // the map's centre is therefore what notices the session is back; then the live layers return and load for real.
+    // While paused the parcel layers are hidden, so MapLibre asks for no tiles at all; a probe of the tile under the centre notices the API is back.
     const scheduleRetry = () => {
       retryTimer = setTimeout(async () => {
         retryTimer = undefined;
@@ -393,10 +332,11 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
         const x = Math.min(n - 1, Math.max(0, Math.floor(((lng + 180) / 360) * n)));
         const rad = (lat * Math.PI) / 180;
         const y = Math.min(n - 1, Math.max(0, Math.floor(((1 - Math.asinh(Math.tan(rad)) / Math.PI) / 2) * n)));
-        const url = tileTemplate(Date.now()).replace("{z}", String(TILE_ZOOM)).replace("{x}", String(x)).replace("{y}", String(y));
+        const url = parcelTiles(Date.now()).replace("{z}", String(TILE_ZOOM)).replace("{x}", String(x)).replace("{y}", String(y));
         let ok = false;
         try {
-          ok = (await fetch(url, { cache: "no-store" })).ok;
+          const probe = await fetch(url, { cache: "no-store" });
+          ok = probe.ok || probe.status === 204;
         } catch {
           ok = false;
         }
@@ -408,35 +348,25 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
         } else scheduleRetry();
       }, Math.min(3000 * 2 ** attempts, 30_000));
     };
-    if (tilesAvailable) {
-      map.on("error", (event) => {
-        if ((event as { sourceId?: string }).sourceId !== "parcels") return;
-        const status = (event.error as { status?: number } | undefined)?.status;
-        const signIn = needsSignIn(status);
-        setFailed({ text: failureReason(status), signIn });
-        if (signIn || retryTimer) return;
-        scheduleRetry();
-      });
-      // Only a tile that really arrived clears the failure: a source with every tile errored also counts as "loaded".
-      map.on("sourcedata", (event: MapSourceDataEvent) => {
-        if (event.sourceId === "parcels" && (event as { tile?: unknown }).tile) {
-          attempts = 0;
-          setFailed(null);
-        }
-      });
-      refreshTimer = setInterval(() => refreshLive(), REFRESH_MS);
-      document.addEventListener("visibilitychange", onVisible);
-      window.addEventListener("focus", onVisible);
-      window.addEventListener("online", onOnline);
-    }
-    // The saved parcels: the whole map with no proxy, the backup with one.
-    void loadCoverage().then((c) => {
-      covered = c;
-      setCoverage(c);
-      if (map.loaded()) void loadParcels();
+    map.on("error", (event) => {
+      if (!String((event as { sourceId?: string }).sourceId ?? "").startsWith("parcels")) return;
+      const status = (event.error as { status?: number } | undefined)?.status;
+      if (status === 204 || status === 404) return;
+      setFailed("The map data is unavailable for a moment. This page keeps trying by itself.");
+      if (!retryTimer) scheduleRetry();
     });
-    map.on("load", () => void loadParcels());
-    map.on("moveend", () => void loadParcels());
+    // Only a tile that really arrived clears the failure: a source with every tile errored also counts as "loaded".
+    map.on("sourcedata", (event) => {
+      if (event.sourceId === "parcels" && (event as { tile?: unknown }).tile) {
+        attempts = 0;
+        setFailed(null);
+      }
+    });
+    const refreshTimer = setInterval(() => refreshLive(), REFRESH_MS);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    window.addEventListener("online", onOnline);
+    map.on("load", () => undefined);
     map.on("load", drawGrid);
     map.on("move", drawGrid);
 
@@ -446,22 +376,16 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
 
     let applied = "";
     const sync = () => {
-      const { showParcels: parcelsOn, showGrid: gridOn, active: kinds, paused: livePaused } = switches.current;
-      const key = JSON.stringify([parcelsOn, gridOn, kinds, livePaused]);
+      const { showParcels: parcelsOn, showGrid: gridOn, active: kinds } = switches.current;
+      const key = JSON.stringify([parcelsOn, gridOn, kinds]);
       if (key === applied) return;
       try {
         const vis = (on: boolean) => (on ? "visible" : "none");
-        // Live, the saved parcels stand in only while live parcels are paused.
-        const liveOn = parcelsOn && (!tilesAvailable || !livePaused);
-        map.setLayoutProperty("parcels-fill", "visibility", vis(liveOn));
-        map.setLayoutProperty("parcels-line", "visibility", vis(liveOn));
-        if (tilesAvailable) {
-          map.setLayoutProperty("saved-fill", "visibility", vis(parcelsOn && livePaused));
-          map.setLayoutProperty("saved-line", "visibility", vis(parcelsOn && livePaused));
-        }
+        map.setLayoutProperty("parcels-fill", "visibility", vis(parcelsOn));
+        map.setLayoutProperty("parcels-line", "visibility", vis(parcelsOn));
         map.setLayoutProperty("grid-lines", "visibility", vis(gridOn));
         const filter = rarityFilter(kinds);
-        for (const id of ["parcels", "saved"]) {
+        for (const id of ["parcels"]) {
           if (!map.getLayer(`${id}-fill`)) continue;
           map.setFilter(`${id}-fill`, filter);
           map.setFilter(`${id}-line`, filter);
@@ -502,7 +426,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
       const parcel = parcelAt(event.lngLat.lng, event.lngLat.lat);
       const centre = parcelCenter(parcel);
       // The game's own record of this parcel, when the tile has it: parcels the game lists are taken.
-      const taken = map.queryRenderedFeatures(event.point, { layers: ["parcels-fill", "saved-fill"].filter((id) => map.getLayer(id)) }).find((f) => Number(f.properties?.x) === parcel.x && Number(f.properties?.y) === parcel.y);
+      const taken = map.queryRenderedFeatures(event.point, { layers: ["parcels-fill"] }).find((f) => Number(f.properties?.x) === parcel.x && Number(f.properties?.y) === parcel.y);
       const owner = taken ? String(taken.properties?.owner ?? "").trim() || null : null;
       setCopied(false);
       setPicked({ x: parcel.x, y: parcel.y, lat: centre.lat, lng: centre.lng, rarity: taken ? Math.min(Math.max(Number(taken.properties?.rarity) || 0, 0), PARCELS.length - 1) : null, owner });
@@ -530,20 +454,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
     };
   }, []);
 
-  // Which player this browser is signed in as, for the gold outline on their own parcels (as the game's map does).
-  useEffect(() => {
-    if (!tilesAvailable) return;
-    const controller = new AbortController();
-    fetch(mapMeUrl(), { credentials: "include", cache: "no-store", headers: { accept: "application/json" }, signal: controller.signal })
-      .then((response) => (response.ok ? (response.json() as Promise<{ playerId?: string | null }>) : null))
-      .then((data) => {
-        if (data?.playerId) setOwnOwner(data.playerId.toUpperCase());
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, []);
-
-  // The theme: street colours, grid and outline colours follow it; the player's own parcels get a gold outline.
+  // The theme: street colours, grid and outline colours follow it.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -553,18 +464,16 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
         for (const [k, v] of Object.entries(l.street)) map.setPaintProperty("streets", k as "raster-opacity", v);
         map.setPaintProperty("grid-lines", "line-color", l.grid["line-color"]);
         map.setPaintProperty("grid-lines", "line-opacity", l.grid["line-opacity"]);
-        for (const id of ["parcels", "saved"]) {
+        for (const id of ["parcels"]) {
           if (!map.getLayer(`${id}-line`)) continue;
-          const mine = id === "parcels" && ownOwner ? ownOwner : null;
-          map.setPaintProperty(`${id}-line`, "line-color", mine ? ["case", ["==", ["get", "owner"], mine], "#ffd700", l.edge] : l.edge);
-          map.setPaintProperty(`${id}-line`, "line-width", mine ? ["case", ["==", ["get", "owner"], mine], 2, 0.5] : 0.5);
+          map.setPaintProperty(`${id}-line`, "line-color", l.edge);
           map.setPaintProperty(`${id}-fill`, "fill-opacity", l.fill);
         }
         map.triggerRepaint();
       });
     if (map.getLayer("streets")) apply();
     else map.once("load", apply);
-  }, [dark, ownOwner]);
+  }, [dark]);
 
   // The layer switches: parcels on or off, the grid on or off, which rarities show, and (live) whether the saved parcels stand in.
   // Applied now and again whenever the map settles, because the style may not be ready the moment a switch changes.
@@ -613,18 +522,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
 
   // One short message at a time, most important first.
   const notice: { text: string; warn: boolean; action: ReactNode } | null = failed
-    ? {
-        // The site's own session ran out: say what is shown meanwhile, and that it keeps trying.
-        text: sharedSession
-          ? uncovered
-            ? "Live parcels are paused right now and none are saved for this area. This page keeps trying by itself."
-            : "Live parcels are paused, so saved parcels are shown. This page keeps trying by itself."
-          : failed.text,
-        warn: true,
-        action: failed.signIn ? <SignInButton label="Sign in" /> : null,
-      }
-    : uncovered && !tilesAvailable
-      ? { text: "No parcel data for this area yet.", warn: true, action: !tilesAvailable ? <SignInButton label="Sign in for live data" /> : null }
+    ? { text: failed, warn: true, action: null }
       : locating === "locating"
         ? { text: "Finding your location…", warn: false, action: null }
         : locating === "denied"
@@ -657,7 +555,6 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
       </div>
       {busy ? <div className="map-progress" aria-hidden /> : null}
 
-      <SignInNote />
       <MapTopBar dark={dark} onToggleTheme={onToggleTheme} onGo={go} leaderboardOpen={lbOpen} onToggleLeaderboard={() => setLbOpen(!lbOpen)} />
 
       {/* What needs saying, under the top bar. */}
@@ -713,7 +610,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
             </button>
           </div>
           <dl className="divide-y divide-line border-t border-line px-3.5">
-            {(tilesAvailable || picked.owner) && rarity ? <OwnerRows id={picked.owner} owner={owner} /> : null}
+            {rarity ? <OwnerRows id={picked.owner} owner={owner} /> : null}
             <div className="flex items-baseline justify-between gap-3 py-2.5">
               <dt className="font-mono text-[9px] uppercase tracking-[0.14em] text-subtle">Grid</dt>
               <dd className="font-mono text-[11.5px] text-fg tabular">
@@ -727,7 +624,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
               </dd>
             </div>
           </dl>
-          {!rarity && (tilesAvailable || coverage) ? <p className="border-t border-line px-3.5 py-2.5 text-[11px] text-subtle">No parcel placed here.</p> : null}
+          {!rarity ? <p className="border-t border-line px-3.5 py-2.5 text-[11px] text-subtle">No parcel placed here.</p> : null}
           {owner.parcels && owner.rarities ? (
             <div className="border-t border-line p-1.5">
               <button

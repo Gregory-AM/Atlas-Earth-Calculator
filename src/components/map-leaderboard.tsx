@@ -1,40 +1,15 @@
 /** The leaderboard panel on the map page: the biggest landowners, worldwide down to one city, refreshed while it is open. */
-import { ChevronLeft, ChevronRight, LocateFixed, Lock, Trophy, User, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, LocateFixed, Trophy, User, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { NotConnectedError, REFRESH_MS, SessionExpiredError, canSignIn, isLive, loadLeaderboard } from "../leaderboard/client";
+import { REFRESH_MS, loadBoard } from "../map/board";
 import { COUNTRIES, REGIONS, countryName, placeAt, regionName, rememberPlace, savedPlace, slugify, titleOf } from "../leaderboard/places";
 import { DEFAULT_PLACE, SCOPES, type LeaderboardEntry, type LeaderboardPage, type LeaderboardPlace, type LeaderboardScope } from "../leaderboard/types";
 import { formatCount } from "../utilities/money";
-import { SignInButton } from "./sign-in";
 import { Segmented, cx } from "./ui";
 
-type Problem = { kind: "connect" | "expired" | "other"; text: string };
+type Problem = { text: string };
 
 type Place = Required<LeaderboardPlace>;
-
-/** Shown in place of the board when there is no Atlas Earth session (or it ran out). */
-function SignInPrompt({ expired }: { expired: boolean }) {
-  return (
-    <div className="flex min-h-[20rem] flex-col items-center justify-center px-5 py-8 text-center">
-      <span className="relative grid size-14 place-items-center rounded-[16px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line-strong)]">
-        <Trophy className="size-6 text-gold" />
-        <span className="absolute -bottom-1.5 -right-1.5 grid size-6 place-items-center rounded-full bg-elevated shadow-[0_0_0_2px_var(--c-surface-solid),inset_0_0_0_1px_var(--c-line-strong)]">
-          <Lock className="size-3 text-muted" />
-        </span>
-      </span>
-      <h3 className="mt-5 text-[16px] font-semibold tracking-[-0.02em] text-fg">{expired ? "Your session has ended" : "See the live leaderboard"}</h3>
-      <p className="mt-2 max-w-[250px] text-[12.5px] leading-relaxed text-muted">
-        {expired ? "Sign in to Atlas Earth again to bring the live boards back." : "Sign in with your Atlas Earth account to follow the biggest landowners in any country, state or city."}
-      </p>
-      {canSignIn ? (
-        <div className="mt-5">
-          <SignInButton label={expired ? "Sign in again" : "Sign in with Atlas Earth"} />
-        </div>
-      ) : null}
-      <p className="mt-4 text-[11px] leading-snug text-subtle">{canSignIn ? "Your password and PIN stay on Atlas Earth's own page." : "Live boards are not available on this site yet."}</p>
-    </div>
-  );
-}
 
 const field = "h-9 w-full min-w-0 rounded-[8px] bg-inset px-3 text-[13px] text-fg shadow-[inset_0_0_0_1px_var(--c-line)] placeholder:text-subtle focus:outline-none focus:shadow-[inset_0_0_0_1px_var(--c-accent)]";
 
@@ -142,7 +117,7 @@ export function MapLeaderboard({ onClose, mapCentre }: { onClose: () => void; ma
       return;
     }
     setLoading(true);
-    loadLeaderboard(scope, place, page, controller.signal)
+    loadBoard(scope, place, page, controller.signal)
       .then((next) => {
         setBoard(next);
         setProblem(null);
@@ -150,9 +125,7 @@ export function MapLeaderboard({ onClose, mapCentre }: { onClose: () => void; ma
       .catch((e: unknown) => {
         if (controller.signal.aborted) return;
         setBoard(null);
-        if (e instanceof NotConnectedError) setProblem({ kind: "connect", text: "Sign in to see the leaderboard." });
-        else if (e instanceof SessionExpiredError) setProblem({ kind: "expired", text: "Your Atlas Earth session has expired." });
-        else setProblem({ kind: "other", text: e instanceof Error ? e.message : "The leaderboard could not be loaded." });
+        setProblem({ text: e instanceof Error ? e.message : "The leaderboard could not be loaded." });
       })
       .finally(() => !controller.signal.aborted && setLoading(false));
     return () => controller.abort();
@@ -190,8 +163,7 @@ export function MapLeaderboard({ onClose, mapCentre }: { onClose: () => void; ma
             setPage(1);
           }}
         />
-        {!isLive && scope !== "global" ? <p className="mt-2.5 text-[11.5px] leading-snug text-subtle">The saved boards cover the United States, Texas and Cedar Park. {canSignIn ? "Sign in to pick any country, state or city." : "Live boards for any country, state or city are not available on this site yet."}</p> : null}
-        {isLive && scope !== "global" ? (
+        {scope !== "global" ? (
           <div className="mt-3 flex flex-col gap-2">
             <select aria-label="Country" value={place.country} onChange={(e) => setPlace({ country: e.target.value, state: REGIONS[e.target.value]?.[0]?.value ?? "", city: "" })} className={field}>
               {!COUNTRIES.some((c) => c.value === place.country) ? <option value={place.country}>{countryName(place.country)}</option> : null}
@@ -236,19 +208,15 @@ export function MapLeaderboard({ onClose, mapCentre }: { onClose: () => void; ma
         </p>
       </div>
 
-      {board?.stale ? <p className="mx-4 mt-2 rounded-[6px] bg-gold-soft px-3 py-2 text-[11.5px] leading-snug text-gold sm:mx-5">{board.staleReason === "expired" ? "Session expired: showing the last board we had." : "Atlas Earth did not answer: showing the last board we had."}</p> : null}
+      {board?.stale ? <p className="mx-4 mt-2 rounded-[6px] bg-gold-soft px-3 py-2 text-[11.5px] leading-snug text-gold sm:mx-5">{board.staleReason === "expired" ? "Live boards are paused: showing the last board we had." : "Atlas Earth did not answer: showing the last board we had."}</p> : null}
 
       <div className="mt-3 min-h-0 flex-1 overflow-y-auto px-4 pb-1 sm:px-5">
         {needs ? (
           <p className="px-2 py-6 text-[13px] text-muted">{needs === "city" ? "Type a city above and press Enter." : needs === "state" ? "Choose a state or province above." : "Choose a country above."}</p>
         ) : problem ? (
-          problem.kind === "other" ? (
-            <p role="alert" className="px-2 py-6 text-[13px] leading-relaxed text-muted">
-              {problem.text}
-            </p>
-          ) : (
-            <SignInPrompt expired={problem.kind === "expired"} />
-          )
+          <p role="alert" className="px-2 py-6 text-[13px] leading-relaxed text-muted">
+            {problem.text}
+          </p>
         ) : !board ? (
           <ul aria-busy className="flex flex-col gap-1 py-1">
             {Array.from({ length: 9 }, (_, i) => (
@@ -262,11 +230,11 @@ export function MapLeaderboard({ onClose, mapCentre }: { onClose: () => void; ma
             ))}
           </ol>
         ) : (
-          <p className="px-2 py-6 text-[13px] text-muted">{scope === "global" || !isLive ? "No players on this board yet." : `No players found for ${where}. Check the spelling of the place, or try the wider board.`}</p>
+          <p className="px-2 py-6 text-[13px] text-muted">{scope === "global" ? "No players on this board yet." : `No players found for ${where}. Check the spelling of the place, or try the wider board.`}</p>
         )}
       </div>
 
-      {problem && problem.kind !== "other" ? null : (
+      {(
       <div className="flex items-center justify-between gap-2 border-t border-line px-3 py-2 sm:px-4">
         <div className="flex items-center gap-0.5">
           <button type="button" onClick={() => setPage(page - 1)} disabled={page <= 1 || loading} aria-label="Previous page" className="grid size-7 place-items-center rounded-[5px] text-muted transition-colors hover:bg-elevated hover:text-fg disabled:opacity-30">

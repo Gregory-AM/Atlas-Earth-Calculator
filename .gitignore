@@ -6,3 +6,11 @@ dist-ssr
 .wrangler
 
 firestore-debug.log
+
+# Map backend: the database, its key and its settings (all hold or protect the Atlas Earth session)
+.data/
+.env.server
+
+worker-map/.dev.vars
+worker-map/.wrangler/
+.wrangler/

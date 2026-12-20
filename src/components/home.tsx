@@ -3,7 +3,7 @@
  * statement-style Rent section (green), a timeline-style Atlas Bucks section (gold), a grid of
  * facts, the method, an FAQ and a closing banner. The nav and footer are shared by every page.
  */
-import { ArrowRight, Calculator, Check, ChevronDown, Coins, Hash, Moon, Sun, Table2 } from "lucide-react";
+import { ArrowRight, Calculator, Check, ChevronDown, Coins, Hash, Map as MapIcon, Moon, Sun, Table2 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import {
   AD_INTERVAL_MINUTES,
@@ -41,6 +41,7 @@ export const PAGES: { page: Page; href: string; label: string; short: string }[]
   { page: "calculator", href: CALCULATOR_URL, label: "Rent calculator", short: "Rent" },
   { page: "bucks", href: BUCKS_URL, label: "Atlas Bucks", short: "Bucks" },
   { page: "rates", href: RATES_URL, label: "Rates & tiers", short: "Rates" },
+  { page: "map", href: MAP_URL, label: "Parcel map", short: "Map" },
 ];
 
 /** Homepage sections, shown in the nav on the homepage only. */
@@ -241,6 +242,7 @@ export function DashboardNav({ page, dark, onToggleTheme }: { page: "calculator"
     if (item.page === "calculator") return <Calculator className="size-3.5" strokeWidth={1.8} />;
     if (item.page === "bucks") return <Coins className="size-3.5" strokeWidth={1.8} />;
     if (item.page === "tracker") return <Table2 className="size-3.5" strokeWidth={1.8} />;
+    if (item.page === "map") return <MapIcon className="size-3.5" strokeWidth={1.8} />;
     return null;
   };
   return (

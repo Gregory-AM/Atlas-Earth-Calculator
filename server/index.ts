@@ -7,7 +7,7 @@ import { handleCallback, handleLogin, handleLogout, handleMe, oauthConfigured } 
 import { corsHeaders, json, type Env } from "./http";
 import { handleKeepAlive } from "./keepalive";
 import { handleLeaderboard } from "./leaderboard-proxy";
-import { handleMapBoundaryTile, handleMapMe, handleMapPlayer, handleMapTile } from "./map-proxy";
+import { handleMapPlayer } from "./map-proxy";
 import { visitorCookie } from "./visitor";
 
 export async function handle(request: Request, env: Env): Promise<Response> {
@@ -30,9 +30,6 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   if (pathname === "/auth/logout") return handleLogout(request, env);
   if (pathname === "/auth/keepalive") return handleKeepAlive(request, env);
   if (pathname.startsWith("/leaderboard/")) return handleLeaderboard(request, env);
-  if (pathname.startsWith("/map/tiles/")) return handleMapTile(request, env);
-  if (pathname.startsWith("/map/boundaries/")) return handleMapBoundaryTile(request, env);
-  if (pathname === "/map/me") return handleMapMe(request, env);
   if (pathname.startsWith("/map/players/")) return handleMapPlayer(request, env);
   return json(env, { error: "not found" }, 404);
 }

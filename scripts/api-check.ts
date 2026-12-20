@@ -1,7 +1,6 @@
-/** The live data routes against a pretend Atlas Earth: leaderboard mapping, caching, and map tiles. `npm run verify:api` */
+/** The live data routes against a pretend Atlas Earth: leaderboard mapping, caching, and the follow-a-player route. `npm run verify:api` */
 import { handle } from "../server";
 import type { Env } from "../server/http";
-import { open } from "../server/session";
 
 const env: Env = {
   ALLOWED_ORIGIN: "https://site.test",
@@ -30,21 +29,6 @@ const check = (name: string, ok: boolean, detail = "") => {
 const FOLLOWED_ID = "11111111-1111-1111-1111-111111111111";
 let followedParcels = 3;
 const calls: { url: string; csrf: string | null; auth: string | null; cookie: string | null }[] = [];
-// A real-shaped tile: layer "parcels" with two parcels carrying x, owner and rarity.
-const text = (s: string) => [...new TextEncoder().encode(s)];
-const field = (num: number, bytes: number[]) => [num * 8 + 2, bytes.length, ...bytes];
-const feature = (tags: number[], geometry: number[]) => field(2, [...field(2, tags), 24, 3, ...field(4, geometry)]);
-const stringValue = (s: string) => field(4, field(1, text(s)));
-const intValue = (n: number) => field(4, [32, n]);
-const layer = [
-  ...field(1, text("parcels")),
-  ...feature([0, 0, 1, 1, 2, 3], [9, 2, 2]),
-  ...feature([0, 0, 1, 2, 2, 3], [9, 4, 4]),
-  ...field(3, text("x")), ...field(3, text("owner")), ...field(3, text("rarity")),
-  ...intValue(5), ...stringValue("player-one"), ...stringValue("player-two"), ...intValue(2),
-  40, 64, // extent 64
-];
-const tileBytes = Uint8Array.from(field(3, layer));
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input);
   const headers = new Headers(init?.headers);
@@ -68,15 +52,6 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (url === `https://atlas.test/api/players/profile/${FOLLOWED_ID}`) return Response.json({ id: FOLLOWED_ID, username: "Follower" });
   if (url === `https://atlas.test/api/places/players/${FOLLOWED_ID}`) return Response.json({ parcelCount: followedParcels, rarities: { Common: followedParcels - 1, Rare: 1, Epic: 0, Legendary: 0 }, titles: { city: [{}] } });
   if (url === `https://atlas.test/api/players/${FOLLOWED_ID}/rent`) return new Response('{"totalAccrued": 1.2345}', { headers: { "content-type": "application/json" } });
-  if (url === "https://atlas.test/api/places/tiles/14/3743/6742.mvt") return new Response(tileBytes, { headers: { "content-type": "application/vnd.mapbox-vector-tile" } });
-  if (url === "https://atlas.test/api/places/tiles/14/3744/6742.mvt") return new Response(null, { status: 204 });
-  if (url === "https://atlas.test/api/places/tiles/14/3746/6742.mvt") return new Response("", { status: 403 });
-  if (url === "https://atlas.test/api/places/tiles/14/3745/6742.mvt") return new Response(new Uint8Array([26, 40, 10, 7, 112]), { headers: { "content-type": "application/vnd.mapbox-vector-tile" } });
-  if (url === "https://atlas.test/api/places/tiles/14/3747/6742.mvt") return new Response(tileBytes, { headers: { "content-type": "application/vnd.mapbox-vector-tile", "set-cookie": "__AE-Web=fresh-cookie-1; Path=/; HttpOnly; Secure; SameSite=Lax" } });
-  if (url === "https://atlas.test/api/places/tiles/14/3748/6742.mvt") return new Response(tileBytes, { headers: { "content-type": "application/vnd.mapbox-vector-tile" } });
-  if (url === "https://atlas.test/api/places/tiles/14/3749/6742.mvt") return new Response(tileBytes, { headers: { "content-type": "application/vnd.mapbox-vector-tile", "set-cookie": "__AE-Web=fresh-cookie-2; Path=/; HttpOnly; Secure" } });
-  if (url === "https://atlas.test/api/places/tiles/14/3750/6742.mvt") return new Response(tileBytes, { headers: { "content-type": "application/vnd.mapbox-vector-tile", "set-cookie": "__AE-Web=visitor-renewed-1; Path=/; HttpOnly; Secure; SameSite=Lax" } });
-  if (url === "https://atlas.test/api/earth-places/tiles/3/1/1.mvt") return new Response(tileBytes, { headers: { "content-type": "application/vnd.mapbox-vector-tile" } });
   if (url === "https://atlas.test/bff/user") return Response.json([{ type: "sub", value: FOLLOWED_ID }, { type: "name", value: "Tester" }]);
   return new Response("", { status: 404 });
 }) as typeof fetch;
@@ -115,29 +90,6 @@ check("page 99 is clamped to the last page", (await call("/leaderboard/country/u
 // 5. credentials
 check("no credentials at all is 503 with a reason", (await call("/leaderboard/country/usa?page=2", noKey)).status === 503);
 check("per-player mode without a session is 401", (await call("/leaderboard/global?page=2", bare)).status === 401);
-
-// 6. map tiles
-const tile = await call("/map/tiles/14/3743/6742.mvt");
-const bytes = new Uint8Array(await tile.arrayBuffer());
-const bytesText = new TextDecoder("latin1").decode(bytes);
-check("a tile is passed through with its type", tile.status === 200 && tile.headers.get("content-type") === "application/vnd.mapbox-vector-tile" && bytes.length > 0);
-check("a tile loses its owner key and owner ids", !bytesText.includes("owner") && !bytesText.includes("player-") && bytes.length < tileBytes.length);
-check("a tile keeps its other properties and geometry", bytesText.includes("parcels") && bytesText.includes("rarity") && bytesText.includes("x") && bytes.length > 20);
-check("a tile allows the site's origin and is cached for half a minute", tile.headers.get("access-control-allow-origin") === "https://site.test" && (tile.headers.get("cache-control") ?? "").includes("max-age=30"));
-check("a tile sends X-CSRF and the server key", calls.some((c) => c.url.endsWith("/places/tiles/14/3743/6742.mvt") && c.csrf === "1" && c.auth === "Bearer server-key"));
-const tileHits = hits("/places/tiles/14/3743/6742.mvt");
-await call("/map/tiles/14/3743/6742.mvt");
-check("a second request for a tile does not call Atlas Earth", hits("/places/tiles/14/3743/6742.mvt") === tileHits);
-check("an empty tile stays empty", (await call("/map/tiles/14/3744/6742.mvt")).status === 204);
-const broken = await call("/map/tiles/14/3745/6742.mvt");
-check("a tile that can't be read is 502, never passed on", broken.status === 502 && (await broken.text()).length < 100);
-check("a tile Atlas Earth refuses with 403 is 403, not a generic error", (await call("/map/tiles/14/3746/6742.mvt")).status === 403);
-check("a tile outside the world is 404", (await call("/map/tiles/14/99999/6742.mvt")).status === 404);
-check("a tile with too high a zoom is 404", (await call("/map/tiles/25/1/1.mvt")).status === 404);
-check("a tile with a bad number is 404", (await call("/map/tiles/14/abc/6742.mvt")).status === 404);
-const noCred = await call("/map/tiles/10/1/1.mvt", noKey);
-check("a tile without credentials is 503", noCred.status === 503);
-check("a failed tile is cached for 10 seconds, not retried at once", (noCred.headers.get("cache-control") ?? "") === "private, max-age=10");
 
 // 7. the calculator follows a player: a fresh read skips the cache so a parcel set down since shows up.
 const first = await call(`/map/players/${FOLLOWED_ID}`);
@@ -182,7 +134,7 @@ check("a cookie with a line break is 400", (await paste("session=good-cookie-val
 check("a cookie Atlas Earth refuses is 401 and not kept", (await paste("session=wrong-cookie-value-9999", local)).status === 401 && saved.length === 0);
 check("cookies from a half-finished sign-in (a redirect to the login page) are 401 and not kept", (await paste("nonce=mid-login-cookie-value-1", local)).status === 401 && saved.length === 0);
 check("an HTML page answering 200 is not a signed-in session", (await paste("html=login-page-cookie-value-1", local)).status === 401 && saved.length === 0);
-check("before a good paste there is no credential", (await call("/map/tiles/10/1/1.mvt", local)).status === 503);
+check("before a good paste there is no credential", (await call(`/map/players/${FOLLOWED_ID}`, local)).status === 503);
 const accepted = await paste("Cookie: session=good-cookie-value-123", local);
 check("a good cookie is accepted (and a leading 'Cookie:' is dropped)", accepted.status === 200 && saved[0] === "session=good-cookie-value-123");
 check("the answer never echoes the cookie", !(await accepted.text()).includes("good-cookie"));
@@ -200,31 +152,10 @@ const asVisitor = (path: string) => handle(new Request(`https://api.site.test${p
 check("a hosted site takes a visitor's session and seals it in their own cookie", member.status === 200 && jar.startsWith("ae_atlas=") && jar.length > 40);
 check("the sealed cookie is HttpOnly and holds no readable session", /HttpOnly/i.test(member.headers.get("set-cookie") ?? "") && !(member.headers.get("set-cookie") ?? "").includes("good-cookie"));
 check("/auth/status says this browser is signed in", ((await (await asVisitor("/auth/status")).json()) as { visitor: boolean }).visitor === true);
-check("a signed-out visitor is refused the map", (await handle(new Request("https://api.site.test/map/tiles/14/3744/6742.mvt"), hosted)).status === 401);
-const visitTile = await asVisitor("/map/tiles/14/3744/6742.mvt");
-check("a signed-in visitor reads the map", visitTile.status === 204, `${visitTile.status} ${await visitTile.text()}`);
-const boundary = await asVisitor("/map/boundaries/3/1/1.mvt");
-check("a signed-in visitor reads boundary tiles from earth-places", boundary.status === 200 && boundary.headers.get("content-type") === "application/vnd.mapbox-vector-tile", `${boundary.status}`);
-const me = await asVisitor("/map/me");
-check("the map can learn the signed-in visitor's player id", me.status === 200 && ((await me.json()) as { playerId: string | null }).playerId === FOLLOWED_ID);
-const renewTile = await asVisitor("/map/tiles/14/3750/6742.mvt");
-const renewJar = (renewTile.headers.get("set-cookie") ?? "").split(";")[0];
-const renewKept = await open<{ cookie: string }>(hosted.SESSION_SECRET, renewJar.replace(/^ae_atlas=/, ""));
-check(
-  "a visitor's renewed Atlas Earth cookie is sealed back into their own cookie",
-  renewTile.status === 200 && renewJar.startsWith("ae_atlas=") && renewJar !== jar && Boolean(renewKept?.cookie.includes("session=good-cookie-value-123")) && Boolean(renewKept?.cookie.includes("__AE-Web=visitor-renewed-1")),
-  `${renewTile.status} ${renewJar.slice(0, 24)}`,
-);
 const ownBoard = await asVisitor("/leaderboard/global?page=1");
 check("a signed-in visitor reads the board, privately", ownBoard.status === 200 && (ownBoard.headers.get("cache-control") ?? "") === "private, no-store", `${ownBoard.status} ${ownBoard.headers.get("cache-control")} ${await ownBoard.text()}`);
 
-// 8. Atlas Earth renews its session cookie with Set-Cookie: the proxy keeps the renewed cookie for the next call.
-const savedCookies: string[] = [];
-const rotating: Env = { ...noKey, ATLAS_COOKIE: "session=good-cookie-value-123", persistCookie: (c) => void savedCookies.push(c) };
-const renewed = await call("/map/tiles/14/3747/6742.mvt", rotating);
-check("a renewed Set-Cookie from Atlas Earth is kept", renewed.status === 200 && savedCookies.some((c) => c.includes("__AE-Web=fresh-cookie-1")), `${renewed.status} ${JSON.stringify(savedCookies)}`);
-await call("/map/tiles/14/3748/6742.mvt", rotating);
-check("the next Atlas Earth call carries the renewed cookie", (calls.at(-1)?.cookie ?? "").includes("__AE-Web=fresh-cookie-1"), calls.at(-1)?.cookie ?? "");
+const rotating: Env = { ...noKey, ATLAS_COOKIE: "session=good-cookie-value-123" };
 
 // The keep-alive route refreshes the session, and only our own page or a caller with the shared key may use it.
 check("keepalive without our origin or key is refused", (await call("/auth/keepalive", rotating)).status === 403);
@@ -234,12 +165,6 @@ check("our own page can keep the session alive", kept.status === 200 && keptBody
 const keyedEnv: Env = { ...rotating, KEEPALIVE_KEY: "cron-key-123" };
 check("a scheduled job with the keepalive key can refresh the session", (await handle(new Request("https://api.site.test/auth/keepalive", { headers: { "x-keepalive-key": "cron-key-123" } }), keyedEnv)).status === 200);
 check("a wrong keepalive key is refused", (await handle(new Request("https://api.site.test/auth/keepalive", { headers: { "x-keepalive-key": "wrong" } }), keyedEnv)).status === 403);
-
-// The renewed cookie is also written to the bound KV namespace, so every proxy instance can use it.
-const kvStore = new Map<string, string>();
-const kvEnv: Env = { ...noKey, ATLAS_KV: { get: async (k) => kvStore.get(k) ?? null, put: async (k, v) => void kvStore.set(k, v) }, ATLAS_COOKIE: "session=good-cookie-value-123", persistCookie: () => undefined };
-await call("/map/tiles/14/3749/6742.mvt", kvEnv);
-check("the renewed cookie is saved to KV", [...kvStore.values()].some((v) => v.includes("fresh-cookie-2")), JSON.stringify([...kvStore.keys()]));
 
 if (failures) throw new Error(`${failures} live-data check(s) FAILED`);
 console.log("\nAll live-data checks passed");

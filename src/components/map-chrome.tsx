@@ -1,7 +1,6 @@
 /** The map page's top bar: the page menu, a place search, the leaderboard switch and the account. */
 import { ChevronDown, Coffee, Loader2, MapPin, Moon, Search, Sun, Trophy, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { AccountButton } from "./account";
 import { KOFI_URL, PAGES } from "./home";
 import { cx } from "./ui";
 
@@ -237,7 +236,6 @@ export function MapTopBar({ dark, onToggleTheme, onGo, leaderboardOpen, onToggle
         >
           <Trophy className="size-3.5" /> <span className="hidden lg:inline">Leaderboard</span>
         </button>
-        <AccountButton />
       </div>
     </header>
   );

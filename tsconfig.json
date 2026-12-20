@@ -18,7 +18,7 @@
     "noFallthroughCasesInSwitch": true,
     "types": ["vite/client"]
   },
-  "include": ["src", "scripts", "server", "worker", "vite.config.ts"],
+  "include": ["src", "scripts", "server", "worker", "worker-map", "vite.config.ts"],
   "exclude": [
     "scripts/dev-proxy.ts",
     "scripts/browser-login.ts",

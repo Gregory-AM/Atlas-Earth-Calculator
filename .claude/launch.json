@@ -47,6 +47,15 @@
         "--strictPort"
       ],
       "port": 5190
+    },
+    {
+      "name": "map-api",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "map:serve"
+      ],
+      "port": 8788
     }
   ]
 }

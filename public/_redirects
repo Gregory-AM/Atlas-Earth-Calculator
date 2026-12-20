@@ -1,5 +1,3 @@
-# The map and the dashboard are hidden for now; send old links to the homepage.
-/map / 302
-/map/* / 302
+# The dashboard is hidden for now; send old links to the homepage.
 /tracker / 302
 /tracker/* / 302
