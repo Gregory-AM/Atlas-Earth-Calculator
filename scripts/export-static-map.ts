@@ -173,7 +173,7 @@ await tiles("boundaries", "boundaries", "boundaries");
       // The same player can be saved under two spellings of the id: the newest copy's land, with a name from either.
       const key = p.id.toLowerCase();
       const before = bundle[key] as { name: string | null; avatarUrl: string | null } | undefined;
-      bundle[key] = { id: p.id, name: p.name ?? before?.name ?? null, avatarUrl: p.avatarUrl ?? before?.avatarUrl ?? null, parcels: p.parcels, rarities: p.rarities, badges: p.badges, accrued: p.accrued, asOf: new Date(p.fetchedAt).toISOString() };
+      bundle[key] = { id: p.id, name: p.name ?? before?.name ?? null, avatarUrl: p.avatarUrl ?? before?.avatarUrl ?? null, parcels: p.parcels, rarities: p.rarities, accrued: p.accrued, asOf: new Date(p.fetchedAt).toISOString() };
     }
     await request("PUT", `players/${String(r.xx)}.json`, JSON.stringify(bundle), "application/json");
   });

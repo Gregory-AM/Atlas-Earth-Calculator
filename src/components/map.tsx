@@ -129,7 +129,6 @@ interface Owner {
   parcels: number | null;
   rarities: Rarities | null;
   /** Titles held, which is the passport badge count. */
-  badges: number | null;
   /** Rent the game has recorded, as the exact decimal text. */
   accrued: string | null;
   /** When the game held that rent figure (ms since epoch). */
@@ -142,7 +141,6 @@ interface PublicPlayer {
   avatarUrl: string | null;
   parcels: number | null;
   rarities: Rarities | null;
-  badges: number | null;
   accrued: string | null;
   asOf: string | null;
 }
@@ -165,14 +163,14 @@ function useOwner(id: string | null) {
           .then((bundle) => bundle[id.toLowerCase()] ?? Promise.reject(new Error("unknown owner"))),
       )
       .then((data) =>
-        setFound({ name: data.name, avatar: data.avatarUrl, parcels: data.parcels, rarities: data.rarities, badges: data.badges, accrued: typeof data.accrued === "string" ? data.accrued : null, readAt: data.asOf ? Date.parse(data.asOf) : null }),
+        setFound({ name: data.name, avatar: data.avatarUrl, parcels: data.parcels, rarities: data.rarities, accrued: typeof data.accrued === "string" ? data.accrued : null, readAt: data.asOf ? Date.parse(data.asOf) : null }),
       )
       .catch(() => {
         if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
   }, [id]);
-  return { ...(found ?? { name: null, avatar: null, parcels: null, rarities: null, badges: null, accrued: null, readAt: null }), loading: Boolean(id) && !found && !failed, failed };
+  return { ...(found ?? { name: null, avatar: null, parcels: null, rarities: null, accrued: null, readAt: null }), loading: Boolean(id) && !found && !failed, failed };
 }
 
 /** The owner rows of the parcel card: the public name, then how many parcels they own and of which rarity. */

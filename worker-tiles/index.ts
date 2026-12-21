@@ -204,21 +204,18 @@ async function ownerLive(env: Env, ctx: Ctx, id: string): Promise<string | null>
   if (!profile?.ok) return null;
   const info = (await profile.json().catch(() => ({}))) as { username?: string | null; profileImageUrl?: string | null };
   const places = await atlas(env, ctx, `/places/players/${id}`);
-  const land = places?.ok ? ((await places.json().catch(() => ({}))) as { parcelCount?: number; rarities?: Record<string, number>; titles?: Record<string, unknown[]> }) : {};
+  const land = places?.ok ? ((await places.json().catch(() => ({}))) as { parcelCount?: number; rarities?: Record<string, number> }) : {};
   const rent = await atlas(env, ctx, `/players/${id}/rent`);
   // The rent is a long decimal; read as a number it would round, so the digits are taken as text.
   const accrued = rent?.ok ? ((await rent.text()).match(/"totalAccrued"\s*:\s*(\d+(?:\.\d+)?)/)?.[1] ?? null) : null;
   const counts = land.rarities ?? {};
   const parcels = Number(land.parcelCount ?? 0);
-  let badges = 0;
-  for (const list of Object.values(land.titles ?? {})) if (Array.isArray(list)) badges += list.length;
   const body = JSON.stringify({
     id,
     name: info.username ?? null,
     avatarUrl: info.profileImageUrl ?? null,
     parcels: parcels > 0 ? parcels : null,
     rarities: parcels > 0 ? { common: Number(counts.Common ?? 0), rare: Number(counts.Rare ?? 0), epic: Number(counts.Epic ?? 0), legendary: Number(counts.Legendary ?? 0) } : null,
-    badges: parcels > 0 ? badges : null,
     accrued,
     asOf: new Date().toISOString(),
   });
