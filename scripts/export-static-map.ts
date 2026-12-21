@@ -169,7 +169,11 @@ await tiles("boundaries", "boundaries", "boundaries");
     const ids = store.db.prepare("SELECT pl.id AS id FROM players pl WHERE lower(substr(pl.id, 1, 2)) = ? AND EXISTS (SELECT 1 FROM parcels p WHERE p.owner_id = pl.id) ORDER BY pl.fetched_at").all(String(r.xx));
     for (const row of ids) {
       const p = store.getPlayer(String(row.id));
-      if (p) bundle[p.id.toLowerCase()] = { id: p.id, name: p.name, avatarUrl: p.avatarUrl, parcels: p.parcels, rarities: p.rarities, badges: p.badges, accrued: p.accrued, asOf: new Date(p.fetchedAt).toISOString() };
+      if (!p) continue;
+      // The same player can be saved under two spellings of the id: the newest copy's land, with a name from either.
+      const key = p.id.toLowerCase();
+      const before = bundle[key] as { name: string | null; avatarUrl: string | null } | undefined;
+      bundle[key] = { id: p.id, name: p.name ?? before?.name ?? null, avatarUrl: p.avatarUrl ?? before?.avatarUrl ?? null, parcels: p.parcels, rarities: p.rarities, badges: p.badges, accrued: p.accrued, asOf: new Date(p.fetchedAt).toISOString() };
     }
     await request("PUT", `players/${String(r.xx)}.json`, JSON.stringify(bundle), "application/json");
   });

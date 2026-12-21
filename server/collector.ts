@@ -234,10 +234,12 @@ export async function fetchOwners(store: Store, session: SessionManager, ids: st
       const parcels = Number(land.parcelCount ?? 0);
       let badges = 0;
       for (const list of Object.values(land.titles ?? {})) if (Array.isArray(list)) badges += list.length;
+      // Never lose a name already known (the same player can be saved under another spelling of the id).
+      const known = store.db.prepare("SELECT username, avatar_url FROM players WHERE lower(id) = lower(?) AND username IS NOT NULL AND username <> '' LIMIT 1").get(id);
       const row: PlayerRow = {
         id,
-        name: info.username ?? null,
-        avatarUrl: info.profileImageUrl ?? null,
+        name: info.username ?? (known ? String(known.username) : null),
+        avatarUrl: info.profileImageUrl ?? (known?.avatar_url ? String(known.avatar_url) : null),
         parcels: parcels > 0 ? parcels : null,
         rarities: parcels > 0 ? { common: Number(counts.Common ?? 0), rare: Number(counts.Rare ?? 0), epic: Number(counts.Epic ?? 0), legendary: Number(counts.Legendary ?? 0) } : null,
         badges: parcels > 0 ? badges : null,
