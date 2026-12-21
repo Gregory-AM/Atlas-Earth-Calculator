@@ -176,7 +176,7 @@ function useOwner(id: string | null) {
 }
 
 /** The owner rows of the parcel card: the public name, then how many parcels they own and of which rarity. */
-function OwnerRows({ id, owner: { name, avatar, parcels, rarities, loading, failed } }: { id: string | null; owner: Owner & { loading: boolean; failed: boolean } }) {
+function OwnerRows({ id, owner: { name, avatar, parcels, rarities, badges, loading, failed } }: { id: string | null; owner: Owner & { loading: boolean; failed: boolean } }) {
   return (
     <>
       <div className="flex items-center justify-between gap-3 py-2.5">
@@ -207,6 +207,12 @@ function OwnerRows({ id, owner: { name, avatar, parcels, rarities, loading, fail
               ))}
             </div>
           ) : null}
+        </div>
+      ) : null}
+      {badges !== null && parcels ? (
+        <div className="flex items-baseline justify-between gap-3 py-2.5">
+          <dt className="font-mono text-[9px] uppercase tracking-[0.14em] text-subtle">Badges</dt>
+          <dd className="font-mono text-[11.5px] text-fg tabular">{badges.toLocaleString("en-US")}</dd>
         </div>
       ) : null}
     </>
