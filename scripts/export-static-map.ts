@@ -162,11 +162,11 @@ await tiles("boundaries", "boundaries", "boundaries");
 {
   // Owners' public names and land, bundled by the first two characters of the id: a changed owner re-sends only its bundle.
   const changed = store.db
-    .prepare("SELECT DISTINCT lower(substr(pl.id, 1, 2)) AS xx, MAX(pl.fetched_at) AS at FROM players pl WHERE pl.username IS NOT NULL AND pl.username <> '' AND pl.fetched_at > ? AND EXISTS (SELECT 1 FROM parcels p WHERE p.owner_id = pl.id) GROUP BY lower(substr(pl.id, 1, 2))")
+    .prepare("SELECT DISTINCT lower(substr(pl.id, 1, 2)) AS xx, MAX(pl.fetched_at) AS at FROM players pl WHERE pl.fetched_at > ? AND EXISTS (SELECT 1 FROM parcels p WHERE p.owner_id = pl.id) GROUP BY lower(substr(pl.id, 1, 2))")
     .all(marks.players);
   const failed = await pool(changed, async (r) => {
     const bundle: Record<string, unknown> = {};
-    const ids = store.db.prepare("SELECT pl.id AS id FROM players pl WHERE lower(substr(pl.id, 1, 2)) = ? AND pl.username IS NOT NULL AND pl.username <> '' AND EXISTS (SELECT 1 FROM parcels p WHERE p.owner_id = pl.id) ORDER BY pl.fetched_at").all(String(r.xx));
+    const ids = store.db.prepare("SELECT pl.id AS id FROM players pl WHERE lower(substr(pl.id, 1, 2)) = ? AND EXISTS (SELECT 1 FROM parcels p WHERE p.owner_id = pl.id) ORDER BY pl.fetched_at").all(String(r.xx));
     for (const row of ids) {
       const p = store.getPlayer(String(row.id));
       if (p) bundle[p.id.toLowerCase()] = { id: p.id, name: p.name, avatarUrl: p.avatarUrl, parcels: p.parcels, rarities: p.rarities, badges: p.badges, accrued: p.accrued, asOf: new Date(p.fetchedAt).toISOString() };

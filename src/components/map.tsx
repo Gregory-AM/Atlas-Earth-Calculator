@@ -179,7 +179,7 @@ function OwnerRows({ id, owner: { name, avatar, parcels, rarities, loading, fail
         <dd className="flex min-w-0 items-center gap-2">
           {avatar ? <img src={avatar} alt="" width={20} height={20} loading="lazy" className="size-5 shrink-0 rounded-full object-cover" /> : null}
           <span className={cx("truncate text-[12px] font-medium", name ? "text-fg" : "text-subtle")}>
-            {loading ? "Looking up…" : (name ?? (failed ? "Name not available" : id ? "Unknown player" : "Not shown"))}
+            {loading ? "Looking up…" : (name ?? (failed ? "Name not available" : parcels ? "No public name" : id ? "Unknown player" : "Not shown"))}
           </span>
         </dd>
       </div>
