@@ -82,5 +82,7 @@ export function saveView(view: View): void {
   }
 }
 
-/** One player's public name and land, from the site's own API. */
+/** One owner's public name and land, read live when it is not stored (or is over a day old). */
+export const ownerUrl = (id: string) => `${apiBase()}/owner/${encodeURIComponent(id.toLowerCase())}.json`;
+/** One player's public name and land, from the bundle of players whose ids start the same way (the fallback). */
 export const playerUrl = (id: string) => `${apiBase()}/players/${encodeURIComponent(id.slice(0, 2).toLowerCase())}.json`;

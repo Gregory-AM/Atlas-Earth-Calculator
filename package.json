@@ -26,6 +26,8 @@
     "verify:browser": "esbuild scripts/browser-check.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/browser-check.mjs && node node_modules/.cache/browser-check.mjs",
     "worker:check": "esbuild worker/index.ts --bundle --format=esm --platform=neutral --log-level=warning --outfile=node_modules/.cache/worker.mjs && echo Worker bundles",
     "mock:atlas": "esbuild scripts/mock-atlas.ts --bundle --platform=node --format=esm --packages=external --log-level=warning --outfile=node_modules/.cache/mock-atlas.mjs && node node_modules/.cache/mock-atlas.mjs",
+    "worker:tiles:check": "esbuild worker-tiles/index.ts --bundle --format=esm --platform=neutral --log-level=warning --outfile=node_modules/.cache/worker-tiles.mjs && echo Tiles worker bundles",
+    "worker:tiles:deploy": "npm run worker:tiles:check && npx wrangler deploy -c worker-tiles/wrangler.toml",
     "worker:map:check": "esbuild worker-map/index.ts --bundle --format=esm --platform=neutral --conditions=workerd,worker,browser --external:node:* --external:cloudflare:* --log-level=warning --outfile=node_modules/.cache/worker-map.mjs && echo Map worker bundles",
     "worker:map:dev": "npx wrangler dev -c worker-map/wrangler.toml --port 8789",
     "worker:map:deploy": "npm run worker:map:check && npx wrangler deploy -c worker-map/wrangler.toml",

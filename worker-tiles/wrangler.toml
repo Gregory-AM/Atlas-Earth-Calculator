@@ -1,0 +1,22 @@
+# Serves https://tiles.gregoryam.com: the map's tiles, owner profiles and data files, read from the R2 bucket. A tile or owner not
+# stored yet (or a stored tile gone stale) is read from Atlas Earth on the spot with the owner's session, saved to the bucket and
+# returned. No database: everything is R2 objects. Deploy with `npm run worker:tiles:deploy`.
+# Secrets (never put these here), set with `npx wrangler secret put <NAME> -c worker-tiles/wrangler.toml`:
+#   SESSION_SECRET   16+ random characters: encrypts the stored Atlas Earth session
+#   ADMIN_TOKEN      long random text: the owner's key for /_admin/*
+name = "atlas-earth-tiles"
+main = "index.ts"
+compatibility_date = "2026-12-01"
+
+routes = [{ pattern = "tiles.gregoryam.com", custom_domain = true }]
+
+[vars]
+ATLAS_API_BASE = "https://app.atlasearth.com/api"
+
+[[r2_buckets]]
+binding = "TILES"
+bucket_name = "atlas-earth-tiles"
+
+# Keeps the session alive.
+[triggers]
+crons = ["*/10 * * * *"]

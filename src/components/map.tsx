@@ -8,7 +8,7 @@ import type { FeatureCollection } from "geojson";
 import { Check, Copy, ExternalLink, Grid3x3, Layers, LocateFixed, MapPin, Minus, Plus, X, ZoomIn } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PARCELS } from "../config/game";
-import { BOUNDARY_ZOOMS, GRID_MIN_ZOOM, LOCATED_ZOOM, MAX_ZOOM, MIN_ZOOM, REFRESH_MS, TILE_ZOOM, WORLD, boundaryTiles, parcelTiles, playerUrl, saveView, savedView, viewFromUrl } from "../map/config";
+import { BOUNDARY_ZOOMS, GRID_MIN_ZOOM, LOCATED_ZOOM, MAX_ZOOM, MIN_ZOOM, REFRESH_MS, TILE_ZOOM, WORLD, boundaryTiles, parcelTiles, ownerUrl, playerUrl, saveView, savedView, viewFromUrl } from "../map/config";
 import { gridLines, parcelAt, parcelCenter, parcelRing } from "../map/grid";
 import { MapTopBar } from "./map-chrome";
 import { MapLeaderboard } from "./map-leaderboard";
@@ -156,9 +156,14 @@ function useOwner(id: string | null) {
     setFailed(false);
     if (!id) return;
     const controller = new AbortController();
-    fetch(playerUrl(id), { signal: controller.signal })
-      .then((response) => (response.ok ? (response.json() as Promise<Record<string, PublicPlayer>>) : Promise.reject(new Error(String(response.status)))))
-      .then((bundle) => bundle[id.toLowerCase()] ?? Promise.reject(new Error("unknown owner")))
+    // Live first (an owner not stored yet is read now, and counts stay current), then the saved bundle.
+    fetch(ownerUrl(id), { signal: controller.signal })
+      .then((response) => (response.ok ? (response.json() as Promise<PublicPlayer>) : Promise.reject(new Error(String(response.status)))))
+      .catch(() =>
+        fetch(playerUrl(id), { signal: controller.signal })
+          .then((response) => (response.ok ? (response.json() as Promise<Record<string, PublicPlayer>>) : Promise.reject(new Error(String(response.status)))))
+          .then((bundle) => bundle[id.toLowerCase()] ?? Promise.reject(new Error("unknown owner"))),
+      )
       .then((data) =>
         setFound({ name: data.name, avatar: data.avatarUrl, parcels: data.parcels, rarities: data.rarities, badges: data.badges, accrued: typeof data.accrued === "string" ? data.accrued : null, readAt: data.asOf ? Date.parse(data.asOf) : null }),
       )
