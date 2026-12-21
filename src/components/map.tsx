@@ -8,7 +8,7 @@ import type { FeatureCollection } from "geojson";
 import { Check, Copy, ExternalLink, Grid3x3, Layers, LocateFixed, MapPin, Minus, Plus, X, ZoomIn } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PARCELS } from "../config/game";
-import { BOUNDARY_ZOOMS, GRID_MIN_ZOOM, LOCATED_ZOOM, MAX_ZOOM, MIN_ZOOM, REFRESH_MS, TILE_ZOOM, WORLD, boundaryTiles, parcelTiles, playerUrl, statusUrl, saveView, savedView, viewFromUrl } from "../map/config";
+import { BOUNDARY_ZOOMS, GRID_MIN_ZOOM, LOCATED_ZOOM, MAX_ZOOM, MIN_ZOOM, REFRESH_MS, TILE_ZOOM, WORLD, boundaryTiles, parcelTiles, playerUrl, saveView, savedView, viewFromUrl } from "../map/config";
 import { gridLines, parcelAt, parcelCenter, parcelRing } from "../map/grid";
 import { MapTopBar } from "./map-chrome";
 import { MapLeaderboard } from "./map-leaderboard";
@@ -239,27 +239,7 @@ function RarityChip({ on, color, label, onClick }: { on: boolean; color: string;
 
 const roundButton = "grid size-9 place-items-center text-muted transition-colors hover:bg-elevated hover:text-fg disabled:opacity-40";
 
-/** When the parcel data on this page was collected, from the status file published with it. Null until it loads (or if it is missing). */
-function useDataDate(): Date | null {
-  const [date, setDate] = useState<Date | null>(null);
-  useEffect(() => {
-    let live = true;
-    fetch(statusUrl(), { cache: "no-cache" })
-      .then((r) => (r.ok ? (r.json() as Promise<{ lastSync?: string | null; lastPartialSync?: string | null }>) : null))
-      .then((s) => {
-        const at = Date.parse(s?.lastSync ?? s?.lastPartialSync ?? "");
-        if (live && Number.isFinite(at)) setDate(new Date(at));
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, []);
-  return date;
-}
-
 export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => void }) {
-  const dataDate = useDataDate();
   const holder = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const locateRef = useRef<() => void>(() => undefined);
@@ -680,12 +660,6 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
             <RarityChip key={parcel.id} on={active.includes(i)} color={parcel.color} label={parcel.label} onClick={() => toggleRarity(i)} />
           ))}
         </div>
-      </div>
-
-      {/* The data is a saved copy, republished about every 24 hours. */}
-      <div className="map-glass pointer-events-none absolute bottom-[3.75rem] right-3 z-10 max-w-[15rem] px-2.5 py-1.5 text-[10.5px] leading-snug text-muted lg:bottom-12">
-        Parcel data updates about every 24 hours, so it may not match the game right now.
-        {dataDate ? <span className="block text-subtle">Last updated {dataDate.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span> : null}
       </div>
 
       {/* Bottom right: where the pointer is. */}
