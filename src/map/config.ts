@@ -4,8 +4,8 @@
  * Atlas Earth.
  */
 
-/** Where the map's data files live: static files on the same site by default (`/map-data`, written by `npm run map:export`), or a full address in VITE_MAP_API. */
-const BASE = ((import.meta.env.VITE_MAP_API as string | undefined) || "/map-data").replace(/\/+$/, "");
+/** Where the map's data files live: public R2 bucket by default (https://tiles.gregoryam.com, filled by `npm run map:export`), or a full address in VITE_MAP_API. */
+const BASE = ((import.meta.env.VITE_MAP_API as string | undefined) || "https://tiles.gregoryam.com").replace(/\/+$/, "");
 
 export const MIN_ZOOM = 2;
 export const MAX_ZOOM = 20;
@@ -83,4 +83,4 @@ export function saveView(view: View): void {
 }
 
 /** One player's public name and land, from the site's own API. */
-export const playerUrl = (id: string) => `${apiBase()}/players/${encodeURIComponent(id)}.json`;
+export const playerUrl = (id: string) => `${apiBase()}/players/${encodeURIComponent(id.slice(0, 2).toLowerCase())}.json`;

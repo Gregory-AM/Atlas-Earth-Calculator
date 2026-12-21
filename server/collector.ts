@@ -45,6 +45,8 @@ export interface Options {
   resume?: boolean;
   /** How many owner names to look up this run. */
   names?: number;
+  /** Tiles read at the same time (default 1). Keep it small: it is one session making the requests. */
+  concurrency?: number;
   log?: (line: string) => void;
 }
 
@@ -111,25 +113,30 @@ export async function collect(store: Store, session: SessionManager, options: Op
     for (;;) {
       const batch = store.nextTasks(Math.min(20, limit - summary.requested), MAX_ATTEMPTS);
       if (!batch.length) break;
-      for (const task of batch) {
+      const width = Math.max(1, Math.min(options.concurrency ?? 1, 8));
+      for (let i = 0; i < batch.length; i += width) {
+        const group = batch.slice(i, i + width);
         store.touchLock(owner);
-        summary.requested++;
-        const outcome = await readTile(store, session, task);
-        if (outcome.kind === "paused") {
-          summary.state = "paused";
-          summary.reason = outcome.reason;
-          log(`Paused: ${outcome.reason}`);
-          return finish(store, summary);
+        summary.requested += group.length;
+        const outcomes = await Promise.all(group.map((task) => readTile(store, session, task)));
+        for (const [n, outcome] of outcomes.entries()) {
+          const task = group[n];
+          if (outcome.kind === "paused") {
+            summary.state = "paused";
+            summary.reason = outcome.reason;
+            log(`Paused: ${outcome.reason}`);
+            return finish(store, summary);
+          }
+          if (outcome.kind === "stored") {
+            summary.stored++;
+            summary.parcels += outcome.parcels;
+          } else if (outcome.kind === "empty") summary.empty++;
+          else if (outcome.kind === "retry") {
+            summary.retried++;
+            if (task.attempts + 1 >= MAX_ATTEMPTS) summary.failed++;
+          }
         }
-        if (outcome.kind === "stored") {
-          summary.stored++;
-          summary.parcels += outcome.parcels;
-        } else if (outcome.kind === "empty") summary.empty++;
-        else if (outcome.kind === "retry") {
-          summary.retried++;
-          if (task.attempts + 1 >= MAX_ATTEMPTS) summary.failed++;
-        }
-        if (summary.requested % 25 === 0) log(`${summary.requested} tiles read, ${summary.parcels} parcels so far.`);
+        if (summary.requested % 25 < group.length) log(`${summary.requested} tiles read, ${summary.parcels} parcels so far.`);
       }
     }
 

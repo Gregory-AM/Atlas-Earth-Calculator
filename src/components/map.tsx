@@ -79,6 +79,8 @@ function makeStyle(dark: boolean): StyleSpecification {
       { id: "streets", type: "raster", source: "streets", paint: l.street },
       ...parcelLayers,
       ...boundaryLayers,
+      // Invisible, but queryable: the city, state and country areas carry the names the game groups parcels by.
+      ...(["cities", "states", "countries"] as const).map((level): LayerSpecification => ({ id: `${level}-area`, type: "fill", source: "boundariesHigh", "source-layer": `${level}-area`, minzoom: BOUNDARY_ZOOMS.high, paint: { "fill-color": "#000000", "fill-opacity": 0 } })),
       { id: "grid-lines", type: "line", source: "grid", paint: l.grid },
       { id: "hover-line", type: "line", source: "hover", paint: { "line-color": "#3ee0a1", "line-width": 1.6 } },
       { id: "picked-fill", type: "fill", source: "picked", paint: { "fill-color": "#f6c453", "fill-opacity": 0.4 } },
@@ -113,6 +115,8 @@ interface Picked {
   rarity: number | null;
   /** The owner's player id, when the live tile has one. */
   owner: string | null;
+  /** The city, state and country the parcel lies in (as many as the game's boundaries name), smallest first. */
+  place: string[];
 }
 
 /** One rarity id and how many parcels of it the owner has. */
@@ -153,7 +157,8 @@ function useOwner(id: string | null) {
     if (!id) return;
     const controller = new AbortController();
     fetch(playerUrl(id), { signal: controller.signal })
-      .then((response) => (response.ok ? (response.json() as Promise<PublicPlayer>) : Promise.reject(new Error(String(response.status)))))
+      .then((response) => (response.ok ? (response.json() as Promise<Record<string, PublicPlayer>>) : Promise.reject(new Error(String(response.status)))))
+      .then((bundle) => bundle[id.toLowerCase()] ?? Promise.reject(new Error("unknown owner")))
       .then((data) =>
         setFound({ name: data.name, avatar: data.avatarUrl, parcels: data.parcels, rarities: data.rarities, badges: data.badges, accrued: typeof data.accrued === "string" ? data.accrued : null, readAt: data.asOf ? Date.parse(data.asOf) : null }),
       )
@@ -427,8 +432,14 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
       // The game's own record of this parcel, when the tile has it: parcels the game lists are taken.
       const taken = map.queryRenderedFeatures(event.point, { layers: ["parcels-fill"] }).find((f) => Number(f.properties?.x) === parcel.x && Number(f.properties?.y) === parcel.y);
       const owner = taken ? String(taken.properties?.owner ?? "").trim() || null : null;
+      // The game groups land into cities, states and countries: the card names the ones this parcel lies in.
+      const areas = map.queryRenderedFeatures(event.point, { layers: ["cities-area", "states-area", "countries-area"] });
+      const place = ["cities-area", "states-area", "countries-area"].flatMap((layer) => {
+        const name = areas.find((f) => f.layer.id === layer && typeof f.properties?.name === "string" && f.properties.name)?.properties?.name;
+        return name ? [String(name)] : [];
+      });
       setCopied(false);
-      setPicked({ x: parcel.x, y: parcel.y, lat: centre.lat, lng: centre.lng, rarity: taken ? Math.min(Math.max(Number(taken.properties?.rarity) || 0, 0), PARCELS.length - 1) : null, owner });
+      setPicked({ x: parcel.x, y: parcel.y, lat: centre.lat, lng: centre.lng, rarity: taken ? Math.min(Math.max(Number(taken.properties?.rarity) || 0, 0), PARCELS.length - 1) : null, owner, place });
     });
 
     // Keep the address bar in step, so the current view can be shared, and remember it for next time.
@@ -610,6 +621,12 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
           </div>
           <dl className="divide-y divide-line border-t border-line px-3.5">
             {rarity ? <OwnerRows id={picked.owner} owner={owner} /> : null}
+            {picked.place.length ? (
+              <div className="flex items-baseline justify-between gap-3 py-2.5">
+                <dt className="font-mono text-[9px] uppercase tracking-[0.14em] text-subtle">Place</dt>
+                <dd className="min-w-0 text-right text-[11.5px] text-fg">{picked.place.join(", ")}</dd>
+              </div>
+            ) : null}
             <div className="flex items-baseline justify-between gap-3 py-2.5">
               <dt className="font-mono text-[9px] uppercase tracking-[0.14em] text-subtle">Grid</dt>
               <dd className="font-mono text-[11.5px] text-fg tabular">
