@@ -248,6 +248,42 @@ function RarityChip({ on, color, label, onClick }: { on: boolean; color: string;
 
 const roundButton = "grid size-9 place-items-center text-muted transition-colors hover:bg-elevated hover:text-fg disabled:opacity-40";
 
+const NOTE_KEY = "ae-map-delay-note";
+
+/** The parcels are copies of what the game last said, so the map tells people they can lag. */
+function DelayNote() {
+  const [shown, setShown] = useState(() => {
+    try {
+      return localStorage.getItem(NOTE_KEY) !== "1";
+    } catch {
+      return true;
+    }
+  });
+  if (!shown) return null;
+  return (
+    <div role="note" className="map-glass pointer-events-auto absolute bottom-[3.75rem] right-3 z-10 flex max-w-[16rem] items-start gap-2 py-1.5 pl-2.5 pr-1.5 text-[10.5px] leading-snug text-muted lg:bottom-12">
+      <p>
+        Parcels can lag the game by up to an hour, and owner totals by up to a day. A new parcel, or a place nobody has looked at yet, may take a moment to appear.
+      </p>
+      <button
+        type="button"
+        aria-label="Dismiss this note"
+        onClick={() => {
+          setShown(false);
+          try {
+            localStorage.setItem(NOTE_KEY, "1");
+          } catch {
+            // Storage blocked: it comes back next visit.
+          }
+        }}
+        className="grid size-5 shrink-0 place-items-center rounded-[4px] text-subtle transition-colors hover:bg-elevated hover:text-fg"
+      >
+        <X className="size-3" />
+      </button>
+    </div>
+  );
+}
+
 export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => void }) {
   const holder = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -706,6 +742,8 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
           ))}
         </div>
       </div>
+
+      <DelayNote />
 
       {/* Bottom right: where the pointer is. */}
       <div className="map-glass pointer-events-none absolute bottom-3 right-12 z-10 hidden px-2.5 py-1.5 font-mono text-[10.5px] text-muted lg:block">
