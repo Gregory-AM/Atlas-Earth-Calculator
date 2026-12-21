@@ -5,11 +5,12 @@
 import { Map as MapLibreMap, Marker, type FilterSpecification, type GeoJSONSource, type LayerSpecification, type StyleSpecification, type VectorTileSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { FeatureCollection } from "geojson";
-import { Check, Copy, ExternalLink, Grid3x3, Layers, LocateFixed, MapPin, Minus, Plus, X, ZoomIn } from "lucide-react";
+import { Calculator, Check, Copy, ExternalLink, Grid3x3, Layers, LocateFixed, MapPin, Minus, Plus, X, ZoomIn } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PARCELS } from "../config/game";
 import { BOUNDARY_ZOOMS, GRID_MIN_ZOOM, LOCATED_ZOOM, MAX_ZOOM, MIN_ZOOM, REFRESH_MS, TILE_ZOOM, WORLD, boundaryTiles, parcelTiles, ownerUrl, playerUrl, saveView, savedView, viewFromUrl } from "../map/config";
 import { gridLines, parcelAt, parcelCenter, parcelRing } from "../map/grid";
+import { savePlayerLoad } from "../storage/player";
 import { MapTopBar } from "./map-chrome";
 import { MapLeaderboard } from "./map-leaderboard";
 import { cx } from "./ui";
@@ -644,6 +645,30 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
             </div>
           </dl>
           {!rarity ? <p className="border-t border-line px-3.5 py-2.5 text-[11px] text-subtle">No parcel placed here.</p> : null}
+          {owner.parcels && owner.rarities ? (
+            <div className="border-t border-line p-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!owner.parcels || !owner.rarities) return;
+                  savePlayerLoad({
+                    id: picked.owner,
+                    name: owner.name,
+                    avatar: owner.avatar,
+                    parcels: owner.parcels,
+                    counts: owner.rarities,
+                    badges: null,
+                    accrued: owner.accrued,
+                    readAt: owner.readAt ?? Date.now(),
+                  });
+                  window.location.href = "/calculator/";
+                }}
+                className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[6px] bg-fg text-[11.5px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-88"
+              >
+                <Calculator className="size-3.5" /> Use in calculator
+              </button>
+            </div>
+          ) : null}
           <div className="grid grid-cols-2 gap-1.5 border-t border-line p-1.5">
             <button
               type="button"
