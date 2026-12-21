@@ -213,8 +213,13 @@ const PLAYER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 
 /** Public names for owners the store has not met (or met long ago): username, avatar, land and rent. */
 async function fetchNames(store: Store, session: SessionManager, limit: number, log: (line: string) => void): Promise<number> {
+  return fetchOwners(store, session, store.ownersWithoutNames(limit, NAME_MAX_AGE_MS), log);
+}
+
+/** Reads these owners' public profiles again now (name, parcel counts by rarity, badges, rent) and saves them. */
+export async function fetchOwners(store: Store, session: SessionManager, ids: string[], log: (line: string) => void = () => undefined): Promise<number> {
   let done = 0;
-  for (const id of store.ownersWithoutNames(limit, NAME_MAX_AGE_MS)) {
+  for (const id of ids) {
     if (!PLAYER_ID.test(id)) continue;
     try {
       const profile = await session.request(`/players/profile/${id}`);

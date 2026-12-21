@@ -166,7 +166,7 @@ await tiles("boundaries", "boundaries", "boundaries");
     .all(marks.players);
   const failed = await pool(changed, async (r) => {
     const bundle: Record<string, unknown> = {};
-    const ids = store.db.prepare("SELECT pl.id AS id FROM players pl WHERE lower(substr(pl.id, 1, 2)) = ? AND pl.username IS NOT NULL AND pl.username <> '' AND EXISTS (SELECT 1 FROM parcels p WHERE p.owner_id = pl.id)").all(String(r.xx));
+    const ids = store.db.prepare("SELECT pl.id AS id FROM players pl WHERE lower(substr(pl.id, 1, 2)) = ? AND pl.username IS NOT NULL AND pl.username <> '' AND EXISTS (SELECT 1 FROM parcels p WHERE p.owner_id = pl.id) ORDER BY pl.fetched_at").all(String(r.xx));
     for (const row of ids) {
       const p = store.getPlayer(String(row.id));
       if (p) bundle[p.id.toLowerCase()] = { id: p.id, name: p.name, avatarUrl: p.avatarUrl, parcels: p.parcels, rarities: p.rarities, badges: p.badges, accrued: p.accrued, asOf: new Date(p.fetchedAt).toISOString() };
