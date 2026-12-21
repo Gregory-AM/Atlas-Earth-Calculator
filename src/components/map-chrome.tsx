@@ -77,6 +77,15 @@ function PageMenu({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () =>
           >
             Support the site <Coffee className="size-3.5" />
           </a>
+          <div className="my-1.5 h-px bg-line" />
+          <div className="flex gap-1 px-1">
+            <a role="menuitem" href="/privacy/" className="flex h-8 flex-1 items-center justify-center rounded-[6px] text-[11.5px] text-subtle transition-colors hover:bg-elevated hover:text-fg">
+              Privacy
+            </a>
+            <a role="menuitem" href="/terms/" className="flex h-8 flex-1 items-center justify-center rounded-[6px] text-[11.5px] text-subtle transition-colors hover:bg-elevated hover:text-fg">
+              Terms
+            </a>
+          </div>
         </div>
       ) : null}
     </div>

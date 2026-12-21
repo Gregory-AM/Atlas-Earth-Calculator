@@ -90,6 +90,8 @@ export default defineConfig({
         bucks: "bucks/index.html",
         rates: "rates/index.html",
         map: "map/index.html",
+        privacy: "privacy/index.html",
+        terms: "terms/index.html",
       },
     },
   },

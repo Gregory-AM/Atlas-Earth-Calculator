@@ -1347,6 +1347,12 @@ export function SiteFooter() {
           </p>
           <div className="flex w-full items-center justify-between gap-4 text-[11.5px] text-subtle sm:w-auto sm:justify-start">
             <span>© {new Date().getFullYear()} GregoryAM</span>
+            <a href="/privacy/" className="transition-colors hover:text-fg">
+              Privacy
+            </a>
+            <a href="/terms/" className="transition-colors hover:text-fg">
+              Terms
+            </a>
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
