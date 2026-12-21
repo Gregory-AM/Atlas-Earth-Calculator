@@ -32,16 +32,16 @@ function Privacy() {
 
       <H>What the site stores on your device</H>
       <P>
-        Your numbers and settings stay in your browser's own storage and are not sent to us. That includes the values you enter in the calculators, your light or dark theme,
+        Your numbers and settings stay in your browser's own storage and are not sent to me. That includes the values you enter in the calculators, your light or dark theme,
         where you left the map, whether you dismissed the map notice, and the last Atlas Earth player you looked up. The site also keeps a copy of its own files so it can load
         quickly and work offline. You can remove all of it at any time by clearing this site's data in your browser settings.
       </P>
 
-      <H>What we receive when you visit</H>
+      <H>What I receive when you visit</H>
       <P>
         The site is hosted on Cloudflare. As with any website, Cloudflare handles your IP address and basic request details (such as the page or map tile you asked for, your
-        browser type and the time) to deliver the site and protect it from abuse, and may keep standard server logs. We do not use that information to identify you, and we do
-        not run our own tracking, advertising or analytics tools.
+        browser type and the time) to deliver the site and protect it from abuse, and may keep standard server logs. I do not use that information to identify you, and I do
+        not run my own tracking, advertising or analytics tools.
       </P>
 
       <H>The parcel map</H>
@@ -51,13 +51,13 @@ function Privacy() {
           public name, picture and parcel totals. Where a player has no public name, none is shown.
         </li>
         <li>
-          Our servers read this public information from Atlas Earth and store a copy so the map loads quickly. Nothing about you, as a visitor, is sent to Atlas Earth when you use
+          My servers read this public information from Atlas Earth and store a copy so the map loads quickly. Nothing about you, as a visitor, is sent to Atlas Earth when you use
           the map.
         </li>
         <li>
-          If you are a player and want your public name or picture removed from the map, <A href={CONTACT}>contact us</A> and we will remove it.
+          If you are a player and want your public name or picture removed from the map, <A href={CONTACT}>contact me</A> and I will remove it.
         </li>
-        <li>"Show my location" uses your browser's location permission only to centre the map on you. Your position is not sent to or stored by us.</li>
+        <li>"Show my location" uses your browser's location permission only to centre the map on you. Your position is not sent to or stored by me.</li>
       </L>
 
       <H>Third parties your browser contacts</H>
@@ -77,22 +77,22 @@ function Privacy() {
           <strong className="font-medium text-fg">Ko-fi</strong> is contacted only if you choose the support link.
         </li>
       </L>
-      <P>Each of these has its own privacy policy, and we do not control what they do with that information.</P>
+      <P>Each of these has its own privacy policy, and I do not control what they do with that information.</P>
 
       <H>Cookies</H>
       <P>The site does not set advertising or tracking cookies. It uses browser storage only as described above.</P>
 
       <H>Children</H>
-      <P>The site is not directed at children under 13, and we do not knowingly collect personal information from them.</P>
+      <P>The site is not directed at children under 13, and I do not knowingly collect personal information from them.</P>
 
       <H>Your choices</H>
       <P>
-        Because we hold no account or profile about you, there is little to access or delete. You can clear your browser data at any time, and you can ask us to remove a
-        public player name or picture from the map. If you have a question about this policy, <A href={CONTACT}>contact us</A>.
+        Because I hold no account or profile about you, there is little to access or delete. You can clear your browser data at any time, and you can ask me to remove a
+        public player name or picture from the map. If you have a question about this policy, <A href={CONTACT}>contact me</A>.
       </P>
 
       <H>Changes</H>
-      <P>If we change how the site handles information, we will update this page and its date.</P>
+      <P>If I change how the site handles information, I will update this page and its date.</P>
     </>
   );
 }
@@ -131,7 +131,7 @@ function Terms() {
         <li>use the site to harass anyone, or for anything unlawful; or</li>
         <li>present the site, or information from it, as official Atlas Earth material.</li>
       </L>
-      <P>We may limit or block access to protect the site, with or without notice.</P>
+      <P>I may limit or block access to protect the site, with or without notice.</P>
 
       <H>Availability</H>
       <P>The site is provided free and as a hobby project. It may change, stop working or be taken down at any time.</P>
@@ -143,7 +143,7 @@ function Terms() {
       </P>
 
       <H>Third-party services and links</H>
-      <P>The site relies on and links to services run by others (such as OpenStreetMap, Google Fonts and Ko-fi). We are not responsible for them or for what they do.</P>
+      <P>The site relies on and links to services run by others (such as OpenStreetMap, Google Fonts and Ko-fi). I am not responsible for them or for what they do.</P>
 
       <H>No warranty</H>
       <P>
@@ -159,8 +159,8 @@ function Terms() {
 
       <H>Changes and contact</H>
       <P>
-        We may update these terms, and the date above will change when we do. Continued use after a change means you accept it. For questions, <A href={CONTACT}>contact us</A>. See also
-        our <A href="/privacy/">Privacy Policy</A>.
+        I may update these terms, and the date above will change when I do. Continued use after a change means you accept it. For questions, <A href={CONTACT}>contact me</A>. See also
+        my <A href="/privacy/">Privacy Policy</A>.
       </P>
     </>
   );
