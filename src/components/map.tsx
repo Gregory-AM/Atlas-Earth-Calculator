@@ -5,7 +5,7 @@
 import { Map as MapLibreMap, Marker, type FilterSpecification, type GeoJSONSource, type LayerSpecification, type StyleSpecification, type VectorTileSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { FeatureCollection } from "geojson";
-import { Calculator, Check, Copy, ExternalLink, Grid3x3, Layers, LocateFixed, MapPin, Minus, Plus, X, ZoomIn } from "lucide-react";
+import { Calculator, Check, Info, Copy, ExternalLink, Grid3x3, Layers, LocateFixed, MapPin, Minus, Plus, X, ZoomIn } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PARCELS } from "../config/game";
 import { BOUNDARY_ZOOMS, GRID_MIN_ZOOM, LOCATED_ZOOM, MAX_ZOOM, MIN_ZOOM, REFRESH_MS, TILE_ZOOM, WORLD, boundaryTiles, parcelTiles, ownerUrl, playerUrl, saveView, savedView, viewFromUrl } from "../map/config";
@@ -261,10 +261,9 @@ function DelayNote() {
   });
   if (!shown) return null;
   return (
-    <div role="note" className="map-glass pointer-events-auto absolute bottom-[3.75rem] right-3 z-10 flex max-w-[16rem] items-start gap-2 py-1.5 pl-2.5 pr-1.5 text-[10.5px] leading-snug text-muted lg:bottom-12">
-      <p>
-        Parcels can lag the game by up to an hour, and owner totals by up to a day. A new parcel, or a place nobody has looked at yet, may take a moment to appear.
-      </p>
+    <div role="note" className="map-glass pointer-events-auto flex max-w-full items-center gap-2 py-1 pl-3 pr-1.5 text-[11px] text-muted animate-fade-in">
+      <Info className="size-3.5 shrink-0 text-subtle" />
+      <p>Parcel data may be delayed up to an hour. Owner totals update daily.</p>
       <button
         type="button"
         aria-label="Dismiss this note"
@@ -276,7 +275,7 @@ function DelayNote() {
             // Storage blocked: it comes back next visit.
           }
         }}
-        className="grid size-5 shrink-0 place-items-center rounded-[4px] text-subtle transition-colors hover:bg-elevated hover:text-fg"
+        className="grid size-6 shrink-0 place-items-center rounded-[4px] text-subtle transition-colors hover:bg-elevated hover:text-fg"
       >
         <X className="size-3" />
       </button>
@@ -607,17 +606,18 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
 
       <MapTopBar dark={dark} onToggleTheme={onToggleTheme} onGo={go} leaderboardOpen={lbOpen} onToggleLeaderboard={() => setLbOpen(!lbOpen)} />
 
-      {/* What needs saying, under the top bar. */}
-      {notice ? (
-        <div className={cx("pointer-events-none absolute inset-x-3 top-[4.75rem] z-20 flex justify-center", lbOpen && "lg:right-[22.25rem]")}>
+      {/* What needs saying, under the top bar: anything wrong or worth knowing now, then the standing note about delays. */}
+      <div className={cx("pointer-events-none absolute inset-x-3 top-[4.75rem] z-20 flex flex-col items-center gap-2", lbOpen && "lg:right-[22.25rem]")}>
+        {notice ? (
           <div role={notice.warn ? "alert" : "status"} className="map-glass pointer-events-auto flex max-w-[600px] flex-wrap items-center justify-center gap-x-3 gap-y-2 px-3.5 py-2 text-[12px] text-fg animate-fade-in">
             <span className="inline-flex items-center gap-2">
               <MapPin className={cx("size-3.5 shrink-0", notice.warn ? "text-gold" : "text-subtle")} /> {notice.text}
             </span>
             {notice.action}
           </div>
-        </div>
-      ) : null}
+        ) : null}
+        <DelayNote />
+      </div>
 
       {/* Right: the leaderboard (a sheet over the map on phones). */}
       {lbOpen ? (
@@ -742,8 +742,6 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
           ))}
         </div>
       </div>
-
-      <DelayNote />
 
       {/* Bottom right: where the pointer is. */}
       <div className="map-glass pointer-events-none absolute bottom-3 right-12 z-10 hidden px-2.5 py-1.5 font-mono text-[10.5px] text-muted lg:block">
