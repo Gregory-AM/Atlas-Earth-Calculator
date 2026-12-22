@@ -369,8 +369,9 @@ test("90-day login streak cycle: milestones, Explorer Club and remaining rewards
   assert.equal(streakRewardForDay(60, false), 80);
   assert.equal(streakRewardForDay(90, false), 200);
   assert.equal(streakRewardForDay(1, false), 1);
-  assert.equal(streakRewardForDay(1, true), 90);
-  assert.equal(streakRewardForDay(90, true), 1200);
+  // Explorer Club pays the free reward and the club's bonus together: 1 + 90 a normal day, 200 + 1200 on day 90.
+  assert.equal(streakRewardForDay(1, true), 91);
+  assert.equal(streakRewardForDay(90, true), 1400);
 
   const start = streakCycle(1, false);
   assert.equal(start.earnedSoFarAb, 1);
@@ -393,13 +394,13 @@ test("90-day login streak cycle: milestones, Explorer Club and remaining rewards
   assert.equal(done.nextMilestone, null);
   assert.equal(done.daysLeft, 0);
 
-  // Explorer Club: 90 AB daily base, 85 × 90 + 2855 = 10505 AB per cycle.
+  // Explorer Club: 91 AB daily base (1 free + 90 club), 85 × 91 + the club milestones (363 + 2855) = 10953 AB per cycle.
   const explorer = streakCycle(30, true);
-  assert.equal(explorer.dailyBaseAb, 90);
-  assert.equal(explorer.cycleTotalAb, 10_505);
-  assert.deepEqual(explorer.milestones[0], { day: 7, ab: 180 });
+  assert.equal(explorer.dailyBaseAb, 91);
+  assert.equal(explorer.cycleTotalAb, 10_953);
+  assert.deepEqual(explorer.milestones[0], { day: 7, ab: 188 });
   assert.equal(explorer.nextMilestone?.day, 60);
-  assert.equal(explorer.nextMilestone?.ab, 650);
+  assert.equal(explorer.nextMilestone?.ab, 730);
   // Out-of-range days are clamped.
   assert.equal(streakCycle(0, false).day, 1);
   assert.equal(streakCycle(500, false).day, 90);

@@ -647,7 +647,7 @@ export interface StreakCycle {
   milestones: { day: number; ab: number }[];
 }
 
-/** Reward for one day of the 90-day login cycle. Milestone days replace the daily base amount. */
+/** Reward for one day of the 90-day login cycle. Milestone days pay more than the daily base. Explorer Club pays the free reward plus the club bonus. */
 export function streakRewardForDay(day: number, explorerClub: boolean): number {
   const clean = Math.min(LOGIN_CYCLE_DAYS, Math.max(1, Math.floor(day)));
   const milestone = LOGIN_MILESTONES.find((m) => m.day === clean);

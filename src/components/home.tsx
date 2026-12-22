@@ -3,8 +3,8 @@
  * statement-style Rent section (green), a timeline-style Atlas Bucks section (gold), a grid of
  * facts, the method, an FAQ and a closing banner. The nav and footer are shared by every page.
  */
-import { ArrowRight, Calculator, Check, ChevronDown, Coins, Hash, Map as MapIcon, Moon, Sun, Table2 } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { ArrowRight, Calculator, Check, ChevronDown, Coins, Hash, Map as MapIcon, Moon, Sun, Smartphone, Table2, Trophy } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   AD_INTERVAL_MINUTES,
   BUCKS_PER_AD,
@@ -19,10 +19,11 @@ import {
   SRB_PARCEL_CAP,
   US_BOOST_TIERS,
 } from "../config/game";
+import { LADDER, rewardText } from "../config/season";
 import { calculate, MONTH_DAYS, type Results } from "../engine";
 import { bucksFor, daysToBucks, project } from "../engine/bucks";
 import type { AppState, Counts } from "../models/types";
-import { formatAmount, formatCount, formatMultiplier } from "../utilities/money";
+import { formatAmount, formatCount, formatMultiplier, parseAtto } from "../utilities/money";
 import { Amount, IconButton, cx } from "./ui";
 
 const TOP_PASSPORT = PASSPORT_TIERS[PASSPORT_TIERS.length - 1].percent;
@@ -33,14 +34,17 @@ export const BUCKS_URL = "/bucks/";
 export const RATES_URL = "/rates/";
 export const TRACKER_URL = "/tracker/";
 export const MAP_URL = "/map/";
+export const SEASON_URL = "/season/";
+export const APP_URL = "/home/";
 
-export type Page = "home" | "calculator" | "bucks" | "rates" | "tracker" | "map";
+export type Page = "home" | "calculator" | "bucks" | "rates" | "tracker" | "map" | "season";
 
 export const PAGES: { page: Page; href: string; label: string; short: string }[] = [
   { page: "home", href: "/", label: "Home", short: "Home" },
   { page: "calculator", href: CALCULATOR_URL, label: "Rent calculator", short: "Rent" },
   { page: "bucks", href: BUCKS_URL, label: "Atlas Bucks", short: "Bucks" },
   { page: "rates", href: RATES_URL, label: "Rates & tiers", short: "Rates" },
+  { page: "season", href: SEASON_URL, label: "Season pass", short: "Season" },
   { page: "map", href: MAP_URL, label: "Parcel map", short: "Map" },
 ];
 
@@ -48,7 +52,10 @@ export const PAGES: { page: Page; href: string; label: string; short: string }[]
 export const NAV_LINKS = [
   { href: "#rent", label: "Rent" },
   { href: "#bucks", label: "Atlas Bucks" },
-  { href: "#how-it-works", label: "Method" },
+  { href: "#season", label: "Season pass" },
+  { href: "#rates", label: "Rates" },
+  { href: "#map", label: "Map" },
+  { href: "#app", label: "App" },
   { href: "#faq", label: "FAQ" },
 ];
 
@@ -123,7 +130,7 @@ export function IconTile({ children, tone }: { children: ReactNode; tone?: "acce
 export function SiteNav({ page, dark, onToggleTheme }: { page: Page; dark: boolean; onToggleTheme: () => void }) {
   /* The homepage: one quiet bar with section links. */
   if (page === "home") {
-    const homeShort: Record<string, string> = { Rent: "Rent", "Atlas Bucks": "Bucks", Method: "Method", FAQ: "FAQ" };
+    const homeShort: Record<string, string> = { Rent: "Rent", "Atlas Bucks": "Bucks", "Season pass": "Season", Map: "Map", FAQ: "FAQ" };
     const linkClass =
       "text-[12.5px] font-medium text-muted transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 rounded-[4px]";
     return (
@@ -140,23 +147,20 @@ export function SiteNav({ page, dark, onToggleTheme }: { page: Page; dark: boole
                 {link.label}
               </a>
             ))}
-            <a href={RATES_URL} className={linkClass}>
-              Rates &amp; tiers
-            </a>
           </nav>
 
           <div className="flex shrink-0 items-center gap-2">
             <IconButton aria-label="Toggle light or dark theme" onClick={onToggleTheme}>
               {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
             </IconButton>
-            <PrimaryLink href={CALCULATOR_URL} className="h-9 px-3.5 text-[12.5px]" aria-label="Open the calculator">
-              <Calculator className="size-[15px]" strokeWidth={1.8} /> <span className="hidden sm:inline">Open calculator</span>
+            <PrimaryLink href={APP_URL} className="h-9 px-3.5 text-[12.5px]" aria-label="Open the app">
+              <Smartphone className="size-[15px]" strokeWidth={1.8} /> <span className="hidden sm:inline">Open the app</span>
             </PrimaryLink>
           </div>
         </div>
 
         {/* Phones: the sections as tabs under the bar. */}
-        <nav aria-label="Sections" className="hp-wrap dl-scroll flex gap-1 overflow-x-auto pb-2 md:hidden">
+        <nav aria-label="Sections" className="hp-wrap dl-scroll flex gap-1 overflow-x-auto pb-2 md:hidden [&>a]:flex-none [&>a]:px-3">
           {NAV_LINKS.map((link) => (
             <a
               key={link.href}
@@ -166,9 +170,6 @@ export function SiteNav({ page, dark, onToggleTheme }: { page: Page; dark: boole
               {homeShort[link.label] ?? link.label}
             </a>
           ))}
-          <a href={RATES_URL} className="flex-1 whitespace-nowrap rounded-[5px] px-2 py-1.5 text-center text-[12px] font-medium text-muted transition-colors hover:bg-elevated hover:text-fg">
-            Rates
-          </a>
         </nav>
       </header>
     );
@@ -233,8 +234,8 @@ export function SiteNav({ page, dark, onToggleTheme }: { page: Page; dark: boole
  * The top bar of the calculator dashboards. It sits inside the dashboard shell, shows the page you are on
  * (green for the rent calculator, gold for Atlas Bucks) and links to the other pages.
  */
-export function DashboardNav({ page, dark, onToggleTheme }: { page: "calculator" | "bucks" | "rates" | "tracker"; dark: boolean; onToggleTheme: () => void }) {
-  const gold = page === "bucks";
+export function DashboardNav({ page, dark, onToggleTheme }: { page: "calculator" | "bucks" | "rates" | "tracker" | "season"; dark: boolean; onToggleTheme: () => void }) {
+  const gold = page === "bucks" || page === "season";
   const activeClass = gold
     ? "bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_35%,transparent)]"
     : "bg-accent-soft text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_35%,transparent)]";
@@ -242,6 +243,7 @@ export function DashboardNav({ page, dark, onToggleTheme }: { page: "calculator"
     if (item.page === "calculator") return <Calculator className="size-3.5" strokeWidth={1.8} />;
     if (item.page === "bucks") return <Coins className="size-3.5" strokeWidth={1.8} />;
     if (item.page === "tracker") return <Table2 className="size-3.5" strokeWidth={1.8} />;
+    if (item.page === "season") return <Trophy className="size-3.5" strokeWidth={1.8} />;
     if (item.page === "map") return <MapIcon className="size-3.5" strokeWidth={1.8} />;
     return null;
   };
@@ -396,10 +398,10 @@ function PointList({ points, gold }: { points: { title: string; text: string }[]
 
 export function Intro() {
   const stats = [
+    { value: "5", label: "Tools in one app: rent, Atlas Bucks, season pass, rates and the map" },
     { value: "18", label: "Decimal places kept, so nothing is rounded" },
-    { value: String(US_BOOST_TIERS.length), label: "Ad boost tiers, set by your parcel count" },
-    { value: `${BUCKS_PER_AD} AB`, label: `For each ad, one every ${AD_INTERVAL_MINUTES} minutes` },
-    { value: `+${TOP_PASSPORT}%`, label: "Top passport bonus from location badges" },
+    { value: String(LADDER.length), label: "Season pass levels, tracked every month" },
+    { value: "0", label: "Accounts, ads or trackers. Your numbers stay on your device" },
   ];
   return (
     <section id="top" className="scroll-mt-20">
@@ -407,25 +409,25 @@ export function Intro() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
           <p className="hp-kicker flex items-center gap-2">
             <span aria-hidden className="size-1 rounded-full bg-accent" />
-            Atlas Earth · Rent &amp; Atlas Bucks
+            Atlas Earth · The complete toolkit
           </p>
           <p className="hp-kicker">Independent guide · No account · Saved in this browser</p>
         </div>
 
         <h1 className="mt-10 max-w-[1000px] text-[40px] font-semibold leading-[0.98] tracking-[-0.05em] text-fg sm:text-[60px] lg:text-[74px]">
-          Know exactly what your land earns. <em className="block italic text-accent">Down to the last digit.</em>
+          Everything Atlas Earth, <em className="block italic text-accent">in one app.</em>
         </h1>
 
         <div className="mt-9 flex flex-col gap-7 sm:flex-row sm:items-end sm:justify-between">
           <p className="max-w-[520px] text-[15px] leading-relaxed text-muted">
-            A precise rent calculator and Atlas Bucks planner for Atlas Earth. See your income at every period, and plan the parcels that come next.
+            A rent calculator, an Atlas Bucks planner, a season pass tracker, every rate and tier, and a live parcel map. Free, with no account, and built to feel like an app.
           </p>
           <div className="flex flex-wrap items-center gap-2.5">
-            <PrimaryLink href={CALCULATOR_URL}>
-              Open the rent calculator <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+            <PrimaryLink href={APP_URL}>
+              Open the app <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
             </PrimaryLink>
-            <SecondaryLink href={BUCKS_URL}>
-              <Coins className="size-4 text-gold" strokeWidth={1.8} /> Atlas Bucks planner
+            <SecondaryLink href={MAP_URL}>
+              <MapIcon className="size-4 text-accent" strokeWidth={1.8} /> Explore the map
             </SecondaryLink>
           </div>
         </div>
@@ -458,17 +460,33 @@ const TOOLS: { href: string; icon: ReactNode; number: string; title: string; tex
     href: BUCKS_URL,
     icon: <Coins />,
     number: "02",
-    title: "Atlas Bucks calculator",
+    title: "Atlas Bucks planner",
     text: "Turn your ad time and daily login bonus into a date. See the Atlas Bucks to any goal, or what you earn over time.",
-    cta: "Open the Atlas Bucks planner",
+    cta: "Open the planner",
+  },
+  {
+    href: SEASON_URL,
+    icon: <Trophy />,
+    number: "03",
+    title: "Season pass rewards",
+    text: "The monthly challenge ladder, level by level, free and pass. Tick off rewards and watch the countdown.",
+    cta: "Open the season pass",
   },
   {
     href: RATES_URL,
     icon: <Hash />,
-    number: "03",
+    number: "04",
     title: "Rates & tiers",
     text: "Every base rate, ad boost tier, passport bonus and Super Rent Boost rule, with your own tier marked.",
     cta: "Browse the rates",
+  },
+  {
+    href: MAP_URL,
+    icon: <MapIcon />,
+    number: "05",
+    title: "Parcel map",
+    text: "Every owned parcel on an open map, with owners, totals and leaderboards. No sign-in needed.",
+    cta: "Open the map",
   },
 ];
 
@@ -481,10 +499,10 @@ export function ToolsSection() {
           label="Contents"
           title={
             <>
-              Three tools. <em className="italic text-accent">One place.</em>
+              Five tools. <em className="italic text-accent">One place.</em>
             </>
           }
-          intro="Everything you need to understand your land and plan the next parcel. Free, with no sign-up."
+          intro="Everything you need to understand your land, plan the next parcel and keep up with the season. Free, with no sign-up."
         />
         <div className="mt-12 border-t border-line">
           {TOOLS.map((tool) => (
@@ -908,13 +926,316 @@ function PassportLadder() {
   );
 }
 
+/* ------------------------------------------------------------- season pass */
+
+const SEASON_POINTS = [
+  { title: "Fifteen levels", text: "Every level of the monthly challenge ladder, with the free reward and the season pass reward side by side." },
+  { title: "Free or pass", text: "Switch tracks and see exactly what you can claim. Pass rewards stay locked until you have the pass." },
+  { title: "A live countdown", text: "Days, hours, minutes and seconds until the ladder resets, so nothing slips by at the end of the month." },
+  { title: "Tick as you go", text: "Mark each reward once you collect it in the game. Your progress is saved on your device." },
+];
+
+function SeasonSection() {
+  const free = LADDER.map((l) => (l.free.kind === "bucks" ? (l.free.amount ?? 0) : 0));
+  const pass = LADDER.map((l) => (l.premium.kind === "bucks" ? (l.premium.amount ?? 0) : 0));
+  const otherLevels = LADDER.filter((l) => l.free.kind !== "bucks" || l.premium.kind !== "bucks");
+  const top = Math.max(...pass);
+  const freeTotal = free.reduce((a, b) => a + b, 0);
+  const passTotal = pass.reduce((a, b) => a + b, 0);
+  return (
+    <section id="season" className="scroll-mt-20 border-t border-line">
+      <div className="hp-wrap hp-pad">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-6">
+          <SectionHeading
+            index="04"
+            tone="gold"
+            label="Season pass"
+            title={
+              <>
+                Never miss a <em className="italic text-gold">reward.</em>
+              </>
+            }
+            intro="The monthly challenge ladder, level by level. See what the free track and the season pass pay, tick off what you have collected, and watch the clock."
+          />
+          <div className="hidden pb-1 sm:block">
+            <PrimaryLink href={SEASON_URL}>
+              Open the season pass <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+            </PrimaryLink>
+          </div>
+        </div>
+
+        <div className="hp-card mt-10 overflow-hidden">
+          <div className="grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+            <div className="border-b border-line p-6 sm:p-9 lg:border-b-0 lg:border-r">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Kicker tone="gold">Atlas Bucks by level</Kicker>
+                <span className="flex items-center gap-4 text-[11px] text-subtle">
+                  <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-[2px] bg-gold" /> Pass</span>
+                  <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-[2px] bg-accent" /> Free</span>
+                </span>
+              </div>
+              <div className="mt-8 flex h-[160px] items-end gap-1.5 sm:gap-2" role="img" aria-label="Atlas Bucks paid at each of the fifteen levels, free track and season pass">
+                {LADDER.map((l, i) => (
+                  <div
+                    key={l.level}
+                    className="flex h-full flex-1 flex-col justify-end gap-[3px]"
+                    title={`Level ${l.level}: ${l.free.kind === "bucks" ? `${free[i]} free` : `${rewardText(l.free)} free`}, ${l.premium.kind === "bucks" ? `${pass[i]} with the pass` : `${rewardText(l.premium)} with the pass`}`}
+                  >
+                    {pass[i] > 0 || free[i] > 0 ? (
+                      <>
+                        <span className="block rounded-[2px] bg-gold/85" style={{ height: `${Math.max(pass[i] > 0 ? 3 : 0, (pass[i] / top) * 100)}%` }} />
+                        <span className="block rounded-[2px] bg-accent/85" style={{ height: `${Math.max(free[i] > 0 ? 3 : 0, (free[i] / top) * 100)}%` }} />
+                      </>
+                    ) : (
+                      <span className="mx-auto mb-1 block size-2 rounded-full bg-gold/70 shadow-[0_0_0_3px_color-mix(in_oklab,var(--c-gold)_18%,transparent)]" />
+                    )}
+                  </div>
+                ))}
+              </div>
+              <div className="mt-2 flex gap-1.5 sm:gap-2">
+                {LADDER.map((l) => (
+                  <span key={l.level} className="flex-1 text-center font-mono text-[9.5px] tabular text-subtle">{l.level}</span>
+                ))}
+              </div>
+              {otherLevels.length > 0 ? (
+                <p className="mt-3 text-[10.5px] leading-snug text-subtle">
+                  {otherLevels.map((l, i) => (
+                    <span key={l.level}>
+                      {i > 0 ? " · " : ""}
+                      <span className="font-medium text-muted">Level {l.level}:</span>{" "}
+                      {rewardText(l.free)} free, {rewardText(l.premium)} with the pass
+                    </span>
+                  ))}
+                </p>
+              ) : null}
+            </div>
+            <div className="grid grid-cols-2 content-center gap-px bg-[var(--c-line)]">
+              {[
+                { label: "Free track", value: `${formatCount(freeTotal)} AB`, sub: "Atlas Bucks, plus Bid Tokens and a badge" },
+                { label: "With the pass", value: `${formatCount(freeTotal + passTotal)} AB`, sub: "Plus Diamonds and a Legendary upgrade", gold: true },
+                { label: "Levels", value: String(LADDER.length), sub: "Reset at the end of every month" },
+                { label: "Tracked on", value: "Your device", sub: "No account, nothing to sign in to" },
+              ].map((c) => (
+                <div key={c.label} className="bg-[var(--c-surface-solid)] p-5 sm:p-7">
+                  <p className="hp-kicker">{c.label}</p>
+                  <p className={cx("hp-num mt-3 text-[24px] font-semibold leading-none tracking-[-0.04em] sm:text-[28px]", c.gold ? "text-gold" : "text-fg")}>{c.value}</p>
+                  <p className="mt-2 text-[11.5px] leading-snug text-subtle">{c.sub}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <PointList points={SEASON_POINTS} gold />
+        <div className="mt-8 sm:hidden">
+          <PrimaryLink href={SEASON_URL} className="w-full">
+            Open the season pass <ArrowRight className="size-4" />
+          </PrimaryLink>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------- rates & tiers */
+
+function RatesSection() {
+  const topPassport = PASSPORT_TIERS[PASSPORT_TIERS.length - 1].percent;
+  return (
+    <section id="rates" className="scroll-mt-20 border-t border-line">
+      <div className="hp-wrap hp-pad">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-6">
+          <SectionHeading
+            index="05"
+            label="Rates & tiers"
+            title={
+              <>
+                Every number, <em className="italic text-accent">in one place.</em>
+              </>
+            }
+            intro="The base rate of every rarity, the ad boost for your parcel count, the passport ladder and the Super Rent Boost rules, with your own tier marked."
+          />
+          <div className="hidden pb-1 sm:block">
+            <PrimaryLink href={RATES_URL}>
+              Browse the rates <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+            </PrimaryLink>
+          </div>
+        </div>
+
+        <div className="mt-10 grid gap-4 lg:grid-cols-3">
+          <article className="hp-card flex flex-col p-6 sm:p-8">
+            <Kicker className="mb-4">Base rent</Kicker>
+            <h3 className="text-[19px] font-semibold leading-tight tracking-[-0.025em] text-fg">Four rarities, four rates</h3>
+            <p className="mt-2 text-[13px] leading-relaxed text-muted">Each parcel earns a fixed amount every second. Rarer parcels earn more.</p>
+            <ul className="mt-6 divide-y divide-line border-y border-line">
+              {PARCELS.map((parcel) => (
+                <li key={parcel.id} className="flex items-center gap-3 py-3 text-[12.5px]">
+                  <span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: parcel.color }} />
+                  <span className="flex-1 font-medium text-fg">{parcel.label}</span>
+                  <span className="text-subtle">a day</span>
+                  <span className="w-[96px] text-right font-semibold text-fg tabular">{formatAmount((parseAtto(RATES[parcel.id]) ?? 0n) * 86_400n)}</span>
+                </li>
+              ))}
+            </ul>
+          </article>
+
+          <article className="hp-card flex flex-col p-6 sm:p-8">
+            <Kicker className="mb-4">Ad boost</Kicker>
+            <h3 className="text-[19px] font-semibold leading-tight tracking-[-0.025em] text-fg">{formatMultiplier(US_BOOST_TIERS[0].multiplier)} down to {formatMultiplier(US_BOOST_TIERS[US_BOOST_TIERS.length - 1].multiplier)}</h3>
+            <p className="mt-2 text-[13px] leading-relaxed text-muted">The fewer parcels you own, the bigger the boost each ad gives.</p>
+            <div className="mt-auto pt-8">
+              <BoostTierBars />
+            </div>
+          </article>
+
+          <article className="hp-card flex flex-col p-6 sm:p-8">
+            <Kicker className="mb-4">Passport &amp; Super Rent Boost</Kicker>
+            <h3 className="text-[19px] font-semibold leading-tight tracking-[-0.025em] text-fg">Up to +{topPassport}%, and {formatMultiplier(SRB_MULTIPLIER)} events</h3>
+            <p className="mt-2 text-[13px] leading-relaxed text-muted">Location badges raise rent. A {SRB_EVENT_HOURS}-hour Super Rent Boost pays {formatMultiplier(SRB_MULTIPLIER)} on your first {formatCount(SRB_PARCEL_CAP)} parcels.</p>
+            <div className="mt-auto pt-8">
+              <PassportLadder />
+            </div>
+          </article>
+        </div>
+        <div className="mt-8 sm:hidden">
+          <PrimaryLink href={RATES_URL} className="w-full">
+            Browse the rates <ArrowRight className="size-4" />
+          </PrimaryLink>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------- parcel map */
+
+const MAP_POINTS = [
+  { title: "Search anywhere", text: "Jump to a city, an address or a player, and see the parcels around it." },
+  { title: "Owners and totals", text: "Tap a parcel for its owner, rarity and how many parcels they hold." },
+  { title: "Leaderboards", text: "See the top players by parcels and rarity, worldwide or by place." },
+  { title: "Into the calculator", text: "Send any owner's parcel counts straight into the rent calculator." },
+];
+
+function MapSection() {
+  const sample = [
+    { label: "Common", color: "#a1a1aa", n: 24 },
+    { label: "Rare", color: "#60a5fa", n: 14 },
+    { label: "Epic", color: "#a78bfa", n: 7 },
+    { label: "Legendary", color: "#fbbf24", n: 2 },
+  ];
+  const total = sample.reduce((a, b) => a + b.n, 0);
+  const cells = Array.from({ length: 96 }, (_, i) => {
+    const v = (i * 37 + (i % 7) * 11) % 23;
+    return v < 9 ? "common" : v < 13 ? "rare" : v < 15 ? "epic" : v < 16 ? "legendary" : "none";
+  });
+  const colorOf: Record<string, string> = { common: "#a1a1aa", rare: "#60a5fa", epic: "#a78bfa", legendary: "#fbbf24" };
+  return (
+    <section id="map" className="scroll-mt-20 border-t border-line">
+      <div className="hp-wrap hp-pad">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-6">
+          <SectionHeading
+            index="06"
+            label="Parcel map"
+            title={
+              <>
+                Every parcel, <em className="italic text-accent">on one map.</em>
+              </>
+            }
+            intro="An open map of owned Atlas Earth parcels. No sign-in, and no game account needed. Look up a place or a player and see who owns what."
+          />
+          <div className="hidden pb-1 sm:block">
+            <PrimaryLink href={MAP_URL}>
+              Open the map <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+            </PrimaryLink>
+          </div>
+        </div>
+
+        <div className="hp-card mt-10 overflow-hidden">
+          <div className="grid lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+            <div className="relative border-b border-line bg-inset p-6 sm:p-9 lg:border-b-0 lg:border-r">
+              <div aria-hidden className="grid grid-cols-12 gap-[5px] sm:grid-cols-[repeat(16,minmax(0,1fr))]">
+                {cells.map((c, i) => (
+                  <span key={i} className="aspect-square rounded-[3px]" style={{ background: c === "none" ? "var(--c-line)" : colorOf[c], opacity: c === "none" ? 1 : 0.78 }} />
+                ))}
+              </div>
+              <p className="mt-5 text-[11.5px] text-subtle">Parcels are coloured by rarity, as in the game. An illustration of the map.</p>
+            </div>
+            <div className="p-6 sm:p-9">
+              <Kicker tone="accent">A parcel card</Kicker>
+              <p className="mt-5 text-[20px] font-semibold tracking-[-0.03em] text-fg">Example player</p>
+              <p className="mt-1 text-[12px] text-subtle">{total} parcels · Place: Example County</p>
+              <div className="mt-5 flex h-1.5 gap-[2px] overflow-hidden rounded-[2px]">
+                {sample.map((s) => (
+                  <span key={s.label} className="h-full" style={{ flexGrow: s.n, flexBasis: 0, background: s.color }} />
+                ))}
+              </div>
+              <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2">
+                {sample.map((s) => (
+                  <li key={s.label} className="flex items-center justify-between text-[12px] text-muted">
+                    <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-[1px]" style={{ background: s.color }} />{s.label}</span>
+                    <span className="font-semibold text-fg tabular">{s.n}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-6 border-t border-line pt-4 text-[11.5px] leading-relaxed text-subtle">Parcels can lag the game by up to an hour, and owner totals by up to a day.</p>
+            </div>
+          </div>
+        </div>
+
+        <PointList points={MAP_POINTS} />
+        <div className="mt-8 sm:hidden">
+          <PrimaryLink href={MAP_URL} className="w-full">
+            Open the map <ArrowRight className="size-4" />
+          </PrimaryLink>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------- it is an app */
+
+const APP_POINTS = [
+  { title: "Install it", text: "Add it to your phone's home screen or your desktop and it opens in its own window, like any other app." },
+  { title: "Works offline", text: "The calculators keep working with no connection. Only the live map needs the internet." },
+  { title: "One set of numbers", text: "Enter your parcels once. Every page reads the same saved numbers." },
+  { title: "Private by design", text: "No account, no ads, no tracking. What you enter stays in your browser." },
+];
+
+function AppSection() {
+  return (
+    <section id="app" className="scroll-mt-20 border-t border-line">
+      <div className="hp-wrap hp-pad">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-6">
+          <SectionHeading
+            index="07"
+            label="The app"
+            title={
+              <>
+                Install it. <em className="italic text-accent">Open it like an app.</em>
+              </>
+            }
+            intro="Everything on this site works as one installable app: a side menu on desktop, a tab bar on your phone, and every tool one tap away."
+          />
+          <div className="hidden pb-1 sm:block">
+            <PrimaryLink href={APP_URL}>
+              Open the app <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+            </PrimaryLink>
+          </div>
+        </div>
+        <PointList points={APP_POINTS} />
+      </div>
+    </section>
+  );
+}
+
 export function Features() {
   const cardClass = "hp-card flex flex-col p-6 sm:p-8";
   return (
     <section id="features" className="scroll-mt-20 border-t border-line">
       <div className="hp-wrap hp-pad">
         <SectionHeading
-          index="04"
+          index="08"
           label="The details"
           title={
             <>
@@ -1023,7 +1344,7 @@ export function HowItWorksSection({ state, r }: { state: AppState; r: Results })
         <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)] lg:gap-16">
           <div className="lg:sticky lg:top-24">
             <SectionHeading
-              index="05"
+              index="09"
               label="The method"
               title={
                 <>
@@ -1094,7 +1415,7 @@ export function HowItWorksSection({ state, r }: { state: AppState; r: Results })
 const FAQ: { q: string; a: string }[] = [
   {
     q: "What is on this site?",
-    a: "Two tools for Atlas Earth. The rent calculator shows what your parcels earn. The Atlas Bucks calculator shows when you reach an Atlas Bucks goal.",
+    a: "Five tools for Atlas Earth in one app: a rent calculator, an Atlas Bucks planner, a season pass tracker, a page of every rate and tier, and an open parcel map.",
   },
   {
     q: "Are these the exact amounts I'll see in the game?",
@@ -1113,6 +1434,18 @@ const FAQ: { q: string; a: string }[] = [
     a: `During an SRB event a running ad boost pays ${formatMultiplier(SRB_MULTIPLIER)} instead of your normal boost, for ${SRB_EVENT_HOURS} hours. Only your first ${formatCount(SRB_PARCEL_CAP)} parcels earn ${formatMultiplier(SRB_MULTIPLIER)}; any beyond that keep your normal boost.`,
   },
   {
+    q: "How does the season pass page work?",
+    a: "It lists all fifteen levels of the monthly challenge ladder with the free and season pass rewards. You tick each reward as you collect it in the game, and a countdown shows how long is left. Ticks are saved on your device and reset each month.",
+  },
+  {
+    q: "How up to date is the parcel map?",
+    a: "Parcels can lag the game by up to an hour, and owner totals by up to a day. A place nobody has looked at yet is loaded the first time someone opens it. The map needs no sign-in.",
+  },
+  {
+    q: "Can I install it like an app?",
+    a: "Yes. Use your browser's install or add to home screen option and it opens in its own window, with the calculators working offline.",
+  },
+  {
     q: "Is my data stored anywhere?",
     a: "Your calculator numbers are saved in this browser on this device. There's no account and nothing to sign up for.",
   },
@@ -1126,6 +1459,8 @@ const FAQ_LINKS: { href: string; icon: ReactNode; label: string; note: string }[
   { href: CALCULATOR_URL, icon: <Calculator />, label: "Rent calculator", note: "Every period, every digit" },
   { href: BUCKS_URL, icon: <Coins />, label: "Atlas Bucks planner", note: "Goals, ads and login bonuses" },
   { href: RATES_URL, icon: <Hash />, label: "Rates & tiers", note: "Every rate, boost and bonus" },
+  { href: SEASON_URL, icon: <Trophy />, label: "Season pass rewards", note: "The monthly ladder, level by level" },
+  { href: MAP_URL, icon: <MapIcon />, label: "Parcel map", note: "Every owned parcel, no sign-in" },
 ];
 
 export function FaqSection() {
@@ -1136,7 +1471,7 @@ export function FaqSection() {
         <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)] lg:gap-16">
           <div className="lg:sticky lg:top-24">
             <SectionHeading
-              index="06"
+              index="10"
               label="FAQ"
               title={
                 <>
@@ -1206,34 +1541,34 @@ export function ClosingCta() {
           <div className="grid gap-9 p-7 sm:p-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-end">
             <div>
               <div className="flex items-center gap-3">
-                <span className="font-mono text-[11px] tabular text-subtle">07</span>
+                <span className="font-mono text-[11px] tabular text-subtle">11</span>
                 <Kicker>Start now</Kicker>
               </div>
               <h2 className="mt-5 max-w-[640px] text-[32px] font-semibold leading-[1.02] tracking-[-0.045em] text-fg sm:text-[46px]">
-                Your land is earning right now. <em className="block italic text-accent">See how much.</em>
+                Your land is earning right now. <em className="block italic text-accent">Open the app.</em>
               </h2>
               <p className="mt-5 max-w-[440px] text-[14px] leading-relaxed text-muted">A few seconds, no sign-up, and your numbers stay on your device.</p>
             </div>
 
             <div className="flex flex-col gap-3">
               <a
-                href={CALCULATOR_URL}
+                href={APP_URL}
                 className="group flex items-center justify-between gap-4 rounded-[4px] bg-fg px-5 py-4 text-[var(--c-canvas)] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
               >
                 <span className="min-w-0">
-                  <span className="block text-[15px] font-semibold tracking-[-0.015em]">Open the rent calculator</span>
-                  <span className="mt-0.5 block text-[11.5px] opacity-65">Every period, every digit</span>
+                  <span className="block text-[15px] font-semibold tracking-[-0.015em]">Open the app</span>
+                  <span className="mt-0.5 block text-[11.5px] opacity-65">Rent, Atlas Bucks, season pass and the map</span>
                 </span>
                 <ArrowRight className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
               </a>
 
               <a
-                href={BUCKS_URL}
+                href={MAP_URL}
                 className="group flex items-center justify-between gap-4 rounded-[4px] bg-gold-soft px-5 py-4 text-gold transition-colors hover:bg-[color-mix(in_oklab,var(--c-gold)_16%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50"
               >
                 <span className="min-w-0">
-                  <span className="block text-[15px] font-semibold tracking-[-0.015em]">Plan your Atlas Bucks</span>
-                  <span className="mt-0.5 block text-[11.5px] text-muted">Goals, ads and login bonuses</span>
+                  <span className="block text-[15px] font-semibold tracking-[-0.015em]">Explore the parcel map</span>
+                  <span className="mt-0.5 block text-[11.5px] text-muted">Every owned parcel, no sign-in</span>
                 </span>
                 <ArrowRight className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
               </a>
@@ -1261,11 +1596,17 @@ const FOOTER_TOOLS = [
   { href: CALCULATOR_URL, label: "Rent calculator", note: "Rent per second, day, month and year" },
   { href: BUCKS_URL, label: "Atlas Bucks calculator", note: "Goals, ads and login bonuses" },
   { href: RATES_URL, label: "Rates & tiers", note: "Base rates, boosts and passport" },
+  { href: SEASON_URL, label: "Season pass rewards", note: "The monthly challenge ladder" },
+  { href: MAP_URL, label: "Parcel map", note: "Every owned parcel, no sign-in" },
 ];
 
 const FOOTER_LEARN = [
   { href: "/#rent", label: "Rent calculator" },
   { href: "/#bucks", label: "Atlas Bucks calculator" },
+  { href: "/#season", label: "Season pass" },
+  { href: "/#rates", label: "Rates & tiers" },
+  { href: "/#map", label: "Parcel map" },
+  { href: "/#app", label: "Install the app" },
   { href: "/#how-it-works", label: "The method" },
   { href: "/#faq", label: "FAQ" },
 ];
@@ -1370,6 +1711,11 @@ export function SiteFooter() {
 /* ------------------------------------------------------------- page */
 
 export function HomePage({ state, r, dark, onToggleTheme }: { state: AppState; r: Results; dark: boolean; onToggleTheme: () => void }) {
+  // The page draws after the browser looks for the link's section, so jump there once it exists.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (id) document.getElementById(id)?.scrollIntoView();
+  }, []);
   return (
     <div className="min-h-screen">
       <SiteNav page="home" dark={dark} onToggleTheme={onToggleTheme} />
@@ -1378,6 +1724,10 @@ export function HomePage({ state, r, dark, onToggleTheme }: { state: AppState; r
         <ToolsSection />
         <RentSection state={state} r={r} />
         <BucksSection state={state} />
+        <SeasonSection />
+        <RatesSection />
+        <MapSection />
+        <AppSection />
         <Features />
         <HowItWorksSection state={state} r={r} />
         <FaqSection />

@@ -75,15 +75,20 @@ export const AD_INTERVAL_MINUTES = 20;
 export const ADS_PER_HOUR = 60 / AD_INTERVAL_MINUTES;
 export const BUCKS_PER_AD = 2;
 
-/** Daily login bonus in Atlas Bucks: a normal day, and the milestone days of a 90-day cycle (free, Explorer Club). */
+/**
+ * Daily login bonus in Atlas Bucks: a normal day, and the milestone days of a 90-day cycle. Explorer Club pays the
+ * free reward and the club's bonus together, so its daily total is 1 + 90 = 91 AB, and a milestone day pays the
+ * free milestone plus the club's milestone bonus.
+ */
 export const LOGIN_CYCLE_DAYS = 90;
-export const LOGIN_BASE = { free: 1, explorer: 90 } as const;
+const EXPLORER_DAILY = 90;
+export const LOGIN_BASE = { free: 1, explorer: 1 + EXPLORER_DAILY } as const;
 export const LOGIN_MILESTONES: { day: number; free: number; explorer: number }[] = [
-  { day: 7, free: 8, explorer: 180 },
-  { day: 14, free: 25, explorer: 325 },
-  { day: 30, free: 50, explorer: 500 },
-  { day: 60, free: 80, explorer: 650 },
-  { day: 90, free: 200, explorer: 1200 },
+  { day: 7, free: 8, explorer: 8 + 180 },
+  { day: 14, free: 25, explorer: 25 + 325 },
+  { day: 30, free: 50, explorer: 50 + 500 },
+  { day: 60, free: 80, explorer: 80 + 650 },
+  { day: 90, free: 200, explorer: 200 + 1200 },
 ];
 /** Atlas Bucks per $1: 25 normally, 33 after the last Thursday SRB event of a month, 40 after it in December. */
 export const BUCKS_RATE = { base: 25, monthEnd: 33, december: 40 } as const;

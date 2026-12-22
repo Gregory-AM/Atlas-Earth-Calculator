@@ -1,0 +1,364 @@
+/**
+ * The Home screen of the app: your account at a glance. It reads what this browser has saved (your parcels, boost,
+ * passport, Atlas Bucks goal and this month's season pass). It tells you what you earn and what to do next.
+ * Nothing is typed here; the other pages save the numbers. It uses the same dashboard shell and header as the rest of
+ * the app: a side panel on desktop and the page's own header on phones.
+ */
+import { ArrowRight, Calculator, Check, Coins, Gift, Hash, House, Map as MapIcon, Medal, Trophy, TrendingUp } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { LOGIN_BASE, LOGIN_CYCLE_DAYS, LOGIN_MILESTONES, PARCELS, US_BOOST_TIERS } from "../config/game";
+import { calculate, MONTH_DAYS, type PeriodId, type Results } from "../engine";
+import { bucksFor, daysToBucks } from "../engine/bucks";
+import type { AppState } from "../models/types";
+import { savedPlayer } from "../storage/player";
+import { formatAmount, formatCount, formatMultiplier } from "../utilities/money";
+import { AppShell, ThemeButton } from "./app-shell";
+import { BUCKS_URL, CALCULATOR_URL, MAP_URL, RATES_URL, SEASON_URL } from "./home";
+import { seasonSummary } from "./season";
+import { Amount, cx } from "./ui";
+
+const Label = ({ children, className }: { children: ReactNode; className?: string }) => (
+  <p className={cx("font-mono text-[9.5px] uppercase tracking-[0.16em] text-subtle", className)}>{children}</p>
+);
+
+const SAMPLE = { common: 100, rare: 30, epic: 15, legendary: 5 };
+const PERIOD_TABS: { id: PeriodId; label: string; word: string }[] = [
+  { id: "second", label: "Second", word: "every second" },
+  { id: "hour", label: "Hour", word: "every hour" },
+  { id: "day", label: "Day", word: "every day" },
+  { id: "week", label: "Week", word: "every week" },
+  { id: "month", label: "Month", word: "every month" },
+  { id: "year", label: "Year", word: "every year" },
+];
+
+/** One thing worth doing next, with where to do it. */
+function Todo({ href, icon, tone, title, text, value }: { href: string; icon: ReactNode; tone: "accent" | "gold"; title: string; text: string; value?: string }) {
+  const gold = tone === "gold";
+  return (
+    <a href={href} className="group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40">
+      <span
+        className={cx(
+          "grid size-9 shrink-0 place-items-center rounded-[8px] [&>svg]:size-4 [&>svg]:stroke-[1.8]",
+          gold ? "bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]" : "bg-accent-soft text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_30%,transparent)]",
+        )}
+      >
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-semibold tracking-[-0.015em] text-fg">{title}</span>
+        <span className="mt-0.5 block text-[11.5px] leading-snug text-muted">{text}</span>
+      </span>
+      {value ? <span className={cx("shrink-0 text-[12px] font-semibold tabular", gold ? "text-gold" : "text-accent")}>{value}</span> : null}
+      <ArrowRight className="size-3.5 shrink-0 text-subtle transition-transform group-hover:translate-x-0.5" />
+    </a>
+  );
+}
+
+function Bar({ pct, gold }: { pct: number; gold?: boolean }) {
+  return (
+    <span className="block h-1.5 overflow-hidden rounded-full bg-[var(--c-line-strong)]">
+      <span className={cx("block h-full rounded-full bg-gradient-to-r transition-[width] duration-500", gold ? "from-[var(--c-gold)] to-[var(--c-gold-2)]" : "from-[var(--c-accent)] to-[var(--c-accent-2)]")} style={{ width: `${Math.max(2, Math.min(100, pct))}%` }} />
+    </span>
+  );
+}
+
+export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r: Results; dark: boolean; onToggleTheme: () => void }) {
+  const [period, setPeriod] = useState<PeriodId>("day");
+  const saved = savedPlayer();
+
+  const today = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+
+  const empty = r.totalParcels === 0;
+  const shown = empty ? calculate({ ...state, counts: SAMPLE, badges: 11, boostEnabled: true, boostedHoursPerDay: 24, srbEventsPerMonth: 2 }) : r;
+  const counts = empty ? SAMPLE : state.counts;
+
+  // Rent: what the parcels earn, and what the next boost tier and passport tier mean.
+  const tierIndex = US_BOOST_TIERS.reduce((found, tier, i) => (r.totalParcels >= tier.minParcels ? i : found), 0);
+  const nextTier = US_BOOST_TIERS[tierIndex + 1];
+  const nextBadgeTier = r.nextPassport;
+
+  // Atlas Bucks.
+  const ads = bucksFor(state.bucksHoursPerDay, MONTH_DAYS);
+  const needed = Math.max(0, state.bucksGoal - state.bucksOwned);
+  const run = daysToBucks(needed, state.loginDay, state.explorerClub, ads.day);
+  const days = needed === 0 ? 0 : run.days;
+  const goalPct = (state.bucksOwned / Math.max(1, state.bucksGoal)) * 100;
+  const milestone = LOGIN_MILESTONES.find((m) => m.day >= state.loginDay);
+  const milestoneIn = milestone ? milestone.day - state.loginDay : null;
+
+  // Season pass.
+  const season = seasonSummary();
+  const seasonLeft = season.daysLeft >= 1 ? `${season.daysLeft} ${season.daysLeft === 1 ? "day" : "days"}` : `${Math.max(1, season.hoursLeft)} h`;
+  const seasonPct = season.count === 0 ? 0 : Math.round((season.got / season.count) * 100);
+
+  const rarityTotal = PARCELS.reduce((n, p) => n + counts[p.id], 0);
+
+  const todos: { key: string; node: ReactNode }[] = [];
+  if (empty) todos.push({ key: "parcels", node: <Todo href={CALCULATOR_URL} icon={<Calculator />} tone="accent" title="Add your parcels" text="Enter how many of each rarity you own, or find yourself on the map." /> });
+  if (!empty && nextBadgeTier) todos.push({ key: "passport", node: <Todo href={CALCULATOR_URL} icon={<Medal />} tone="accent" title="Next passport tier" text={`${formatCount(nextBadgeTier.minBadges - state.badges)} more ${nextBadgeTier.minBadges - state.badges === 1 ? "badge" : "badges"} raises your rent bonus.`} value={`+${nextBadgeTier.percent}%`} /> });
+  if (!empty && nextTier) todos.push({ key: "tier", node: <Todo href={RATES_URL} icon={<TrendingUp />} tone="accent" title="Ad boost tier" text={`${formatCount(nextTier.minParcels - r.totalParcels)} more parcels and each ad boost drops to ${nextTier.multiplier}×.`} value={formatMultiplier(r.regular.multiplier)} /> });
+  if (milestone && milestoneIn !== null) todos.push({ key: "login", node: <Todo href={BUCKS_URL} icon={<Gift />} tone="gold" title={milestoneIn === 0 ? "Login milestone today" : `Login milestone in ${milestoneIn} ${milestoneIn === 1 ? "day" : "days"}`} text={`Day ${milestone.day} of ${LOGIN_CYCLE_DAYS} pays ${state.explorerClub ? milestone.explorer : milestone.free} Atlas Bucks, instead of ${state.explorerClub ? LOGIN_BASE.explorer : LOGIN_BASE.free}.`} value={`${state.explorerClub ? milestone.explorer : milestone.free} AB`} /> });
+  if (season.next) todos.push({ key: "season", node: <Todo href={SEASON_URL} icon={<Trophy />} tone="gold" title={`Season pass: level ${season.next.level}`} text={`Collect ${season.next.text} on the ${season.next.pass ? "season pass" : "free"} track. ${seasonLeft} left this month.`} value={`${formatCount(season.remaining)} AB left`} /> });
+  if (needed > 0) todos.push({ key: "bucks", node: <Todo href={BUCKS_URL} icon={<Coins />} tone="gold" title="Atlas Bucks goal" text={`${formatCount(needed)} to go for ${formatCount(state.bucksGoal)} Atlas Bucks.`} value={`${days} ${days === 1 ? "day" : "days"}`} /> });
+
+  const setup = [
+    { done: !empty, label: "Add your parcels", href: CALCULATOR_URL },
+    { done: state.bucksOwned > 0 || state.bucksGoal !== 500, label: "Set your Atlas Bucks goal", href: BUCKS_URL },
+    { done: season.got > 0, label: "Start your season pass", href: SEASON_URL },
+  ];
+  const setupDone = setup.filter((s) => s.done).length;
+
+  return (
+    <AppShell page="home" dark={dark} onToggleTheme={onToggleTheme}>
+      <main className="w-full pb-24 lg:pb-10">
+        <div className="calc-shell calc-shell-full tone-normal">
+          <div className="mx-auto w-full max-w-[1320px]">
+            {/* Top bar: the page name, today's date and your numbers, like the other pages. */}
+            <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:gap-4 sm:px-6">
+              <div className="flex min-w-0 items-center gap-3.5">
+                <span className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_30%,transparent)]">
+                  <House className="size-[18px]" strokeWidth={1.8} />
+                </span>
+                <div className="min-w-0">
+                  <Label>{today}</Label>
+                  <h1 className="mt-1 truncate text-[22px] font-semibold leading-none tracking-[-0.035em] text-fg sm:text-[26px]">Overview</h1>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="hidden h-9 items-center gap-1.5 rounded-[6px] bg-inset px-3 text-[12px] text-muted shadow-[inset_0_0_0_1px_var(--c-line)] tabular sm:inline-flex">
+                  <span className="font-semibold text-fg">{formatCount(r.totalParcels)}</span> parcels
+                </span>
+                <span className="hidden h-9 items-center gap-1.5 rounded-[6px] bg-inset px-3 text-[12px] text-muted shadow-[inset_0_0_0_1px_var(--c-line)] tabular md:inline-flex">
+                  Boost <span className="font-semibold text-fg">{empty ? "—" : state.boostEnabled ? formatMultiplier(r.regular.multiplier) : "off"}</span>
+                </span>
+                <span className="hidden h-9 items-center gap-1.5 rounded-[6px] bg-inset px-3 text-[12px] text-muted shadow-[inset_0_0_0_1px_var(--c-line)] tabular lg:inline-flex">
+                  Passport <span className="font-semibold text-fg">+{r.passport}%</span>
+                </span>
+                <ThemeButton dark={dark} onToggleTheme={onToggleTheme} className="lg:hidden" />
+              </div>
+            </header>
+          </div>
+
+          <div className="calc-body border-t border-line">
+            <div className="mx-auto grid w-full max-w-[1320px] grid-cols-1 lg:grid-cols-[332px_minmax(0,1fr)] lg:items-start">
+              {/* Your rent and the periods. Phones show this first, right under the header. */}
+              <div className="order-1 min-w-0 space-y-4 p-4 pb-0 sm:p-5 sm:pb-0 lg:col-start-2 lg:row-start-1">
+                <section className="calc-card hero tone-normal p-5">
+                  <span aria-hidden className="absolute inset-x-0 top-0 z-10 h-[2px] bg-gradient-to-r from-[var(--c-accent)] via-[var(--c-accent-2)] to-transparent" />
+                  <div className="relative z-10">
+                    <div className="flex items-center justify-between gap-3">
+                      <Label className="flex items-center gap-2">
+                        <span className="live-dot" /> {empty ? "Example · 150 parcels" : "Your rent"}
+                      </Label>
+                      <span className="inline-flex h-6 items-center rounded-[5px] bg-inset px-2 text-[11px] font-semibold text-muted shadow-[inset_0_0_0_1px_var(--c-line)]">
+                        {PERIOD_TABS.find((t) => t.id === period)?.label}
+                      </span>
+                    </div>
+                    <p key={`${period}-${shown.withBoosts[period].toString()}`} className="tone-text animate-num mt-3 w-fit max-w-full break-all text-[38px] font-semibold leading-[0.95] tracking-[-0.05em] tabular sm:mt-5 sm:text-[60px]">
+                      {formatAmount(shown.withBoosts[period])}
+                    </p>
+                    <p className="mt-2.5 text-[12.5px] text-muted sm:mt-3 sm:text-[13px]">
+                      {PERIOD_TABS.find((t) => t.id === period)?.word}
+                      {empty
+                        ? ` · example at ${formatMultiplier(shown.regular.multiplier)} ad boost and +${shown.passport}% passport.`
+                        : ` · with your ${formatMultiplier(shown.regular.multiplier)} ad boost${shown.passport > 0 ? ` and +${shown.passport}% passport` : ""}.`}
+                    </p>
+
+                    <div className="mt-5 sm:mt-6">
+                      <div className="flex items-center justify-between gap-3">
+                        <Label>Your parcels</Label>
+                        <span className="text-[12px] font-semibold text-fg tabular">{formatCount(rarityTotal)}</span>
+                      </div>
+                      <div className="mt-2.5 flex h-2 gap-[2px] overflow-hidden rounded-[2px]">
+                        {PARCELS.filter((p) => counts[p.id] > 0).map((p) => (
+                          <span key={p.id} className="h-full min-w-[3px]" style={{ flexGrow: counts[p.id], flexBasis: 0, background: p.color }} title={`${p.label}: ${counts[p.id]}`} />
+                        ))}
+                      </div>
+                      <ul className="mt-2.5 grid grid-cols-2 gap-x-6 gap-y-1.5 sm:mt-3 sm:grid-cols-4">
+                        {PARCELS.map((p) => (
+                          <li key={p.id} className="flex items-center justify-between gap-2 text-[11.5px] text-muted sm:text-[12px]">
+                            <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-[2px]" style={{ background: p.color }} />{p.label}</span>
+                            <span className="font-semibold text-fg tabular">{formatCount(counts[p.id])}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <dl className="mt-5 grid grid-cols-3 gap-px overflow-hidden rounded-[8px] bg-[var(--c-line)] shadow-[inset_0_0_0_1px_var(--c-line)] sm:mt-6">
+                      {[
+                        { l: "Ad boost", v: formatMultiplier(shown.regular.multiplier) },
+                        { l: "Passport", v: `+${shown.passport}%` },
+                        { l: "Avg month", v: formatAmount(shown.averageMonth) },
+                      ].map((x) => (
+                        <div key={x.l} className="min-w-0 bg-[var(--c-surface-solid)] px-3 py-2.5 sm:px-3.5 sm:py-3">
+                          <dt><Label className="truncate">{x.l}</Label></dt>
+                          <dd className="mt-1 truncate text-[13px] font-semibold tracking-[-0.02em] text-fg tabular sm:mt-1.5 sm:text-[14px]">{x.v}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                </section>
+
+                {/* Every period at a glance: no tapping needed to compare them. Tap one to show it above. */}
+                <section aria-label="Rent at a glance" className="calc-card overflow-hidden">
+                  <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-2.5 sm:px-5 sm:py-3">
+                    <Label>Rent at a glance</Label>
+                    <span className="text-[11px] text-subtle">{empty ? "Example numbers · tap a period" : "Tap a period to show it above"}</span>
+                  </header>
+                  <div className="grid grid-cols-3 gap-px bg-[var(--c-line)]">
+                    {PERIOD_TABS.map((p) => {
+                      const active = period === p.id;
+                      const showSrb = p.id === "year" && shown.schedule.srbEnabled;
+                      const value = showSrb ? shown.yearWithSrb : shown.withBoosts[p.id];
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setPeriod(p.id)}
+                          className={cx(
+                            "relative min-w-0 px-2.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 sm:px-3.5 sm:py-3",
+                            active ? "bg-[color-mix(in_oklab,var(--c-accent)_8%,var(--c-surface-solid))]" : "bg-[var(--c-surface-solid)] hover:bg-elevated",
+                          )}
+                        >
+                          {active ? <span aria-hidden className="absolute inset-y-0 left-0 w-[2px] bg-accent" /> : null}
+                          <span className="flex items-center justify-between gap-1">
+                            <span className={cx("font-mono text-[9px] uppercase tracking-[0.14em]", active ? "text-accent" : "text-subtle")}>{p.label}</span>
+                            {showSrb ? <span className="rounded-[3px] bg-gold-soft px-1 py-px font-mono text-[8px] uppercase tracking-[0.06em] text-gold">SRB</span> : null}
+                          </span>
+                          <span className={cx("mt-1.5 block break-all text-[11.5px] font-semibold leading-tight tracking-[-0.02em] tabular sm:text-[14px]", active ? "text-accent" : "text-fg")}>
+                            <Amount value={formatAmount(value)} />
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              </div>
+
+              {/* What to do now: under the summary on phones, in the left sidebar on desktop. */}
+              <aside className="dl-scroll order-2 space-y-4 p-4 sm:p-5 lg:sticky lg:top-0 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:max-h-screen lg:self-start lg:overflow-y-auto">
+                <section className="calc-card overflow-hidden">
+                  <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
+                    <div>
+                      <Label>Up next</Label>
+                      <h2 className="mt-1 text-[15px] font-semibold tracking-[-0.025em] text-fg">What to do now</h2>
+                    </div>
+                    {empty ? (
+                      <span className="inline-flex h-6 shrink-0 items-center rounded-[5px] bg-inset px-2 font-mono text-[10px] text-subtle tabular shadow-[inset_0_0_0_1px_var(--c-line)]">
+                        {setupDone}/3 set up
+                      </span>
+                    ) : null}
+                  </header>
+                  <div className="divide-y divide-line">
+                    {todos.length > 0 ? todos.map((t) => <div key={t.key}>{t.node}</div>) : (
+                      <p className="flex items-center gap-2 px-4 py-5 text-[12.5px] text-muted"><Check className="size-4 text-accent" /> You are all caught up.</p>
+                    )}
+                  </div>
+                  {empty ? (
+                    <ul className="border-t border-line px-4 py-3.5">
+                      {setup.map((s) => (
+                        <li key={s.label}>
+                          <a href={s.href} className="flex items-center gap-3 py-1.5 text-[12px] text-muted transition-colors hover:text-fg">
+                            <span className={cx("grid size-4 place-items-center rounded-full", s.done ? "bg-accent text-[#04140f]" : "shadow-[inset_0_0_0_1.5px_var(--c-line-strong)]")}>{s.done ? <Check className="size-2.5" strokeWidth={3.5} /> : null}</span>
+                            {s.label}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </section>
+
+                <div className="grid gap-2">
+                  <a
+                    href={CALCULATOR_URL}
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-[6px] bg-fg px-4 text-[12.5px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                  >
+                    <Calculator className="size-4 shrink-0" strokeWidth={1.8} /> {empty ? "Add your parcels" : "Update my numbers"}
+                  </a>
+                  <a
+                    href={MAP_URL}
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-[6px] bg-inset px-4 text-[12.5px] font-medium text-fg shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                  >
+                    <MapIcon className="size-4 shrink-0 text-accent" strokeWidth={1.8} /> {saved ? "My parcels on the map" : "Find me on the map"}
+                  </a>
+                </div>
+              </aside>
+
+              {/* Your Atlas Bucks, your season, and the numbers behind your rent. */}
+              <div className="order-3 min-w-0 space-y-4 p-4 pt-0 sm:p-5 sm:pt-0 lg:col-start-2 lg:row-start-2 lg:pt-4">
+                <div className="grid gap-4 md:grid-cols-2">
+                  <a href={BUCKS_URL} className="calc-card tone-srb group block p-5 transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:p-6">
+                    <span aria-hidden className="absolute inset-x-0 top-0 h-[2px] rounded-t-[10px] bg-gradient-to-r from-[var(--c-gold)] to-transparent" />
+                    <div className="flex items-center justify-between">
+                      <Label className="flex items-center gap-2"><Coins className="size-3.5 text-gold" /> Atlas Bucks</Label>
+                      <ArrowRight className="size-4 text-subtle transition-transform group-hover:translate-x-0.5" />
+                    </div>
+                    <p className="mt-4 text-[30px] font-semibold leading-none tracking-[-0.045em] text-fg tabular">
+                      {formatCount(state.bucksOwned)} <span className="text-[14px] font-medium tracking-normal text-subtle">of {formatCount(state.bucksGoal)} AB</span>
+                    </p>
+                    <div className="mt-4"><Bar pct={goalPct} gold /></div>
+                    <dl className="mt-4 grid grid-cols-3 gap-3 text-[12px]">
+                      <div><dt><Label>To goal</Label></dt><dd className="mt-1.5 font-semibold text-fg tabular">{needed === 0 ? "Reached" : `${days} ${days === 1 ? "day" : "days"}`}</dd></div>
+                      <div><dt><Label>Ads a day</Label></dt><dd className="mt-1.5 font-semibold text-fg tabular">{formatCount(ads.day)} AB</dd></div>
+                      <div><dt><Label>Login day</Label></dt><dd className="mt-1.5 font-semibold text-fg tabular">{state.loginDay} of {LOGIN_CYCLE_DAYS}</dd></div>
+                    </dl>
+                  </a>
+
+                  <a href={SEASON_URL} className="calc-card tone-srb group block p-5 transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:p-6">
+                    <span aria-hidden className="absolute inset-x-0 top-0 h-[2px] rounded-t-[10px] bg-gradient-to-r from-[var(--c-gold)] to-transparent" />
+                    <div className="flex items-center justify-between">
+                      <Label className="flex items-center gap-2"><Trophy className="size-3.5 text-gold" /> Season pass</Label>
+                      <ArrowRight className="size-4 text-subtle transition-transform group-hover:translate-x-0.5" />
+                    </div>
+                    <p className="mt-4 text-[30px] font-semibold leading-none tracking-[-0.045em] text-fg tabular">
+                      {season.got} <span className="text-[14px] font-medium tracking-normal text-subtle">of {season.count} rewards</span>
+                    </p>
+                    <div className="mt-4"><Bar pct={seasonPct} gold /></div>
+                    <dl className="mt-4 grid grid-cols-3 gap-3 text-[12px]">
+                      <div><dt><Label>Track</Label></dt><dd className="mt-1.5 font-semibold text-fg">{season.pass ? "Season pass" : "Free"}</dd></div>
+                      <div><dt><Label>Left</Label></dt><dd className="mt-1.5 font-semibold text-gold tabular">{formatCount(season.remaining)} AB</dd></div>
+                      <div><dt><Label>Ends in</Label></dt><dd className="mt-1.5 font-semibold text-fg tabular">{seasonLeft}</dd></div>
+                    </dl>
+                  </a>
+
+                  <a href={RATES_URL} className="calc-card group block p-5 transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:p-6 md:col-span-2">
+                    <span aria-hidden className="absolute inset-x-0 top-0 h-[2px] rounded-t-[10px] bg-gradient-to-r from-[var(--c-accent)] to-transparent" />
+                    <div className="flex items-center justify-between">
+                      <Label className="flex items-center gap-2"><Hash className="size-3.5 text-accent" /> Your tiers</Label>
+                      <ArrowRight className="size-4 text-subtle transition-transform group-hover:translate-x-0.5" />
+                    </div>
+                    <div className="mt-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+                      <div className="min-w-0">
+                        <p className="text-[30px] font-semibold leading-none tracking-[-0.045em] text-fg tabular">
+                          {formatMultiplier(shown.regular.multiplier)} <span className="text-[14px] font-medium tracking-normal text-subtle">ad boost</span>
+                        </p>
+                        <div className="mt-4 flex flex-wrap gap-1.5">
+                          {US_BOOST_TIERS.slice(0, 5).map((tier, i) => (
+                            <span key={tier.minParcels} className={cx("rounded-[5px] px-2 py-1 text-[11.5px] tabular shadow-[inset_0_0_0_1px_var(--c-line)]", i === tierIndex && !empty ? "bg-accent-soft text-accent" : "bg-inset text-muted")}>
+                              {formatCount(tier.minParcels)}+ <span className="font-semibold text-fg">{tier.multiplier}×</span>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-[12px]">
+                        <div><dt><Label>Passport</Label></dt><dd className="mt-1.5 font-semibold text-fg tabular">+{shown.passport}%</dd></div>
+                        <div><dt><Label>Super Rent Boost</Label></dt><dd className="mt-1.5 font-semibold text-gold tabular">{formatMultiplier(shown.srbMultiplier)}</dd></div>
+                      </dl>
+                    </div>
+                  </a>
+                </div>
+
+                <footer className="border-t border-line pt-5 text-[11.5px] leading-relaxed text-subtle">
+                  <p>
+                    Everything on this screen comes from numbers saved in this browser. Clear this site's data and it starts fresh. <a href="/privacy/" className="underline underline-offset-4 transition-colors hover:text-fg">Privacy</a>
+                  </p>
+                </footer>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </AppShell>
+  );
+}

@@ -1,7 +1,7 @@
-/** The map page's top bar: the page menu, a place search, the leaderboard switch and the account. */
-import { ChevronDown, Coffee, Loader2, MapPin, Moon, Search, Sun, Trophy, X } from "lucide-react";
+/** The map page's floating top bar: a place search and the leaderboard switch. The app shell supplies the navigation. */
+import { Loader2, MapPin, Search, Trophy, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { KOFI_URL, PAGES } from "./home";
+import { ThemeButton } from "./app-shell";
 import { cx } from "./ui";
 
 /** Closes a popover on a click outside it or on Escape. */
@@ -19,77 +19,6 @@ function useDismiss(open: boolean, close: () => void) {
     };
   }, [open, close]);
   return box;
-}
-
-function PageMenu({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => void }) {
-  const [open, setOpen] = useState(false);
-  const box = useDismiss(open, () => setOpen(false));
-  return (
-    <div ref={box} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        className="flex h-10 items-center gap-2 rounded-[7px] pl-1 pr-1.5 text-left transition-colors hover:bg-elevated focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
-      >
-        <img src="/favicon.svg" alt="" width={28} height={28} className="size-6" />
-        <span className="hidden sm:block">
-          <span className="block text-[13px] font-semibold leading-none tracking-[-0.02em] text-fg">Atlas Earth</span>
-          <span className="mt-1 block font-mono text-[8.5px] uppercase leading-none tracking-[0.18em] text-subtle">Parcel map</span>
-        </span>
-        <ChevronDown className={cx("size-3.5 text-subtle transition-transform duration-200", open && "rotate-180")} />
-      </button>
-      {open ? (
-        <div role="menu" className="map-glass absolute left-0 top-full z-50 mt-2 w-[236px] overflow-hidden p-1.5 animate-fade-in">
-          <p className="px-2.5 pb-1.5 pt-1 font-mono text-[9px] uppercase tracking-[0.16em] text-subtle">Pages</p>
-          {PAGES.map((item) => (
-            <a
-              key={item.href}
-              role="menuitem"
-              href={item.href}
-              aria-current={item.page === "map" ? "page" : undefined}
-              className={cx(
-                "flex h-9 items-center justify-between rounded-[6px] px-2.5 text-[12.5px] font-medium transition-colors hover:bg-elevated",
-                item.page === "map" ? "text-fg" : "text-muted hover:text-fg",
-              )}
-            >
-              {item.label}
-              {item.page === "map" ? <span className="size-1.5 rounded-full bg-accent" /> : null}
-            </a>
-          ))}
-          <div className="my-1.5 h-px bg-line" />
-          <button
-            type="button"
-            role="menuitem"
-            onClick={onToggleTheme}
-            className="flex h-9 w-full items-center justify-between rounded-[6px] px-2.5 text-[12.5px] font-medium text-muted transition-colors hover:bg-elevated hover:text-fg"
-          >
-            {dark ? "Light theme" : "Dark theme"}
-            {dark ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
-          </button>
-          <a
-            role="menuitem"
-            href={KOFI_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="flex h-9 items-center justify-between rounded-[6px] px-2.5 text-[12.5px] font-medium text-muted transition-colors hover:bg-elevated hover:text-fg"
-          >
-            Support the site <Coffee className="size-3.5" />
-          </a>
-          <div className="my-1.5 h-px bg-line" />
-          <div className="flex gap-1 px-1">
-            <a role="menuitem" href="/privacy/" className="flex h-8 flex-1 items-center justify-center rounded-[6px] text-[11.5px] text-subtle transition-colors hover:bg-elevated hover:text-fg">
-              Privacy
-            </a>
-            <a role="menuitem" href="/terms/" className="flex h-8 flex-1 items-center justify-center rounded-[6px] text-[11.5px] text-subtle transition-colors hover:bg-elevated hover:text-fg">
-              Terms
-            </a>
-          </div>
-        </div>
-      ) : null}
-    </div>
-  );
 }
 
 interface Place {
@@ -128,7 +57,7 @@ async function lookUp(query: string): Promise<Found[]> {
 /** The same address without what often stops a match: a unit or suite, a floor, a "#12", or a trailing ZIP+4. */
 const simpler = (query: string) =>
   query
-    .replace(/[,\s]+(?:apt|apartment|unit|suite|ste|fl|floor|bldg|building|rm|room)\.?\s*#?\s*[\w-]+/gi, "")
+    .replace(/[,\s]+(?:apt|apartment|unit|suite|st|fl|floor|bldg|building|rm|room)\.?\s*#?\s*[\w-]+/gi, "")
     .replace(/\s*#\s*[\w-]+/g, "")
     .replace(/(\d{5})-\d{4}\b/, "$1")
     .replace(/\s{2,}/g, " ")
@@ -227,16 +156,28 @@ function MapSearch({ onGo }: { onGo: (lat: number, lng: number, zoom: number) =>
   );
 }
 
-export function MapTopBar({ dark, onToggleTheme, onGo, leaderboardOpen, onToggleLeaderboard }: { dark: boolean; onToggleTheme: () => void; onGo: (lat: number, lng: number, zoom: number) => void; leaderboardOpen: boolean; onToggleLeaderboard: () => void }) {
+export function MapTopBar({
+  onGo,
+  leaderboardOpen,
+  onToggleLeaderboard,
+  dark,
+  onToggleTheme,
+}: {
+  onGo: (lat: number, lng: number, zoom: number) => void;
+  leaderboardOpen: boolean;
+  onToggleLeaderboard: () => void;
+  dark: boolean;
+  onToggleTheme: () => void;
+}) {
   return (
-    <header className="map-glass absolute inset-x-3 top-3 z-30 flex h-14 items-center gap-2 px-2 sm:gap-2.5 sm:px-2.5">
-      <PageMenu dark={dark} onToggleTheme={onToggleTheme} />
-      <span aria-hidden className="mx-0.5 hidden h-6 w-px shrink-0 bg-line sm:block" />
+    <header className="map-glass absolute inset-x-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-30 flex h-12 items-center gap-2 px-2 sm:h-14 sm:gap-2.5 sm:px-2.5">
       <MapSearch onGo={onGo} />
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
+        <ThemeButton dark={dark} onToggleTheme={onToggleTheme} className="lg:hidden" />
         <button
           type="button"
           onClick={onToggleLeaderboard}
+          aria-label="Leaderboard"
           aria-pressed={leaderboardOpen}
           className={cx(
             "inline-flex h-9 items-center gap-1.5 rounded-[7px] px-2.5 text-[12.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none",

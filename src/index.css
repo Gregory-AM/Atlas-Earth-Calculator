@@ -673,3 +673,33 @@ body.bucks-page {
   box-shadow: 0 0 0 3px var(--c-canvas), 0 0 0 5px var(--c-accent);
   animation: pulse-dot 2.2s ease-out infinite;
 }
+
+/* ---- App feel: smooth page changes, no accidental text selection on controls, safe areas -------------------------- */
+@view-transition {
+  navigation: auto;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.18s;
+}
+/* The navigation stays put while the page behind it changes. */
+.app-chrome {
+  view-transition-name: app-chrome;
+}
+::view-transition-group(app-chrome) {
+  animation: none;
+}
+html {
+  overscroll-behavior-y: none;
+}
+button,
+[role="radio"],
+nav a {
+  -webkit-user-select: none;
+  user-select: none;
+}
+@media (display-mode: standalone) {
+  body {
+    -webkit-touch-callout: none;
+  }
+}

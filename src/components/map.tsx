@@ -11,6 +11,7 @@ import { PARCELS } from "../config/game";
 import { BOUNDARY_ZOOMS, GRID_MIN_ZOOM, LOCATED_ZOOM, MAX_ZOOM, MIN_ZOOM, REFRESH_MS, TILE_ZOOM, WORLD, boundaryTiles, parcelTiles, ownerUrl, playerUrl, saveView, savedView, viewFromUrl } from "../map/config";
 import { gridLines, parcelAt, parcelCenter, parcelRing } from "../map/grid";
 import { savePlayerLoad } from "../storage/player";
+import { AppShell } from "./app-shell";
 import { MapTopBar } from "./map-chrome";
 import { MapLeaderboard } from "./map-leaderboard";
 import { cx } from "./ui";
@@ -597,17 +598,18 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
   const rarity = picked && picked.rarity !== null ? PARCELS[picked.rarity] : null;
 
   return (
-    <div className="map-app fixed inset-0 overflow-hidden bg-canvas">
+    <AppShell page="map" dark={dark} onToggleTheme={onToggleTheme} full>
+    <div className="map-app relative h-full w-full overflow-hidden bg-canvas">
       <h1 className="sr-only">Atlas Earth parcel map</h1>
       <div className="absolute inset-0">
         <div ref={holder} className="h-full w-full" role="application" aria-label="Atlas Earth parcel map" />
       </div>
       {busy ? <div className="map-progress" aria-hidden /> : null}
 
-      <MapTopBar dark={dark} onToggleTheme={onToggleTheme} onGo={go} leaderboardOpen={lbOpen} onToggleLeaderboard={() => setLbOpen(!lbOpen)} />
+      <MapTopBar onGo={go} leaderboardOpen={lbOpen} onToggleLeaderboard={() => setLbOpen(!lbOpen)} dark={dark} onToggleTheme={onToggleTheme} />
 
       {/* What needs saying, under the top bar: anything wrong or worth knowing now, then the standing note about delays. */}
-      <div className={cx("pointer-events-none absolute inset-x-3 top-[4.75rem] z-20 flex flex-col items-center gap-2", lbOpen && "lg:right-[22.25rem]")}>
+      <div className={cx("pointer-events-none absolute inset-x-3 top-[calc(4.25rem+env(safe-area-inset-top))] z-20 flex flex-col items-center gap-2 sm:top-[calc(4.75rem+env(safe-area-inset-top))]", lbOpen && "lg:right-[22.25rem]")}>
         {notice ? (
           <div role={notice.warn ? "alert" : "status"} className="map-glass pointer-events-auto flex max-w-[600px] flex-wrap items-center justify-center gap-x-3 gap-y-2 px-3.5 py-2 text-[12px] text-fg animate-fade-in">
             <span className="inline-flex items-center gap-2">
@@ -699,7 +701,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
                   });
                   window.location.href = "/calculator/";
                 }}
-                className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[6px] bg-fg text-[11.5px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-88"
+                className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[6px] bg-fg text-[12px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-88 sm:h-8 sm:text-[11.5px]"
               >
                 <Calculator className="size-3.5" /> Use in calculator
               </button>
@@ -709,7 +711,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
             <button
               type="button"
               onClick={copy}
-              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[6px] text-[11.5px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)]"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[6px] text-[11.5px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] sm:h-8"
             >
               {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />} {copied ? "Copied" : "Copy"}
             </button>
@@ -717,7 +719,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
               href={`https://www.google.com/maps?q=${picked.lat.toFixed(6)},${picked.lng.toFixed(6)}`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[6px] text-[11.5px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)]"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[6px] text-[11.5px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] sm:h-8"
             >
               <ExternalLink className="size-3.5" /> Open in Maps
             </a>
@@ -748,5 +750,6 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
         <span ref={readout}>Move over the map</span>
       </div>
     </div>
+    </AppShell>
   );
 }

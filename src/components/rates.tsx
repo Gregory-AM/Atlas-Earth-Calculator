@@ -8,7 +8,8 @@ import { PARCELS, PASSPORT_TIERS, RATES, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PA
 import type { Results } from "../engine";
 import type { AppState } from "../models/types";
 import { formatAmount, formatCount, formatMultiplier, parseAtto } from "../utilities/money";
-import { CALCULATOR_URL, DashboardNav, PrimaryLink, SiteFooter } from "./home";
+import { CALCULATOR_URL, PrimaryLink } from "./home";
+import { AppShell, ThemeButton } from "./app-shell";
 import { Chip, cx } from "./ui";
 
 const th = "px-5 py-3 text-left text-[10px] font-medium uppercase tracking-[0.14em] text-subtle";
@@ -142,10 +143,9 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
   const yourBase = PARCELS.reduce((sum, parcel) => sum + BigInt(state.counts[parcel.id]) * (parseAtto(RATES[parcel.id]) ?? 0n), 0n);
 
   return (
-    <div className="min-h-screen">
-      <main className="w-full pb-24 lg:pb-10">
+    <AppShell page="rates" dark={dark} onToggleTheme={onToggleTheme}>
+      <main className="w-full pb-10">
         <div className="calc-shell calc-shell-full tone-normal">
-          <DashboardNav page="rates" dark={dark} onToggleTheme={onToggleTheme} />
 
           <div className="mx-auto w-full max-w-[1320px]">
           {/* Top bar: the page name, your three numbers and the way back to the calculator. */}
@@ -172,6 +172,7 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
               <PrimaryLink href={CALCULATOR_URL} className="h-9 gap-1.5 px-3.5 text-[12.5px]">
                 Open the calculator <ArrowRight className="size-3.5" />
               </PrimaryLink>
+              <ThemeButton dark={dark} onToggleTheme={onToggleTheme} className="lg:hidden" />
             </div>
           </header>
 
@@ -424,7 +425,6 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
           </div>
         </div>
       </main>
-      <SiteFooter />
-    </div>
+    </AppShell>
   );
 }
