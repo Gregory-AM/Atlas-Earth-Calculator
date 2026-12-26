@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { RATES_URL } from "./components/home";
 import { AppShell, ThemeButton } from "./components/app-shell";
 import { Amount, Chip, InfoTip, Progress, Segmented, Stepper, Switch, cx } from "./components/ui";
-import { MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCELS, PASSPORT_TIERS, RATES, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PARCEL_CAP, type ParcelId } from "./config/game";
+import { MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCELS, PASSPORT_TIERS, RATES, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PARCEL_CAP, US_BOOST_TIERS, type ParcelId } from "./config/game";
 import { AVG_MONTH_DAYS, daysToReach, GOALS, MONTH_DAYS, MONTH_NOTE, PERIODS, SPANS, type PeriodId, type Results, type SpanId } from "./engine";
 import type { AppState } from "./models/types";
 import { playerUrl } from "./leaderboard/client";
@@ -307,8 +307,14 @@ function PassportStep({ state, set, r }: { state: AppState; set: Set; r: Results
   );
 }
 
+/** A parcel bracket as text: the first tier starts at 0, so it reads 0–150. */
+function tierRange(from: number, to: number | null): string {
+  const start = from <= 1 ? 0 : from;
+  return to === null ? `${formatCount(start)}+` : `${formatCount(start)}–${formatCount(to)}`;
+}
+
 function BoostStep({ state, set, r }: { state: AppState; set: Set; r: Results }) {
-  const tierRange = r.regular.tier.to === null ? `${formatCount(r.regular.tier.from)}+` : `${formatCount(r.regular.tier.from)}–${formatCount(r.regular.tier.to)}`;
+  const tierRangeText = tierRange(r.regular.tier.from, r.regular.tier.to);
   return (
     <InputSection
       step="03"
@@ -318,7 +324,7 @@ function BoostStep({ state, set, r }: { state: AppState; set: Set; r: Results })
     >
       {state.boostEnabled ? (
         <div>
-          <InputRow label="Your ad boost" note={`Set by your parcel count: ${tierRange} parcels`}>
+          <InputRow label="Your ad boost" note={`Set by your parcel count: ${tierRangeText} parcels`}>
             <Chip tone="accent">{formatMultiplier(r.regular.multiplier)}</Chip>
           </InputRow>
           <InputRow label="Boosted hours a day" note="Each ad adds 1 hour">
@@ -340,6 +346,83 @@ function BoostStep({ state, set, r }: { state: AppState; set: Set; r: Results })
 }
 
 /* ------------------------------------------------------------- breakdown */
+
+/** The full ad boost ladder, with your tier marked and the jump to the next one counted down. */
+function TierBlock({ r }: { r: Results }) {
+  const tiers = US_BOOST_TIERS;
+  const index = Math.max(0, tiers.findIndex((tier) => tier.minParcels === r.regular.tier.from));
+  const current = tiers[index];
+  const next = tiers[index + 1];
+  const toNext = next ? next.minParcels - r.totalParcels : 0;
+  const progress = next ? (r.totalParcels - current.minParcels) / Math.max(1, next.minParcels - current.minParcels) : 1;
+  const top = tiers[0].multiplier;
+
+  return (
+    <Card
+      title="Boost tiers"
+      note="Your ad boost by parcel count. Your tier is marked."
+      icon={<Layers />}
+      aside={<Chip tone="accent">Your tier · {formatMultiplier(current.multiplier)}</Chip>}
+    >
+      {next ? (
+        <div className="mb-4 rounded-[10px] bg-inset px-4 py-3.5 shadow-[inset_0_0_0_1px_var(--c-line)]">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <p className="text-[12.5px] font-medium text-fg">
+              {formatCount(toNext)} more {toNext === 1 ? "parcel" : "parcels"} to {formatMultiplier(next.multiplier)} at {formatCount(next.minParcels)}
+            </p>
+            <p className="text-[11px] text-subtle tabular">
+              {formatCount(r.totalParcels)} / {formatCount(next.minParcels)}
+            </p>
+          </div>
+          <Progress value={Math.max(0, Math.min(1, progress))} className="mt-2.5" />
+          <p className="mt-2 text-[10.5px] leading-snug text-subtle">
+            {next.multiplier < current.multiplier
+              ? `At ${formatCount(next.minParcels)} parcels your boost drops from ${formatMultiplier(current.multiplier)} to ${formatMultiplier(next.multiplier)}. Save Atlas Bucks and buy past it in one go.`
+              : `At ${formatCount(next.minParcels)} parcels your boost rises from ${formatMultiplier(current.multiplier)} to ${formatMultiplier(next.multiplier)}.`}
+          </p>
+        </div>
+      ) : (
+        <div className="mb-4 rounded-[10px] bg-inset px-4 py-3.5 text-[11.5px] text-muted shadow-[inset_0_0_0_1px_var(--c-line)]">
+          You are in the top boost tier: {formatMultiplier(current.multiplier)} from {formatCount(current.minParcels)} parcels.
+        </div>
+      )}
+      <ul className="grid gap-x-8 gap-y-1 lg:grid-cols-2">
+        {tiers.map((tier, i) => {
+          const active = i === index;
+          const nextFrom = tiers[i + 1]?.minParcels;
+          return (
+            <li
+              key={tier.minParcels}
+              className={cx(
+                "-mx-2.5 flex items-center gap-3 rounded-[6px] px-2.5 py-2",
+                active && "bg-accent-soft shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_35%,transparent)]",
+              )}
+            >
+              <span className={cx("tabular w-[92px] shrink-0 text-[12px]", active ? "font-semibold text-fg" : "text-muted")}>
+                {tierRange(tier.minParcels, nextFrom === undefined ? null : nextFrom - 1)}
+              </span>
+              <span className="relative h-1.5 min-w-0 flex-1 overflow-hidden rounded-[2px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)]">
+                <span
+                  className={cx(
+                    "absolute inset-y-0 left-0 rounded-[2px]",
+                    active ? "bg-gradient-to-r from-[var(--c-accent-2)] to-[var(--c-accent)]" : "bg-[var(--c-line-strong)]",
+                  )}
+                  style={{ width: `${Math.max(6, (tier.multiplier / top) * 100)}%` }}
+                />
+              </span>
+              <span className={cx("tabular w-10 shrink-0 text-right text-[12.5px] font-semibold", active ? "text-accent" : "text-fg")}>
+                {formatMultiplier(tier.multiplier)}
+              </span>
+              <span className="w-9 shrink-0 text-right">
+                {active ? <span className="rounded-[3px] bg-accent px-1.5 py-px text-[9px] font-semibold uppercase tracking-[0.08em] text-on-tone">You</span> : null}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}
 
 function PeriodsBlock({ state, r, period, setPeriod }: { state: AppState; r: Results; period: PeriodId; setPeriod: (p: PeriodId) => void }) {
   const boostOn = state.boostEnabled;
@@ -888,6 +971,9 @@ export default function App() {
               </div>
               <div className={cx("order-2 px-4 pb-4 sm:px-5 sm:pb-5 lg:py-5", view !== "rent" && "max-lg:hidden")}>
                 <KpiStrip state={state} r={r} period={period} setPeriod={setPeriod} />
+              </div>
+              <div className={cx("order-2 px-4 pb-4 sm:px-5 sm:pb-5 lg:py-5", view !== "rent" && "max-lg:hidden")}>
+                <TierBlock r={r} />
               </div>
               <div id="calc-panel-details" role="tabpanel" aria-labelledby="calc-tab-details" className={cx("order-4 space-y-4 p-4 pt-1 sm:p-5 sm:pt-1 lg:space-y-4 lg:p-5", view !== "details" && "max-lg:hidden")}>
                 <div role="tablist" aria-label="Rent details" className="flex gap-1 overflow-x-auto rounded-[8px] bg-inset p-1 shadow-[inset_0_0_0_1px_var(--c-line)] [scrollbar-width:none]">

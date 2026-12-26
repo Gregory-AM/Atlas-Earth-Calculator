@@ -39,6 +39,8 @@ interface Row {
 interface Profile {
   username?: string;
   profileImageUrl?: string;
+  /** The player's total parcels everywhere (the board row is only for the chosen place). */
+  parcelCount?: number | null;
   highestTitle?: { name?: string; titleName?: string } | null;
 }
 
@@ -76,6 +78,7 @@ function toEntries(rows: Row[], people: Map<string, Profile>, page: number): Lea
       title: title?.titleName || null,
       region: title?.name || null,
       parcels: Number(row.parcelCount ?? 0),
+      totalParcels: typeof profile?.parcelCount === "number" ? profile.parcelCount : null,
       avatarUrl: profile?.profileImageUrl || null,
     };
   });

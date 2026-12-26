@@ -20,7 +20,10 @@ export interface LeaderboardEntry {
   title: string | null;
   /** Where the title is held, e.g. "United States". */
   region: string | null;
+  /** Parcels in the chosen place (the whole world, country, state or city), which sets the rank. */
   parcels: number;
+  /** The player's total parcels everywhere, when known. */
+  totalParcels?: number | null;
   avatarUrl: string | null;
 }
 

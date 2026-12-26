@@ -47,8 +47,10 @@ function Avatar({ url }: { url: string | null }) {
 
 const medal = ["text-[#f6c453]", "text-[#c9d1d9]", "text-[#d08a52]"];
 
-/** One player on the board. */
-function PlayerRow({ row }: { row: LeaderboardEntry }) {
+/** One player on the board: their total parcels, with the count for the chosen place under it when it is smaller. */
+function PlayerRow({ row, inPlace }: { row: LeaderboardEntry; inPlace: string | null }) {
+  const total = typeof row.totalParcels === "number" && row.totalParcels > 0 ? row.totalParcels : row.parcels;
+  const here = inPlace && total !== row.parcels ? row.parcels : null;
   return (
     <li className="flex items-center gap-2.5 py-2.5">
       <span className={cx("w-5 shrink-0 text-right font-mono text-[11.5px] tabular", row.rank <= 3 ? medal[row.rank - 1] : "text-subtle")}>{row.rank}</span>
@@ -58,8 +60,9 @@ function PlayerRow({ row }: { row: LeaderboardEntry }) {
         {row.title ? <span className="mt-0.5 block truncate text-[10.5px] leading-tight text-subtle">{row.region ? `${row.title} · ${row.region}` : row.title}</span> : null}
       </span>
       <span className="shrink-0 text-right">
-        <span className="block text-[12.5px] font-semibold leading-none text-fg tabular">{formatCount(row.parcels)}</span>
+        <span className="block text-[12.5px] font-semibold leading-none text-fg tabular">{formatCount(total)}</span>
         <span className="mt-1 block font-mono text-[8.5px] uppercase leading-none tracking-[0.14em] text-subtle">Parcels</span>
+        {here !== null ? <span className="mt-1 block font-mono text-[8.5px] leading-none text-subtle tabular">{formatCount(here)} {inPlace}</span> : null}
       </span>
     </li>
   );
@@ -226,7 +229,7 @@ export function MapLeaderboard({ onClose, mapCentre }: { onClose: () => void; ma
         ) : board.entries.length ? (
           <ol className={cx("divide-y divide-line transition-opacity", loading && "opacity-60")}>
             {board.entries.map((row) => (
-              <PlayerRow key={`${row.rank}-${row.playerId}`} row={row} />
+              <PlayerRow key={`${row.rank}-${row.playerId}`} row={row} inPlace={scope === "city" ? "in city" : scope === "state" ? "in state" : scope === "country" ? "in country" : null} />
             ))}
           </ol>
         ) : (

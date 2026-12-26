@@ -7,7 +7,7 @@
 /** Where the map's data files live: public R2 bucket by default (https://tiles.gregoryam.com, filled by `npm run map:export`), or a full address in VITE_MAP_API. */
 const BASE = ((import.meta.env.VITE_MAP_API as string | undefined) || "https://tiles.gregoryam.com").replace(/\/+$/, "");
 
-export const MIN_ZOOM = 2;
+export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 20;
 
 /** Atlas Earth publishes parcels at one zoom only: tiles are fetched at 14 and drawn from there in. */

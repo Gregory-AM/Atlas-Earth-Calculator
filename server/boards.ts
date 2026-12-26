@@ -26,6 +26,8 @@ interface Row {
 interface Profile {
   username?: string;
   profileImageUrl?: string;
+  /** The player's total parcels everywhere (the board row is only for the chosen place). */
+  parcelCount?: number | null;
   highestTitle?: { name?: string; titleName?: string } | null;
 }
 
@@ -79,6 +81,7 @@ export function createBoards(store: Store, session: SessionManager) {
         title: p?.highestTitle?.titleName || null,
         region: p?.highestTitle?.name || null,
         parcels: Number(row.parcelCount ?? 0),
+        totalParcels: typeof p?.parcelCount === "number" ? p.parcelCount : null,
         avatarUrl: p?.profileImageUrl || null,
       };
     });

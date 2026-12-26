@@ -5,7 +5,7 @@ Everyday commands for the map. Run them from the project folder in PowerShell.
 ## How it fits together
 
 - **The site** (Cloudflare Pages, `atlasearthcalc.gregoryam.com`) shows the map. Visitors never sign in.
-- **The tiles Worker** (`worker-tiles/`, served at `https://tiles.gregoryam.com`) serves tiles, owner profiles and data files from the R2 bucket `atlas-earth-tiles`. When a tile or owner is missing, or a stored tile is over an hour old, it reads Atlas Earth live with **its own session**, saves the result to R2 and returns it.
+- **The tiles Worker** (`worker-tiles/`, served at `https://tiles.gregoryam.com`) serves tiles, owner profiles, leaderboards and data files from the R2 bucket `atlas-earth-tiles`. When a tile, owner or leaderboard page is missing, or a stored one is old, it reads Atlas Earth live with **its own session**, saves the result to R2 and returns it. Every state and city leaderboard works on demand; a stored board is renewed after 10 minutes.
 - **Your PC** can also collect tiles ahead of time (crawl) and upload them. This is optional, because the Worker already loads places on demand.
 
 There are two separate Atlas Earth sessions, and they are signed in separately:
@@ -124,7 +124,7 @@ Unregister-ScheduledTask "Atlas Earth map update" -Confirm:$false
 
 | What you see | What to do |
 | --- | --- |
-| Parcels stop updating, or a place you have never opened shows nothing | `npm run map:remote -- status`. If expired, `npm run map:remote -- login`. |
+| Parcels stop updating, a leaderboard is empty, or a place you have never opened shows nothing | `npm run map:remote -- status`. If expired, `npm run map:remote -- login`. |
 | `map:crawl` says "session unavailable" | `npm run session:login`, then run it again. |
 | A player's total looks old | `npm run map:owner -- <name>` then `npm run map:export`. |
 | `map:export` says R2 answered 429 | It is going too fast for Cloudflare's API. It retries by itself. Add the R2 token above to avoid it. |

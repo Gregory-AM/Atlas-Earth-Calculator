@@ -30,8 +30,11 @@ function YouTag() {
   return <span className="ml-2 rounded-[3px] bg-accent-soft px-1.5 py-px text-[10px] font-semibold uppercase tracking-[0.08em] text-accent">You</span>;
 }
 
-const range = (from: number, nextFrom?: number) =>
-  nextFrom === undefined ? `${formatCount(from)}+` : from === nextFrom - 1 ? formatCount(from) : `${formatCount(from)}–${formatCount(nextFrom - 1)}`;
+const range = (from: number, nextFrom?: number) => {
+  // The first boost tier starts at 0 parcels, so it reads 0–150 rather than 1–150.
+  const start = from <= 1 && nextFrom !== undefined ? 0 : from;
+  return nextFrom === undefined ? `${formatCount(start)}+` : start === nextFrom - 1 ? formatCount(start) : `${formatCount(start)}–${formatCount(nextFrom - 1)}`;
+};
 
 /** Highlights the section being read in the sidebar links. */
 function useActiveSection() {

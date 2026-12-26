@@ -2,14 +2,14 @@
  * The Map page, built as a full-screen app: the map fills the window, and everything else floats over it as
  * glass panels (top bar, layer dock, parcel inspector, leaderboard). It opens where the player is.
  */
-import { Map as MapLibreMap, Marker, type FilterSpecification, type GeoJSONSource, type LayerSpecification, type StyleSpecification, type VectorTileSource } from "maplibre-gl";
+import { Map as MapLibreMap, Marker, type ExpressionSpecification, type FilterSpecification, type GeoJSONSource, type LayerSpecification, type StyleSpecification, type VectorTileSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { FeatureCollection } from "geojson";
-import { Calculator, Check, Info, Copy, ExternalLink, Grid3x3, Layers, LocateFixed, MapPin, Minus, Plus, X, ZoomIn } from "lucide-react";
+import { Calculator, Check, Info, Copy, ExternalLink, Grid3x3, Layers, LocateFixed, MapPin, Minus, Plus, Users, X, ZoomIn } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PARCELS } from "../config/game";
 import { BOUNDARY_ZOOMS, GRID_MIN_ZOOM, LOCATED_ZOOM, MAX_ZOOM, MIN_ZOOM, REFRESH_MS, TILE_ZOOM, WORLD, boundaryTiles, parcelTiles, ownerUrl, playerUrl, saveView, savedView, viewFromUrl } from "../map/config";
-import { gridLines, parcelAt, parcelCenter, parcelRing } from "../map/grid";
+import { gridLines, ownerBoundaries, parcelAt, parcelCenter, parcelRing, type OwnedParcel } from "../map/grid";
 import { savePlayerLoad } from "../storage/player";
 import { AppShell } from "./app-shell";
 import { MapTopBar } from "./map-chrome";
@@ -21,6 +21,9 @@ const EMPTY: FeatureCollection = { type: "FeatureCollection", features: [] };
 /** Common first, so a parcel's colour matches the calculator's rarity colours. */
 const rarities = PARCELS.map((p) => p.color);
 
+/** The glow around the globe is full while zoomed out, and gone by the time the map is flat again. */
+const ATMOSPHERE_BLEND: ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 0, 1, 5, 1, 8, 0];
+
 /** How the street map and the overlays look in each theme. The street tiles are the same; their colours are remapped on the GPU. */
 function look(dark: boolean) {
   return {
@@ -29,7 +32,15 @@ function look(dark: boolean) {
       : { "raster-brightness-min": 0.03, "raster-brightness-max": 0.98, "raster-saturation": -0.3, "raster-contrast": 0.04, "raster-hue-rotate": 0 },
     grid: dark ? { "line-color": "#9ad8c4", "line-opacity": 0.2, "line-width": 0.6 } : { "line-color": "#0b4f3a", "line-opacity": 0.26, "line-width": 0.6 },
     edge: dark ? "rgba(255,255,255,0.28)" : "rgba(10,20,15,0.28)",
-    fill: dark ? 0.74 : 0.7,
+    // Brighter than the parcel edge: this is the line between one owner's land and the next.
+    ownerEdge: dark ? "rgba(255,255,255,0.82)" : "rgba(10,20,15,0.72)",
+    // Dim enough that streets and the grid show through the parcel colours.
+    fill: dark ? 0.55 : 0.5,
+    // The space behind the globe, and the glow around its edge when zoomed out.
+    space: dark ? "#060708" : "#f4f4f1",
+    sky: dark
+      ? { "sky-color": "#0b1b17", "horizon-color": "#1f5a4a", "atmosphere-blend": ATMOSPHERE_BLEND }
+      : { "sky-color": "#dbe9f5", "horizon-color": "#ffffff", "atmosphere-blend": ATMOSPHERE_BLEND },
   };
 }
 
@@ -60,6 +71,9 @@ function makeStyle(dark: boolean): StyleSpecification {
   ];
   return {
     version: 8,
+    // Globe when zoomed out, blending into the flat map by zoom 12. The parcel layers draw the same on both.
+    projection: { type: "globe" },
+    sky: l.sky,
     sources: {
       streets: {
         type: "raster",
@@ -74,13 +88,17 @@ function makeStyle(dark: boolean): StyleSpecification {
       boundariesMedium: { type: "vector", tiles: [boundaryTiles()], minzoom: BOUNDARY_ZOOMS.medium, maxzoom: BOUNDARY_ZOOMS.medium } as const,
       boundariesLow: { type: "vector", tiles: [boundaryTiles()], minzoom: BOUNDARY_ZOOMS.low, maxzoom: BOUNDARY_ZOOMS.low } as const,
       grid: { type: "geojson", data: EMPTY },
+      ownerLines: { type: "geojson", data: EMPTY },
       hover: { type: "geojson", data: EMPTY },
       picked: { type: "geojson", data: EMPTY },
     },
     layers: [
+      { id: "space", type: "background", paint: { "background-color": l.space } },
       { id: "streets", type: "raster", source: "streets", paint: l.street },
       ...parcelLayers,
       ...boundaryLayers,
+      // The borders between one owner's group of parcels and the next.
+      { id: "owner-lines", type: "line", source: "ownerLines", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": l.ownerEdge, "line-width": 1.7 } },
       // Invisible, but queryable: the city, state and country areas carry the names the game groups parcels by.
       ...(["cities", "states", "countries"] as const).map((level): LayerSpecification => ({ id: `${level}-area`, type: "fill", source: "boundariesHigh", "source-layer": `${level}-area`, minzoom: BOUNDARY_ZOOMS.high, paint: { "fill-color": "#000000", "fill-opacity": 0 } })),
       { id: "grid-lines", type: "line", source: "grid", paint: l.grid },
@@ -300,6 +318,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
   const [lbOpen, setLbOpen] = useState(() => (typeof window === "undefined" ? true : window.matchMedia("(min-width: 1024px)").matches));
   const [showParcels, setShowParcels] = useState(true);
   const [showGrid, setShowGrid] = useState(true);
+  const [showOwners, setShowOwners] = useState(true);
   const [active, setActive] = useState<number[]>(() => PARCELS.map((_, i) => i));
   const darkNow = useRef(dark);
   darkNow.current = dark;
@@ -351,6 +370,26 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
       source.setData(lines ?? EMPTY);
       setZoomedOut(!lines);
     };
+    // Borders between owners: parcels of one owner share no line, so each owner's land shows as one group.
+    const drawOwners = () => {
+      const source = map.getSource("ownerLines") as GeoJSONSource | undefined;
+      if (!source || !map.getLayer("parcels-fill")) return;
+      if (map.getZoom() < GRID_MIN_ZOOM) {
+        source.setData(EMPTY);
+        return;
+      }
+      // Only parcels in the view are asked for, so a busy area costs little even though a tile holds 256 × 256 parcels.
+      const cells: OwnedParcel[] = [];
+      for (const f of map.queryRenderedFeatures({ layers: ["parcels-fill"] })) {
+        const x = Number(f.properties?.x);
+        const y = Number(f.properties?.y);
+        if (!Number.isInteger(x) || !Number.isInteger(y)) continue;
+        const owner = typeof f.properties?.owner === "string" && f.properties.owner.trim() ? f.properties.owner.trim() : null;
+        cells.push({ x, y, owner });
+      }
+      source.setData(ownerBoundaries(cells));
+    };
+    drawOwnersRef.current = drawOwners;
     // Tiles are loaded again every minute (and when the tab comes back), with a new URL so neither the browser nor MapLibre
     // serves an old one: whatever the backend has collected since appears.
     const refreshLive = (force = false) => {
@@ -413,6 +452,9 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
     map.on("load", () => undefined);
     map.on("load", drawGrid);
     map.on("move", drawGrid);
+    map.on("load", drawOwners);
+    map.on("idle", drawOwners);
+    map.on("moveend", drawOwners);
 
     // A thin progress line while tiles are on their way.
     map.on("dataloading", () => setBusy(true));
@@ -420,13 +462,14 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
 
     let applied = "";
     const sync = () => {
-      const { showParcels: parcelsOn, showGrid: gridOn, active: kinds } = switches.current;
-      const key = JSON.stringify([parcelsOn, gridOn, kinds]);
+      const { showParcels: parcelsOn, showGrid: gridOn, showOwners: ownersOn, active: kinds } = switches.current;
+      const key = JSON.stringify([parcelsOn, gridOn, ownersOn, kinds]);
       if (key === applied) return;
       try {
         const vis = (on: boolean) => (on ? "visible" : "none");
         map.setLayoutProperty("parcels-fill", "visibility", vis(parcelsOn));
         map.setLayoutProperty("parcels-line", "visibility", vis(parcelsOn));
+        map.setLayoutProperty("owner-lines", "visibility", vis(parcelsOn && ownersOn));
         map.setLayoutProperty("grid-lines", "visibility", vis(gridOn));
         const filter = rarityFilter(kinds);
         for (const id of ["parcels"]) {
@@ -498,6 +541,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
       window.removeEventListener("online", onOnline);
+      drawOwnersRef.current = () => undefined;
       me.remove();
       map.remove();
       mapRef.current = null;
@@ -512,6 +556,8 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
     const apply = () =>
       edit(() => {
         for (const [k, v] of Object.entries(l.street)) map.setPaintProperty("streets", k as "raster-opacity", v);
+        map.setPaintProperty("space", "background-color", l.space);
+        map.setSky(l.sky);
         map.setPaintProperty("grid-lines", "line-color", l.grid["line-color"]);
         map.setPaintProperty("grid-lines", "line-opacity", l.grid["line-opacity"]);
         for (const id of ["parcels"]) {
@@ -519,20 +565,26 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
           map.setPaintProperty(`${id}-line`, "line-color", l.edge);
           map.setPaintProperty(`${id}-fill`, "fill-opacity", l.fill);
         }
+        if (map.getLayer("owner-lines")) map.setPaintProperty("owner-lines", "line-color", l.ownerEdge);
         map.triggerRepaint();
       });
     if (map.getLayer("streets")) apply();
     else map.once("load", apply);
   }, [dark]);
 
-  // The layer switches: parcels on or off, the grid on or off, which rarities show, and (live) whether the saved parcels stand in.
-  // Applied now and again whenever the map settles, because the style may not be ready the moment a switch changes.
-  const switches = useRef({ showParcels, showGrid, active, paused });
-  switches.current = { showParcels, showGrid, active, paused };
+  // The layer switches: parcels on or off, the grid on or off, owner borders on or off, which rarities show, and (live)
+  // whether the saved parcels stand in. Applied now and again whenever the map settles, because the style may not be
+  // ready the moment a switch changes.
+  const switches = useRef({ showParcels, showGrid, showOwners, active, paused });
+  switches.current = { showParcels, showGrid, showOwners, active, paused };
   const syncLayers = useRef<() => void>(() => undefined);
+  const drawOwnersRef = useRef<() => void>(() => undefined);
   useEffect(() => {
     syncLayers.current();
-  }, [showParcels, showGrid, active, paused]);
+    // The parcels now drawn have changed, so the borders between owners are worked out again on the next frame.
+    const frame = requestAnimationFrame(() => drawOwnersRef.current());
+    return () => cancelAnimationFrame(frame);
+  }, [showParcels, showGrid, showOwners, active, paused]);
 
   // The clicked parcel is outlined on the map for as long as its card is open.
   useEffect(() => {
@@ -581,7 +633,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
             ? { text: "Couldn't find your location. Search for a place instead.", warn: true, action: null }
             : zoomedOut && !picked
               ? {
-                  text: "Zoom in to see the parcel grid.",
+                  text: showOwners ? "Zoom in to see the parcel grid and owner borders." : "Zoom in to see the parcel grid.",
                   warn: false,
                   action: (
                     <button
@@ -735,6 +787,9 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
           </DockToggle>
           <DockToggle on={showGrid} onClick={() => setShowGrid(!showGrid)} icon={<Grid3x3 className="size-3.5" />}>
             Grid
+          </DockToggle>
+          <DockToggle on={showOwners} onClick={() => setShowOwners(!showOwners)} icon={<Users className="size-3.5" />}>
+            Owners
           </DockToggle>
           <span aria-hidden className="mx-1 hidden h-6 w-px shrink-0 bg-line sm:block" />
         </div>

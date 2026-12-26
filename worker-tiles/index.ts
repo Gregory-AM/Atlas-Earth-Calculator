@@ -4,7 +4,8 @@
  *   GET /tiles/14/{x}/{y}.mvt           a parcel tile: stored, or read from Atlas Earth right now if missing; refreshed when over an hour old
  *   GET /boundaries/{3|6|11}/{x}/{y}.mvt  country / state / city outlines, the same way (kept 30 days)
  *   GET /owner/{id}.json                an owner's public name and land, read now if not stored in the last day
- *   GET /players/..., /leaderboard/..., /status.json   files from the bucket
+ *   GET /leaderboard/{scope}/.../{page}.json   a leaderboard page: stored, or read now if missing (every state and city works)
+ *   GET /players/..., /status.json      files from the bucket
  *   POST /_admin/session, GET /_admin/status           the owner's session (Authorization: Bearer ADMIN_TOKEN)
  *
  * A visitor needs no account and sends nothing to Atlas Earth. The Worker reads only map tiles and public profiles, one at a time
@@ -43,9 +44,16 @@ const STATUS_KEY = "_private/status";
 const PARCEL_TTL = 60 * 60_000;
 const BOUNDARY_TTL = 30 * 24 * 60 * 60_000;
 const OWNER_TTL = 24 * 60 * 60_000;
+const BOARD_TTL = 10 * 60_000;
+const PROFILE_TTL = 24 * 60 * 60_000;
+const BOARD_PAGE_SIZE = 25;
+const BOARD_MAX_PAGE = 20;
 const BUDGET_PER_MINUTE = 240;
 const BOUNDARY_ZOOMS = [3, 6, 11];
+const BOARD_SCOPES = ["global", "country", "state", "city"] as const;
+type BoardScope = (typeof BOARD_SCOPES)[number];
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SLUG = /^[a-z0-9-]{1,60}$/;
 const FILE = /^(players|leaderboard)\/[a-z0-9\-/]+\.json$|^status\.json$/;
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, HEAD, OPTIONS", "access-control-expose-headers": "etag" };
 
@@ -235,6 +243,157 @@ async function owner(env: Env, ctx: Ctx, id: string): Promise<Response> {
   return reply({ error: "not found" }, 404, { "cache-control": "public, max-age=30" });
 }
 
+// ---- leaderboards
+interface BoardRow {
+  rank?: number;
+  playerId?: string;
+  parcelCount?: number;
+}
+interface BoardProfile {
+  username?: string | null;
+  profileImageUrl?: string | null;
+  /** The player's total parcels everywhere (the board's own count is only for the chosen place). */
+  parcelCount?: number | null;
+  highestTitle?: { name?: string | null; titleName?: string | null } | null;
+}
+
+const profileJobs = new Map<string, Promise<string | null>>();
+
+/** One player's public profile (name, avatar, title), kept for a day so naming a page of 25 costs one read each. */
+async function boardProfile(env: Env, ctx: Ctx, id: string): Promise<BoardProfile | null> {
+  if (!ID.test(id)) return null;
+  const key = `profiles/${id.toLowerCase()}.json`;
+  const stored = await env.TILES.get(key);
+  if (stored && Date.now() - fetchedAt(stored) < PROFILE_TTL) {
+    try {
+      return JSON.parse(await stored.text()) as BoardProfile;
+    } catch {
+      return null;
+    }
+  }
+  const body = await once(profileJobs, key, async (): Promise<string | null> => {
+    const response = await atlas(env, ctx, `/players/profile/${id}`);
+    if (!response) return null;
+    if (!response.ok) {
+      await response.arrayBuffer().catch(() => undefined);
+      return null;
+    }
+    const text = await response.text();
+    try {
+      JSON.parse(text);
+    } catch {
+      return null;
+    }
+    await env.TILES.put(key, text, { httpMetadata: { contentType: "application/json" }, customMetadata: { fetched: String(Date.now()) } });
+    return text;
+  });
+  if (body) {
+    try {
+      return JSON.parse(body) as BoardProfile;
+    } catch {
+      return null;
+    }
+  }
+  if (!stored) return null;
+  try {
+    return JSON.parse(await stored.text()) as BoardProfile;
+  } catch {
+    return null;
+  }
+}
+
+/** The upstream path for a board, validated so a visitor can only ask for leaderboard URLs. */
+function boardPath(scope: BoardScope, slugs: string[], page: number): string | null {
+  const need = { global: 0, country: 1, state: 2, city: 3 }[scope];
+  if (slugs.length !== need || !slugs.every((s) => SLUG.test(s))) return null;
+  return `/places/${scope}leaderboard/${[...slugs, page].join("/")}`;
+}
+
+const boardJobs = new Map<string, Promise<string | null>>();
+
+/** Reads one leaderboard page from Atlas Earth, fills in the names and titles, and keeps it in the bucket. */
+async function boardLive(env: Env, ctx: Ctx, scope: BoardScope, slugs: string[], page: number, key: string): Promise<string | null> {
+  const path = boardPath(scope, slugs, page);
+  if (!path) return null;
+  const response = await atlas(env, ctx, path);
+  if (!response) return null;
+  let rows: BoardRow[];
+  if (response.status === 204) {
+    // A page past the end of the board has no rows.
+    await response.arrayBuffer().catch(() => undefined);
+    rows = [];
+  } else if (response.ok) {
+    const raw = (await response.json().catch(() => null)) as unknown;
+    if (!Array.isArray(raw)) return null;
+    rows = raw as BoardRow[];
+  } else {
+    await response.arrayBuffer().catch(() => undefined);
+    return null;
+  }
+  const people = new Map<string, BoardProfile | null>();
+  for (const row of rows) {
+    const id = typeof row?.playerId === "string" ? row.playerId : "";
+    if (id && !people.has(id)) people.set(id, await boardProfile(env, ctx, id));
+  }
+  const entries = rows.map((row, i) => {
+    const id = typeof row?.playerId === "string" ? row.playerId : "";
+    const p = (id ? people.get(id) : null) ?? null;
+    return {
+      rank: typeof row?.rank === "number" ? row.rank : (page - 1) * BOARD_PAGE_SIZE + i + 1,
+      playerId: id,
+      name: p?.username || "Unknown player",
+      title: p?.highestTitle?.titleName || null,
+      region: p?.highestTitle?.name || null,
+      parcels: Number(row?.parcelCount ?? 0),
+      totalParcels: typeof p?.parcelCount === "number" ? p.parcelCount : null,
+      avatarUrl: p?.profileImageUrl || null,
+    };
+  });
+  const body = JSON.stringify({
+    scope,
+    place: { country: slugs[0], state: slugs[1], city: slugs[2] },
+    page,
+    pageSize: BOARD_PAGE_SIZE,
+    entries,
+    hasMore: rows.length === BOARD_PAGE_SIZE && page < BOARD_MAX_PAGE,
+    updatedAt: new Date().toISOString(),
+    source: "live",
+  });
+  await env.TILES.put(key, body, { httpMetadata: { contentType: "application/json" }, customMetadata: { fetched: String(Date.now()) } });
+  return body;
+}
+
+/** A stored leaderboard page, or a fresh one from Atlas Earth when it is missing; a stale one is served while it renews. */
+async function board(env: Env, ctx: Ctx, parts: string[]): Promise<Response> {
+  const scope = BOARD_SCOPES.find((s) => s === parts[0]);
+  const page = Number((parts[parts.length - 1] ?? "").replace(/\.json$/, ""));
+  const slugs = parts.slice(1, -1);
+  if (!scope || !Number.isInteger(page) || page < 1 || page > BOARD_MAX_PAGE || !boardPath(scope, slugs, page)) {
+    return reply({ error: "not found" }, 404, { "cache-control": "public, max-age=30" });
+  }
+  const key = `leaderboard/${[scope, ...slugs, page].join("/")}.json`;
+  const object = await env.TILES.get(key);
+  if (object) {
+    const stored = await object.text();
+    if (stored.includes('"totalParcels"')) {
+      if (Date.now() - fetchedAt(object) >= BOARD_TTL) {
+        // Stored but old: serve it now, renew it in the background.
+        ctx.waitUntil(once(boardJobs, key, () => boardLive(env, ctx, scope, slugs, page, key).catch(() => null)));
+      }
+      return boardResponse(stored);
+    }
+    // A page saved before player totals were added: fill it in now, and fall back to it if Atlas Earth cannot answer.
+    const body = await once(boardJobs, key, () => boardLive(env, ctx, scope, slugs, page, key).catch(() => null));
+    return boardResponse(body ?? stored);
+  }
+  // Never stored: read it now, so every state and city board opens at once.
+  const body = await once(boardJobs, key, () => boardLive(env, ctx, scope, slugs, page, key).catch(() => null));
+  if (body) return boardResponse(body);
+  return reply({ error: "unavailable" }, 503, { "cache-control": "public, max-age=30" });
+}
+
+const boardResponse = (body: string) => new Response(body, { headers: { "content-type": "application/json", "cache-control": "public, max-age=60", ...CORS } });
+
 // ---- the owner's session
 function authorised(request: Request, env: Env): boolean {
   const given = (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
@@ -283,6 +442,7 @@ export default {
     if (parts[0] === "tiles") return tile(env, ctx, "tiles", parts.slice(1));
     if (parts[0] === "boundaries") return tile(env, ctx, "boundaries", parts.slice(1));
     if (parts[0] === "owner" && parts.length === 2) return owner(env, ctx, parts[1].replace(/\.json$/, ""));
+    if (parts[0] === "leaderboard") return board(env, ctx, parts.slice(1));
     const key = parts.join("/");
     if (FILE.test(key)) {
       const object = await env.TILES.get(key);
