@@ -11,9 +11,9 @@ export interface ParcelMeta {
 }
 
 export const PARCELS: ParcelMeta[] = [
-  { id: "common", label: "Common", color: "#a1a1aa" },
-  { id: "rare", label: "Rare", color: "#60a5fa" },
-  { id: "epic", label: "Epic", color: "#a78bfa" },
+  { id: "common", label: "Common", color: "#22c55e" },
+  { id: "rare", label: "Rare", color: "#3b82f6" },
+  { id: "epic", label: "Epic", color: "#a855f7" },
   { id: "legendary", label: "Legendary", color: "#fbbf24" },
 ];
 

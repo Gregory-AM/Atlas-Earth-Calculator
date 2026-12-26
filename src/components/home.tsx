@@ -1118,9 +1118,9 @@ const MAP_POINTS = [
 
 function MapSection() {
   const sample = [
-    { label: "Common", color: "#a1a1aa", n: 24 },
-    { label: "Rare", color: "#60a5fa", n: 14 },
-    { label: "Epic", color: "#a78bfa", n: 7 },
+    { label: "Common", color: "#22c55e", n: 24 },
+    { label: "Rare", color: "#3b82f6", n: 14 },
+    { label: "Epic", color: "#a855f7", n: 7 },
     { label: "Legendary", color: "#fbbf24", n: 2 },
   ];
   const total = sample.reduce((a, b) => a + b.n, 0);
@@ -1128,7 +1128,7 @@ function MapSection() {
     const v = (i * 37 + (i % 7) * 11) % 23;
     return v < 9 ? "common" : v < 13 ? "rare" : v < 15 ? "epic" : v < 16 ? "legendary" : "none";
   });
-  const colorOf: Record<string, string> = { common: "#a1a1aa", rare: "#60a5fa", epic: "#a78bfa", legendary: "#fbbf24" };
+  const colorOf: Record<string, string> = { common: "#22c55e", rare: "#3b82f6", epic: "#a855f7", legendary: "#fbbf24" };
   return (
     <section id="map" className="scroll-mt-20 border-t border-line">
       <div className="hp-wrap hp-pad">
