@@ -3,7 +3,7 @@
  * sidebar, a headline answer with its chart and metric band, then the extras. On phones the answer comes first,
  * then the plan, then the extras.
  */
-import { ArrowRight, Check, Coins, Gift, Layers, Plus, Rocket, SlidersHorizontal, TrendingUp, Undo2 } from "lucide-react";
+import { ArrowRight, Check, Coins, Gift, Layers, Plus, Rocket, SlidersHorizontal, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AD_INTERVAL_MINUTES, BUCKS_PER_AD, BUCKS_RATE, LOGIN_BASE, LOGIN_CYCLE_DAYS, LOGIN_MILESTONES, MAX_BUCKS_GOAL } from "../config/game";
 import { AVG_MONTH_DAYS, MONTH_DAYS } from "../engine";
@@ -11,7 +11,7 @@ import { bucksFor, bucksValue, daysToBucks, hoursToBucks, loginBonus, loginsBy, 
 import type { AppState } from "../models/types";
 import { formatCount, formatUsdNumber } from "../utilities/money";
 import { AppShell, ThemeButton } from "./app-shell";
-import { Chip, Segmented, Stepper, cx } from "./ui";
+import { Chip, InfoTip, Segmented, Stepper, cx } from "./ui";
 
 type Set = (changes: Partial<AppState>) => void;
 type Mode = "goal" | "period";
@@ -56,55 +56,44 @@ function Label({ children, className }: { children: ReactNode; className?: strin
   return <p className={cx("font-mono text-[9.5px] uppercase tracking-[0.16em] text-subtle", className)}>{children}</p>;
 }
 
-/** A panel in the dashboard: a solid card with a ruled header. An icon tile and a gold top line match the season pass cards. */
-function Card({ title, note, aside, icon, accent, children, className }: { title: ReactNode; note?: ReactNode; aside?: ReactNode; icon?: ReactNode; accent?: boolean; children: ReactNode; className?: string }) {
+/** A flat section: title and note on top, content below. No box around it. */
+function Section({ title, note, aside, children, className }: { title: ReactNode; note?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cx("calc-card overflow-hidden", className)}>
-      {accent ? <span aria-hidden className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[var(--c-gold)] via-[var(--c-gold-2)] to-transparent" /> : null}
-      <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
-        <div className="flex min-w-0 items-start gap-3">
-          {icon ? (
-            <span className="grid size-9 shrink-0 place-items-center rounded-[9px] bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)] [&>svg]:size-4 [&>svg]:stroke-[1.8]">{icon}</span>
-          ) : null}
-          <div className="min-w-0">
-            <h2 className="text-[14.5px] font-semibold tracking-[-0.02em] text-fg">{title}</h2>
-            {note ? <p className="mt-0.5 text-[11.5px] leading-snug text-muted">{note}</p> : null}
-          </div>
+    <section className={className}>
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-fg">{title}</h2>
+          {note ? <p className="mt-1 text-[12px] leading-snug text-muted">{note}</p> : null}
         </div>
-        {aside ? <div className="shrink-0 pt-0.5">{aside}</div> : null}
-      </header>
-      <div className="p-4 sm:p-5">{children}</div>
+        {aside ? <div className="shrink-0 pb-0.5">{aside}</div> : null}
+      </div>
+      <div className="mt-3.5">{children}</div>
     </section>
   );
 }
 
-/** One figure in the hero banner: a small label and a value in an inset tile. */
-function HeroStat({ label, value, tone }: { label: string; value: ReactNode; tone?: boolean }) {
+/** The title of one group inside the plan panel. */
+function GroupTitle({ title, aside }: { title: string; aside?: ReactNode }) {
   return (
-    <div className="min-w-0 rounded-[10px] bg-inset px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--c-line)]">
-      <dt className="truncate font-mono text-[9px] uppercase tracking-[0.14em] text-subtle">{label}</dt>
-      <dd className={cx("mt-1.5 truncate text-[14px] font-semibold tracking-[-0.02em] tabular", tone ? "text-gold" : "text-fg")}>{value}</dd>
+    <div className="flex items-baseline justify-between gap-3 pb-1">
+      <h3 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{title}</h3>
+      {aside ? <span className="font-mono text-[10px] text-subtle tabular">{aside}</span> : null}
     </div>
   );
 }
 
-/** A numbered block in the control sidebar. */
-function PlanSection({ step, title, note, children }: { step: string; title: string; note: string; children: ReactNode }) {
+/** One figure in the hero strip: a small label and a value, split by hairlines. */
+function HeroStat({ label, value, tone }: { label: string; value: ReactNode; tone?: boolean }) {
   return (
-    <section>
-      <div className="flex items-start gap-3 px-5 pb-1 pt-5">
-        <span className="mt-px inline-flex h-[18px] min-w-[24px] shrink-0 items-center justify-center rounded-[3px] bg-inset px-1 font-mono text-[9.5px] font-medium tabular text-subtle shadow-[inset_0_0_0_1px_var(--c-line)]">
-          {step}
-        </span>
-        <div className="min-w-0">
-          <h3 className="text-[13px] font-semibold tracking-[-0.01em] text-fg">{title}</h3>
-          <p className="mt-0.5 text-[11px] leading-snug text-muted">{note}</p>
-        </div>
-      </div>
-      <div className="px-5 pb-4 pt-2">{children}</div>
-    </section>
+    <div className="min-w-0 sm:px-4 sm:first:pl-0 sm:last:pr-0">
+      <dt className="truncate font-mono text-[8px] uppercase tracking-[0.1em] text-subtle sm:text-[9px] sm:tracking-[0.14em]">{label}</dt>
+      <dd className={cx("mt-1.5 truncate text-[13px] font-semibold tracking-[-0.02em] tabular sm:text-[15px]", tone ? "tone-text" : "text-fg")}>{value}</dd>
+    </div>
   );
 }
+
+/** The width of every stepper in the plan panel. */
+const STEP_WIDTH = "w-[132px] sm:w-[152px]";
 
 /* ------------------------------------------------------------- chart */
 
@@ -490,8 +479,7 @@ function ResultHero({ state, mode, periodDays }: { state: AppState; mode: Mode; 
   const loginPct = Math.round((shownLogin / share) * 100);
 
   return (
-    <section className="calc-card hero tone-srb animate-fade-in overflow-hidden p-5 sm:p-6">
-      <span aria-hidden className="absolute inset-x-0 top-0 z-10 h-[2px] bg-gradient-to-r from-[var(--c-gold)] via-[var(--c-gold-2)] to-transparent" />
+    <section className="rc-hero tone-srb animate-fade-in p-4 sm:p-7 lg:p-8">
       <div className="relative z-10">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="inline-flex items-center gap-2">
@@ -503,19 +491,19 @@ function ResultHero({ state, mode, periodDays }: { state: AppState; mode: Mode; 
 
         {done ? (
           <>
-            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-              <span className="grid size-12 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[var(--c-gold)] to-[var(--c-gold-2)] text-[#1a1304] shadow-[0_10px_24px_-10px_var(--c-gold)]">
-                <Check className="size-6" strokeWidth={2.8} />
+            <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3 sm:mt-8">
+              <span className="grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[var(--c-gold)] to-[var(--c-gold-2)] text-[#1a1304] shadow-[0_10px_24px_-10px_var(--c-gold)] sm:size-12">
+                <Check className="size-5 sm:size-6" strokeWidth={2.8} />
               </span>
               <div className="min-w-0">
-                <p className="text-[40px] font-semibold leading-none tracking-[-0.05em] text-fg sm:text-[52px]">Goal reached</p>
-                <p className="mt-2 text-[12.5px] leading-snug text-muted">{foot}</p>
+                <p className="text-[34px] font-semibold leading-none tracking-[-0.05em] text-fg sm:text-[52px]">Goal reached</p>
+                <p className="mt-2.5 text-[12.5px] leading-snug text-muted sm:text-[14px]">{foot}</p>
               </div>
             </div>
-            <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-[var(--c-line-strong)]">
+            <div className="mt-6 h-1.5 overflow-hidden rounded-full bg-[var(--c-line-strong)]">
               <div className="h-full w-full rounded-full bg-gradient-to-r from-[var(--c-gold)] to-[var(--c-gold-2)]" />
             </div>
-            <dl className="mt-5 grid grid-cols-3 gap-2">
+            <dl className="mt-6 grid grid-cols-3 gap-4 border-t border-line pt-5 sm:divide-x sm:divide-line">
               <HeroStat label="You have" value={formatCount(state.bucksOwned)} />
               <HeroStat label="Goal" value={formatCount(state.bucksGoal)} />
               <HeroStat label="Over by" value={formatCount(state.bucksOwned - state.bucksGoal)} tone />
@@ -523,43 +511,27 @@ function ResultHero({ state, mode, periodDays }: { state: AppState; mode: Mode; 
           </>
         ) : (
           <>
-            <div className="mt-4 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
-              <div className="min-w-0 flex-1">
-                <p key={`${mode}-${headline}`} className="animate-num tone-text w-fit max-w-full break-all text-[50px] font-semibold leading-[0.9] tracking-[-0.05em] tabular sm:text-[68px]">
-                  {headline}
-                </p>
-                <p className="mt-2.5 text-[12.5px] leading-snug text-muted sm:text-[13px]">{foot}</p>
-              </div>
-              <dl className="grid shrink-0 grid-cols-2 gap-2 sm:w-[320px] lg:w-[344px]">
-                <HeroStat label="From login" value={formatCount(shownLogin)} />
-                <HeroStat label="From ads" value={formatCount(shownAds)} />
-                {goalMode ? (
-                  <>
-                    <HeroStat label="Time to goal" value={formatSpan(etaHours)} tone />
-                    <HeroStat label="Ready on" value={eta.toLocaleDateString(undefined, dateFmt)} />
-                  </>
-                ) : (
-                  <>
-                    <HeroStat label="Per day" value={formatCount(Math.round(proj.total / days))} tone />
-                    <HeroStat label="At the end" value={formatCount(state.bucksOwned + out.earned)} />
-                  </>
-                )}
-              </dl>
+            <div className="mt-6 sm:mt-8">
+              <Label>{goalMode ? "Time to goal" : "Atlas Bucks earned"}</Label>
             </div>
+            <p key={`${mode}-${headline}`} className="animate-num tone-text -mb-[0.14em] mt-2.5 w-fit max-w-full break-all pb-[0.14em] text-[44px] font-semibold leading-[0.86] tracking-[-0.055em] tabular sm:text-[78px] xl:text-[86px]">
+              {headline}
+            </p>
+            <p className="mt-3.5 text-[12.5px] leading-snug text-muted sm:mt-4 sm:text-[14px]">{foot}</p>
 
             {goalMode ? (
-              <>
-                <div className="mt-5 flex items-center justify-between gap-3 text-[11.5px] text-subtle">
+              <div className="mt-6 sm:mt-7">
+                <div className="flex items-center justify-between gap-3 text-[11.5px] text-subtle">
                   <span><span className="font-semibold text-fg tabular">{formatCount(state.bucksOwned)} of {formatCount(state.bucksGoal)} AB</span> in your balance</span>
                   <span className="font-semibold text-gold tabular">{goalPct}%</span>
                 </div>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--c-line-strong)]">
                   <div className="h-full rounded-full bg-gradient-to-r from-[var(--c-gold)] to-[var(--c-gold-2)] transition-[width] duration-500" style={{ width: `${Math.max(2, goalPct)}%` }} />
                 </div>
-              </>
+              </div>
             ) : (
-              <>
-                <div className="mt-5 flex h-1.5 gap-[2px] overflow-hidden rounded-full bg-[var(--c-line-strong)]">
+              <div className="mt-6 sm:mt-7">
+                <div className="flex h-1.5 gap-[2px] overflow-hidden rounded-full bg-[var(--c-line-strong)]">
                   <span className="h-full rounded-full bg-gradient-to-r from-[var(--c-gold)] to-[var(--c-gold-2)]" style={{ width: `${loginPct}%` }} />
                   <span className="h-full flex-1 rounded-full bg-gradient-to-r from-[var(--c-accent)] to-[var(--c-accent-2)]" />
                 </div>
@@ -567,8 +539,24 @@ function ResultHero({ state, mode, periodDays }: { state: AppState; mode: Mode; 
                   <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-gold" /> Login {loginPct}%</span>
                   <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-accent" /> Ads {100 - loginPct}%</span>
                 </div>
-              </>
+              </div>
             )}
+
+            <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-line pt-5 sm:grid-cols-4 sm:gap-0 sm:divide-x sm:divide-line">
+              <HeroStat label="From login" value={formatCount(shownLogin)} />
+              <HeroStat label="From ads" value={formatCount(shownAds)} />
+              {goalMode ? (
+                <>
+                  <HeroStat label="Time to goal" value={formatSpan(etaHours)} tone />
+                  <HeroStat label="Ready on" value={eta.toLocaleDateString(undefined, dateFmt)} />
+                </>
+              ) : (
+                <>
+                  <HeroStat label="Per day" value={formatCount(Math.round(proj.total / days))} tone />
+                  <HeroStat label="At the end" value={formatCount(state.bucksOwned + out.earned)} />
+                </>
+              )}
+            </dl>
           </>
         )}
       </div>
@@ -626,34 +614,24 @@ function Result({ state, mode, periodDays }: { state: AppState; mode: Mode; peri
 
   return (
     <>
-
-      <Card
+      <Section
         title={done ? "Your balance" : "Balance over time"}
         note={done ? "Your goal line and your balance today." : goalMode ? "Day by day, up to your goal." : `Day by day, over ${dayWord(periodDays)}.`}
         aside={<Chip tone="gold">{done ? "Goal complete" : goalMode ? `${formatCount(state.bucksGoal)} goal` : `+${formatCount(out.earned)} AB`}</Chip>}
-        icon={<TrendingUp />}
-        accent
-        className="tone-srb"
       >
-        {done ? <DoneChart state={state} /> : <Chart state={state} mode={mode} days={days} span={mode === "goal" ? planHours / 24 : days} adsPerDay={adsPerDay} />}
-      </Card>
+        <div className="rc-surface p-3 sm:p-5">
+          {done ? <DoneChart state={state} /> : <Chart state={state} mode={mode} days={days} span={mode === "goal" ? planHours / 24 : days} adsPerDay={adsPerDay} />}
+        </div>
+      </Section>
 
       {!done ? (
         <>
-          <section aria-label="Plan details" className="calc-card tone-srb overflow-hidden">
-            <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5 sm:px-6">
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-[9px] bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]">
-                  <Layers className="size-4" strokeWidth={1.8} />
-                </span>
-                <div className="min-w-0">
-                  <Label>Breakdown</Label>
-                  <h2 className="text-[14.5px] font-semibold tracking-[-0.02em] text-fg">Plan details</h2>
-                </div>
-              </div>
-              <Chip tone="gold">{goalMode ? `${formatCount(state.bucksGoal)} AB goal` : dayWord(periodDays)}</Chip>
-            </header>
-            <dl className="grid grid-cols-2 gap-px bg-[var(--c-line)] sm:grid-cols-3">
+          <Section
+            title="Plan details"
+            note="How your plan adds up."
+            aside={<Chip tone="gold">{goalMode ? `${formatCount(state.bucksGoal)} AB goal` : dayWord(periodDays)}</Chip>}
+          >
+            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[14px] bg-[var(--c-line)] shadow-[inset_0_0_0_1px_var(--c-line)] sm:grid-cols-3">
               {details.map((d) => (
                 <div key={d.label} className="min-w-0 bg-[var(--c-surface-solid)] px-4 py-4">
                   <dt className="font-mono text-[9px] uppercase tracking-[0.15em] text-subtle">{d.label}</dt>
@@ -662,9 +640,9 @@ function Result({ state, mode, periodDays }: { state: AppState; mode: Mode; peri
                 </div>
               ))}
             </dl>
-          </section>
+          </Section>
 
-          <p className="px-1 text-[11px] leading-relaxed text-subtle">
+          <p className="text-[11.5px] leading-relaxed text-subtle">
             {mode === "goal"
               ? "It counts the days to your goal, adding each day's login bonus and every ad you watch, minus what you already have."
               : "It totals what the login bonus and your ads pay over the days you pick, and your balance at the end."}
@@ -687,8 +665,7 @@ function PatienceCard({ state }: { state: AppState }) {
   const { pack, count, saved } = match;
   const detail = `${count > 1 ? `${formatCount(count)} × the ${formatCount(pack.bucks)} AB pack` : `The ${formatCount(pack.bucks)} AB pack`}, earned free in ${dayWord(Math.max(1, out.days))}`;
   return (
-    <section className="calc-card hero tone-srb animate-fade-in overflow-hidden p-5" aria-label={`Your patience just saved you ${packMoney(saved)}!`}>
-      <span aria-hidden className="absolute inset-x-0 top-0 z-10 h-[2px] bg-gradient-to-r from-[var(--c-gold)] via-[var(--c-gold-2)] to-transparent" />
+    <section className="rc-hero tone-srb animate-fade-in p-4 sm:p-6" aria-label={`Your patience just saved you ${packMoney(saved)}!`}>
       <div className="relative z-10 flex items-center gap-4 sm:gap-5">
         <div className="patience-pack" aria-hidden="true">
           <span className="text-[14px] font-semibold leading-none tracking-[-0.02em] text-muted tabular">{formatCount(pack.bucks)}</span>
@@ -720,7 +697,7 @@ function Pill({ active, onClick, children }: { active: boolean; onClick: () => v
       onClick={onClick}
       aria-pressed={active}
       className={cx(
-        "rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-all tabular active:scale-95",
+        "rounded-[6px] px-2.5 py-1.5 text-[11.5px] font-semibold transition-all tabular active:scale-95",
         active ? "bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_45%,transparent)]" : "text-muted shadow-[inset_0_0_0_1px_var(--c-line)] hover:text-fg",
       )}
     >
@@ -735,7 +712,7 @@ function ActionButton({ onClick, primary, title, sub, icon }: { onClick: () => v
       type="button"
       onClick={onClick}
       className={cx(
-        "flex min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-3 py-3 text-left transition-all duration-150 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none active:scale-[0.98]",
+        "flex min-w-0 flex-1 items-center gap-2.5 rounded-[12px] px-3 py-3 text-left transition-all duration-150 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none active:scale-[0.98]",
         primary
           ? "bg-gradient-to-b from-[var(--c-gold)] to-[var(--c-gold-2)] text-on-tone shadow-[0_10px_24px_-14px_var(--c-gold)] hover:brightness-[1.04]"
           : "bg-inset text-fg shadow-[inset_0_0_0_1px_var(--c-line)] hover:bg-elevated hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)]",
@@ -751,11 +728,11 @@ function ActionButton({ onClick, primary, title, sub, icon }: { onClick: () => v
 }
 
 /** A label and a control, with a hairline above every row but the first. */
-function Line({ label, sub, children }: { label: string; sub?: string; children: ReactNode }) {
+function Line({ label, sub, children }: { label: ReactNode; sub?: string; children: ReactNode }) {
   return (
-    <div className="flex min-h-[50px] items-center justify-between gap-3 border-t border-line py-2 first:border-t-0">
+    <div className="flex min-h-[52px] items-center justify-between gap-3 border-t border-line py-2 first:border-t-0">
       <div className="min-w-0">
-        <p className="text-[12.5px] font-medium leading-tight text-fg">{label}</p>
+        <p className="flex items-center gap-0.5 truncate text-[12.5px] font-medium leading-tight text-fg">{label}</p>
         {sub ? <p className="mt-0.5 truncate text-[10.5px] text-subtle tabular">{sub}</p> : null}
       </div>
       <div className="shrink-0">{children}</div>
@@ -784,32 +761,26 @@ function PlanPanel({ state, set, mode, periodDays, setPeriodDays }: { state: App
   };
 
   return (
-    <>
-      <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-5">
-        <div>
-          <Label>Control panel</Label>
-          <h2 className="mt-1.5 text-[15px] font-semibold tracking-[-0.02em] text-fg">Your plan</h2>
-        </div>
-        <span className="grid size-8 shrink-0 place-items-center rounded-[6px] bg-inset text-gold shadow-[inset_0_0_0_1px_var(--c-line)]">
-          <Coins className="size-4" strokeWidth={1.7} />
-        </span>
+    <div>
+      <div className="flex items-center justify-between gap-3 px-4 py-4 sm:px-5">
+        <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-fg">Your plan</h2>
+        <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-subtle">Live</span>
       </div>
 
-      <div className="divide-y divide-line border-t border-line">
-        <section className="px-5 py-5">
+      <div className="space-y-5 border-t border-line px-4 py-4 sm:px-5">
+        {/* Balance and the two quick actions. */}
+        <div>
+          <GroupTitle title="Balance" aside={`${formatCount(state.bucksOwned)} AB`} />
           <div className="flex items-end justify-between gap-3">
-            <div>
-              <Label>Your balance</Label>
-              <p key={state.bucksOwned} className="animate-num mt-1.5 flex items-baseline gap-2 text-[30px] font-semibold leading-none tracking-[-0.045em] text-fg tabular">
-                {formatCount(state.bucksOwned)}
-                <Coins className="size-3.5 text-gold" />
-              </p>
-            </div>
+            <p key={state.bucksOwned} className="animate-num flex items-baseline gap-2 text-[28px] font-semibold leading-none tracking-[-0.045em] text-fg tabular">
+              {formatCount(state.bucksOwned)}
+              <Coins className="size-3.5 text-gold" />
+            </p>
             <button
               type="button"
               onClick={undo}
               disabled={history.length === 0}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[6px] px-2.5 text-[11.5px] font-medium text-muted transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line)] disabled:pointer-events-none disabled:opacity-35"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[8px] px-2.5 text-[11.5px] font-medium text-muted transition-colors hover:bg-elevated hover:text-fg disabled:pointer-events-none disabled:opacity-35"
             >
               <Undo2 className="size-3.5" /> Undo
             </button>
@@ -829,14 +800,11 @@ function PlanPanel({ state, set, mode, periodDays, setPeriodDays }: { state: App
               sub={`Next daily · day ${nextDay}`}
             />
           </div>
-        </section>
-
-        {!state.explorerClub && explorerGain > 0 ? (
-          <section className="px-5 py-4">
+          {!state.explorerClub && explorerGain > 0 ? (
             <button
               type="button"
               onClick={() => set({ explorerClub: true })}
-              className="group flex w-full items-center gap-3 rounded-[10px] bg-[linear-gradient(135deg,color-mix(in_oklab,var(--c-gold)_14%,transparent),transparent_70%)] px-3 py-3 text-left shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_38%,transparent)] transition-all hover:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_70%,transparent),0_10px_24px_-18px_var(--c-gold)] focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
+              className="group mt-3 flex w-full items-center gap-3 rounded-[12px] bg-gold-soft px-3 py-3 text-left shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)] transition-shadow hover:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_60%,transparent),0_10px_24px_-18px_var(--c-gold)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
               <span className="grid size-8 shrink-0 place-items-center rounded-[8px] bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]">
                 <Gift className="size-4" />
@@ -847,10 +815,12 @@ function PlanPanel({ state, set, mode, periodDays, setPeriodDays }: { state: App
               </span>
               <Chip tone="gold">{mode === "goal" ? `${formatCount(explorerGain)} d sooner` : `+${formatCount(explorerGain)}`}</Chip>
             </button>
-          </section>
-        ) : null}
+          ) : null}
+        </div>
 
-        <PlanSection step="01" title="Account" note="Your daily login bonus rate.">
+        {/* Account type. */}
+        <div className="border-t border-line pt-5">
+          <GroupTitle title="Account" aside="Login bonus" />
           <Segmented
             label="Account type"
             size="sm"
@@ -861,18 +831,22 @@ function PlanPanel({ state, set, mode, periodDays, setPeriodDays }: { state: App
               { value: "explorer", label: `Explorer · ${LOGIN_BASE.explorer}/day` },
             ]}
           />
-        </PlanSection>
+        </div>
 
-        <PlanSection step="02" title={mode === "goal" ? "Goal" : "Look ahead"} note={mode === "goal" ? "The Atlas Bucks you want to reach." : "How many days to project."}>
-          <div className="flex items-center justify-between gap-3">
-            <Label>{mode === "goal" ? "Target" : "Days"}</Label>
-            {mode === "goal" ? (
-              <Stepper label="Atlas Bucks goal" value={state.bucksGoal} onChange={(bucksGoal) => set({ bucksGoal })} min={1} max={MAX_BUCKS_GOAL} step={BUCKS_PER_AD} />
-            ) : (
-              <Stepper label="Days to look ahead" value={periodDays} onChange={setPeriodDays} min={1} max={MAX_PERIOD} suffix="d" />
-            )}
+        {/* Goal or look-ahead period, with quick picks. */}
+        <div className="border-t border-line pt-5">
+          <GroupTitle title={mode === "goal" ? "Goal" : "Look ahead"} aside={mode === "goal" ? `${formatCount(state.bucksGoal)} AB` : dayWord(periodDays)} />
+          <div className="flex min-h-[48px] items-center justify-between gap-3 border-t border-line py-2 first:border-t-0">
+            <p className="text-[12.5px] font-medium text-fg">{mode === "goal" ? "Target" : "Days"}</p>
+            <div className={STEP_WIDTH}>
+              {mode === "goal" ? (
+                <Stepper label="Atlas Bucks goal" value={state.bucksGoal} onChange={(bucksGoal) => set({ bucksGoal })} min={1} max={MAX_BUCKS_GOAL} step={BUCKS_PER_AD} compact />
+              ) : (
+                <Stepper label="Days to look ahead" value={periodDays} onChange={setPeriodDays} min={1} max={MAX_PERIOD} suffix="d" compact />
+              )}
+            </div>
           </div>
-          <div className="mt-3 flex flex-wrap gap-1.5">
+          <div className="mt-2 flex flex-wrap gap-1.5">
             {mode === "goal"
               ? GOAL_PRESETS.map((p) => (
                   <Pill key={p} active={state.bucksGoal === p} onClick={() => set({ bucksGoal: p })}>
@@ -885,24 +859,39 @@ function PlanPanel({ state, set, mode, periodDays, setPeriodDays }: { state: App
                   </Pill>
                 ))}
           </div>
-        </PlanSection>
+        </div>
 
-        <PlanSection step="03" title="Ad time and login" note="How much time you put in each day.">
+        {/* Ad time and login day. */}
+        <div className="border-t border-line pt-5">
+          <GroupTitle title="Ad time and login" aside={`${formatCount(ads.adsPerDay)} ads/day`} />
           <div>
             <Line label="Balance" sub="Fix it if it drifts">
-              <Stepper label="Atlas Bucks you have now" value={state.bucksOwned} onChange={(bucksOwned) => set({ bucksOwned })} min={0} max={MAX_BUCKS_GOAL} step={BUCKS_PER_AD} />
+              <div className={STEP_WIDTH}>
+                <Stepper label="Atlas Bucks you have now" value={state.bucksOwned} onChange={(bucksOwned) => set({ bucksOwned })} min={0} max={MAX_BUCKS_GOAL} step={BUCKS_PER_AD} compact />
+              </div>
             </Line>
             <Line label="Ad time" sub={`${formatCount(ads.adsPerDay)} ads a day · 1 per ${AD_INTERVAL_MINUTES} min`}>
-              <Stepper label="Hours a day you watch the Atlas Bucks ad" value={state.bucksHoursPerDay} onChange={(bucksHoursPerDay) => set({ bucksHoursPerDay })} min={0} max={24} decimals={1} suffix="h" />
+              <div className={STEP_WIDTH}>
+                <Stepper label="Hours a day you watch the Atlas Bucks ad" value={state.bucksHoursPerDay} onChange={(bucksHoursPerDay) => set({ bucksHoursPerDay })} min={0} max={24} decimals={1} suffix="h" compact />
+              </div>
             </Line>
-            <Line label="Login day" sub={`Day ${state.loginDay} of ${LOGIN_CYCLE_DAYS} · collected today`}>
-              <Stepper label="Login bonus day (1 to 90)" value={state.loginDay} onChange={(loginDay) => set({ loginDay })} min={1} max={LOGIN_CYCLE_DAYS} suffix={`/ ${LOGIN_CYCLE_DAYS}`} />
+            <Line
+              label={
+                <>
+                  Login day
+                  <InfoTip text={`The daily login bonus grows over a ${LOGIN_CYCLE_DAYS}-day cycle with bigger bonuses on milestone days, then starts again at day 1. Set this to the day you logged in today. Next login: day ${nextDay}, +${formatCount(daily)} AB.`} />
+                </>
+              }
+              sub={`Day ${state.loginDay} of ${LOGIN_CYCLE_DAYS} · collected today`}
+            >
+              <div className={STEP_WIDTH}>
+                <Stepper label="Login bonus day (1 to 90)" value={state.loginDay} onChange={(loginDay) => set({ loginDay })} min={1} max={LOGIN_CYCLE_DAYS} suffix={`/ ${LOGIN_CYCLE_DAYS}`} compact />
+              </div>
             </Line>
           </div>
-        </PlanSection>
-
+        </div>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -922,24 +911,24 @@ function Saving({ state, mode, periodDays }: { state: AppState; mode: Mode; peri
     { label: "December", rate: BUCKS_RATE.december, note: "After the last Thursday in December" },
   ];
   return (
-    <Card title="Your saving" note="Every Atlas Buck you collect is a dollar you do not have to convert." aside={<Label>{formatCount(amount)} AB</Label>}>
-      <div className="divide-y divide-line">
+    <Section title="Your saving" note="Every Atlas Buck you collect is a dollar you do not have to convert." aside={<Label>{formatCount(amount)} AB</Label>}>
+      <div className="rounded-[14px] bg-surface-solid px-4 shadow-[inset_0_0_0_1px_var(--c-line)]">
         {rows.map((r) => (
-          <div key={r.label} className="flex items-center justify-between gap-3 py-2.5 first:pt-0">
+          <div key={r.label} className="flex items-center justify-between gap-3 border-t border-line py-3 first:border-t-0">
             <div className="min-w-0">
               <p className="text-[12.5px] font-medium leading-tight text-fg">
                 {r.label} · $1 = {r.rate} AB
               </p>
               <p className="mt-0.5 truncate text-[10.5px] text-subtle">{r.note}</p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               {r.rate === current ? <Chip tone="accent">Now</Chip> : null}
               <p className="text-[13px] font-semibold text-fg tabular">{formatUsdNumber(bucksValue(amount, r.rate))}</p>
             </div>
           </div>
         ))}
       </div>
-    </Card>
+    </Section>
   );
 }
 
@@ -954,10 +943,10 @@ function Levers({ state, mode, periodDays }: { state: AppState; mode: Mode; peri
   const hidden = mode === "goal" && base.needed === 0;
   if (hidden || rows.length === 0) return null;
   return (
-    <Card title="What would get you there sooner" note="Small changes to your daily habit." aside={<Chip tone="gold">Speed it up</Chip>} icon={<Rocket />} accent className="tone-srb">
+    <Section title="What would get you there sooner" note="Small changes to your daily habit." aside={<Chip tone="gold">Speed it up</Chip>}>
       <div className="grid gap-3 sm:grid-cols-2">
         {rows.map((o) => (
-          <div key={o.title} className="rounded-[10px] bg-inset p-4 shadow-[inset_0_0_0_1px_var(--c-line)]">
+          <div key={o.title} className="rounded-[14px] bg-surface-solid p-4 shadow-[inset_0_0_0_1px_var(--c-line)]">
             <div className="flex items-center justify-between gap-2">
               <span className="grid size-8 place-items-center rounded-[8px] bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]">{o.icon}</span>
               <Chip tone="gold">{mode === "goal" ? `${formatCount(o.gain)} ${o.gain === 1 ? "day" : "days"} sooner` : `+${formatCount(o.gain)}`}</Chip>
@@ -967,7 +956,7 @@ function Levers({ state, mode, periodDays }: { state: AppState; mode: Mode; peri
           </div>
         ))}
       </div>
-    </Card>
+    </Section>
   );
 }
 
@@ -984,17 +973,14 @@ function LoginCycle({ state }: { state: AppState }) {
     if (m) next = { day: d, bucks: explorer ? m.explorer : m.free, inDays: k };
   }
   return (
-    <Card
+    <Section
       title={`Day ${day} of ${LOGIN_CYCLE_DAYS}`}
       note="Login bonus · collected today"
-      icon={<Gift />}
-      accent
-      className="tone-srb"
       aside={
         next ? (
           <div className="text-right">
             <Label>Next big day</Label>
-            <p className="mt-1 text-[12.5px] font-semibold text-gold tabular">
+            <p className="mt-1 text-[12px] font-semibold text-gold tabular">
               Day {next.day} · +{formatCount(next.bucks)}
             </p>
             <p className="text-[10px] text-subtle">
@@ -1004,49 +990,51 @@ function LoginCycle({ state }: { state: AppState }) {
         ) : undefined
       }
     >
-      <div className="relative h-5">
-        <div className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-[2px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)]" />
-        <div className="absolute left-0 top-1/2 h-[3px] -translate-y-1/2 rounded-[2px] bg-gold" style={{ width: pct(day) }} />
-        {LOGIN_MILESTONES.map((m) => {
-          const reached = m.day <= day;
-          const isNext = next?.day === m.day;
-          return (
-            <span
-              key={m.day}
-              className={cx(
-                "absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[2px] border",
-                reached ? "border-gold bg-gold" : isNext ? "border-gold bg-surface-solid shadow-[0_0_0_3px_var(--c-gold-soft)]" : "border-line-strong bg-surface-solid",
-              )}
-              style={{ left: pct(m.day) }}
-            />
-          );
-        })}
-        <span className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-[3px] border-2 border-surface-solid bg-accent" style={{ left: pct(day) }} />
-      </div>
+      <div className="rc-surface p-4 sm:p-5">
+        <div className="relative h-5">
+          <div className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-[2px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)]" />
+          <div className="absolute left-0 top-1/2 h-[3px] -translate-y-1/2 rounded-[2px] bg-gold" style={{ width: pct(day) }} />
+          {LOGIN_MILESTONES.map((m) => {
+            const reached = m.day <= day;
+            const isNext = next?.day === m.day;
+            return (
+              <span
+                key={m.day}
+                className={cx(
+                  "absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[2px] border",
+                  reached ? "border-gold bg-gold" : isNext ? "border-gold bg-surface-solid shadow-[0_0_0_3px_var(--c-gold-soft)]" : "border-line-strong bg-surface-solid",
+                )}
+                style={{ left: pct(m.day) }}
+              />
+            );
+          })}
+          <span className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-[3px] border-2 border-surface-solid bg-accent" style={{ left: pct(day) }} />
+        </div>
 
-      <div className="mt-5 grid grid-cols-5 gap-1.5">
-        {LOGIN_MILESTONES.map((m) => {
-          const reached = m.day <= day;
-          const isNext = next?.day === m.day;
-          return (
-            <div
-              key={m.day}
-              className={cx(
-                "rounded-[6px] px-1.5 py-2 text-center shadow-[inset_0_0_0_1px_var(--c-line)]",
-                isNext ? "bg-gold-soft shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_40%,transparent)]" : "bg-inset",
-                reached && "opacity-50",
-              )}
-            >
-              <Label>Day {m.day}</Label>
-              <p className={cx("mt-1 text-[13px] font-semibold tracking-[-0.02em] tabular", isNext ? "text-gold" : "text-fg")}>{formatCount(explorer ? m.explorer : m.free)}</p>
-            </div>
-          );
-        })}
+        <div className="mt-5 grid grid-cols-5 gap-1.5">
+          {LOGIN_MILESTONES.map((m) => {
+            const reached = m.day <= day;
+            const isNext = next?.day === m.day;
+            return (
+              <div
+                key={m.day}
+                className={cx(
+                  "rounded-[8px] px-1.5 py-2 text-center shadow-[inset_0_0_0_1px_var(--c-line)]",
+                  isNext ? "bg-gold-soft shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_40%,transparent)]" : "bg-inset",
+                  reached && "opacity-50",
+                )}
+              >
+                <Label>Day {m.day}</Label>
+                <p className={cx("mt-1 text-[13px] font-semibold tracking-[-0.02em] tabular", isNext ? "text-gold" : "text-fg")}>{formatCount(explorer ? m.explorer : m.free)}</p>
+              </div>
+            );
+          })}
+        </div>
+        <p className="mt-3 text-[10.5px] text-subtle">
+          Every other day pays {formatCount(LOGIN_BASE[explorer ? "explorer" : "free"])} AB. After day {LOGIN_CYCLE_DAYS} the cycle starts over.
+        </p>
       </div>
-      <p className="mt-3 text-[10.5px] text-subtle">
-        Every other day pays {formatCount(LOGIN_BASE[explorer ? "explorer" : "free"])} AB. After day {LOGIN_CYCLE_DAYS} the cycle starts over.
-      </p>
-    </Card>
+    </Section>
   );
 }
 
@@ -1061,7 +1049,6 @@ export function BucksPage({ state, set, dark, onToggleTheme }: { state: AppState
     setView(next);
     window.scrollTo({ top: 0 });
   };
-  const ads = bucksFor(state.bucksHoursPerDay, MONTH_DAYS);
   // The live answer for the floating bar, so it stays in view while the plan is edited.
   const result = outcome(state, mode, periodDays);
   const goalDone = mode === "goal" && result.needed === 0;
@@ -1075,106 +1062,115 @@ export function BucksPage({ state, set, dark, onToggleTheme }: { state: AppState
   }, []);
   return (
     <AppShell page="bucks" dark={dark} onToggleTheme={onToggleTheme}>
-      <main className="w-full pb-24 lg:pb-10">
+      <main className="w-full pb-16 lg:pb-12">
         <div className="calc-shell calc-shell-full tone-srb">
-
-          <div className="mx-auto w-full max-w-[1320px]">
-          {/* Top bar: the page name, a live summary of the plan and the mode switch. Phones keep it compact. */}
-          <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:gap-4 sm:px-6">
-            <div className="flex min-w-0 items-center gap-3.5">
-              <span className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]">
-                <Coins className="size-[18px]" strokeWidth={1.8} />
-              </span>
-              <div className="min-w-0">
-                <Label>Atlas Bucks calculator</Label>
-                <h1 className="mt-1 truncate text-[22px] font-semibold leading-none tracking-[-0.035em] text-fg sm:text-[26px]">Atlas Bucks planner</h1>
-              </div>
-            </div>
-            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
-              <span className="hidden h-9 items-center gap-1.5 rounded-[6px] bg-inset px-3 text-[12px] text-muted shadow-[inset_0_0_0_1px_var(--c-line)] tabular sm:inline-flex">
-                <span className="font-semibold text-fg">{formatCount(state.bucksOwned)}</span> AB
-              </span>
-              <span className="hidden h-9 items-center gap-1.5 rounded-[6px] bg-inset px-3 text-[12px] text-muted shadow-[inset_0_0_0_1px_var(--c-line)] tabular md:inline-flex">
-                Account <span className="font-semibold text-fg">{state.explorerClub ? "Explorer" : "Free"}</span>
-              </span>
-              <span className="hidden h-9 items-center gap-1.5 rounded-[6px] bg-inset px-3 text-[12px] text-muted shadow-[inset_0_0_0_1px_var(--c-line)] tabular xl:inline-flex">
-                Ads <span className="font-semibold text-fg">{formatCount(ads.adsPerDay)}/day</span>
-              </span>
-              <Segmented
-                label="What to work out"
-                size="sm"
-                value={mode}
-                onChange={setMode}
-                className="min-w-0 flex-1 sm:w-[260px] sm:flex-none"
-                options={[
-                  { value: "goal", label: "Reach a goal" },
-                  { value: "period", label: "Earn over time" },
-                ]}
-              />
-              <ThemeButton dark={dark} onToggleTheme={onToggleTheme} className="lg:hidden" />
-            </div>
-          </header>
-
-          </div>
-
-          {/* Phones: switch between the three screens. Sticks under the top of the screen. */}
-          <nav aria-label="Atlas Bucks screens" className="sticky top-[env(safe-area-inset-top)] z-10 border-t border-line bg-[color-mix(in_oklab,var(--c-canvas)_88%,transparent)] px-4 py-2 backdrop-blur-md lg:hidden">
-            <div role="tablist" className="grid grid-cols-3 gap-1 rounded-[8px] bg-inset p-1 shadow-[inset_0_0_0_1px_var(--c-line)]">
-              {([
-                { id: "result", label: "Result", icon: <Coins className="size-3.5" strokeWidth={1.9} /> },
-                { id: "plan", label: "My plan", icon: <SlidersHorizontal className="size-3.5" strokeWidth={1.9} /> },
-                { id: "details", label: "Details", icon: <Layers className="size-3.5" strokeWidth={1.9} /> },
-              ] as const).map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  id={`bucks-tab-${t.id}`}
-                  aria-controls={`bucks-panel-${t.id}`}
-                  aria-selected={view === t.id}
-                  onClick={() => pick(t.id)}
-                  className={cx(
-                    "inline-flex h-10 items-center justify-center gap-1.5 rounded-[6px] text-[12.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
-                    view === t.id ? "bg-fg text-[var(--c-canvas)]" : "text-muted hover:text-fg",
-                  )}
-                >
-                  {t.icon} {t.label}
-                </button>
-              ))}
-            </div>
-          </nav>
-
-          <div className="calc-body border-t border-line">
-            <div className="mx-auto grid w-full max-w-[1320px] grid-cols-1 gap-4 p-4 sm:p-5 lg:grid-cols-[332px_minmax(0,1fr)] lg:items-start lg:gap-5">
-              {/* The Result screen: the banner and the chart. Both share one tab panel; the wrapper has no box of its
-                  own, so the banner can span the page on desktop. */}
-              <div id="bucks-panel-result" role="tabpanel" aria-labelledby="bucks-tab-result" className="contents">
-                <div className={cx("lg:col-span-2 lg:row-start-1", view !== "result" && "max-lg:hidden")}>
-                  <ResultHero state={state} mode={mode} periodDays={periodDays} />
+          <div className="calc-body">
+            <div className="mx-auto w-full max-w-[1280px] px-4 pb-4 pt-4 sm:px-6 sm:pb-6 sm:pt-6 lg:px-8">
+              <header className="flex flex-wrap items-end justify-between gap-4">
+                <div className="min-w-0">
+                  <Label>Atlas Earth</Label>
+                  <h1 className="mt-1.5 truncate text-[22px] font-semibold leading-none tracking-[-0.04em] text-fg sm:text-[32px]">Atlas Bucks</h1>
+                  <p className="mt-2 hidden text-[12.5px] text-muted sm:block">Plan your balance, your goal and your daily ads.</p>
                 </div>
-                <div className={cx("min-w-0 space-y-4 lg:col-start-2 lg:row-start-2", view !== "result" && "max-lg:hidden")}>
+                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
+                  <p className="hidden items-center gap-2.5 font-mono text-[10.5px] uppercase tracking-[0.12em] text-subtle tabular xl:flex">
+                    <span>
+                      <span className="font-semibold text-fg">{formatCount(state.bucksOwned)}</span> AB
+                    </span>
+                    <span aria-hidden className="size-1 rounded-full bg-line-strong" />
+                    <span>
+                      Account <span className="font-semibold text-fg">{state.explorerClub ? "Explorer" : "Free"}</span>
+                    </span>
+                  </p>
+                  <Segmented
+                    label="What to work out"
+                    size="sm"
+                    value={mode}
+                    onChange={setMode}
+                    className="min-w-0 flex-1 sm:w-[260px] sm:flex-none"
+                    options={[
+                      { value: "goal", label: "Reach a goal" },
+                      { value: "period", label: "Earn over time" },
+                    ]}
+                  />
+                  <ThemeButton dark={dark} onToggleTheme={onToggleTheme} className="lg:hidden" />
+                </div>
+              </header>
+            </div>
+
+            {/* Phones: three screens, like app tabs. Sticks to the top when you scroll. */}
+            <nav aria-label="Atlas Bucks screens" className="sticky top-[env(safe-area-inset-top)] z-30 border-y border-line bg-[color-mix(in_oklab,var(--c-canvas)_88%,transparent)] backdrop-blur-md lg:hidden">
+              <div className="mx-auto w-full max-w-[1280px] px-4 py-2.5 sm:px-6">
+                <div role="tablist" aria-label="Atlas Bucks screens" className="grid grid-cols-3 gap-1 rounded-[12px] bg-inset p-1 shadow-[inset_0_0_0_1px_var(--c-line)]">
+                  {([
+                    { id: "result", label: "Result", icon: <Coins className="size-3.5" strokeWidth={1.9} /> },
+                    { id: "plan", label: "Plan", icon: <SlidersHorizontal className="size-3.5" strokeWidth={1.9} /> },
+                    { id: "details", label: "Details", icon: <Layers className="size-3.5" strokeWidth={1.9} /> },
+                  ] as const).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="tab"
+                      id={`bucks-tab-${t.id}`}
+                      aria-controls={`bucks-panel-${t.id}`}
+                      aria-selected={view === t.id}
+                      onClick={() => pick(t.id)}
+                      className={cx(
+                        "inline-flex h-10 items-center justify-center gap-1.5 rounded-[9px] text-[12.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+                        view === t.id ? "bg-surface-solid text-fg shadow-[0_1px_3px_rgba(0,0,0,0.2),inset_0_0_0_1px_var(--c-line-strong)]" : "text-muted hover:text-fg",
+                      )}
+                    >
+                      {t.icon} {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </nav>
+
+            <div className="mx-auto w-full max-w-[1280px] px-4 pb-8 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pb-12">
+              <div className="grid grid-cols-1 gap-x-7 gap-y-8 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start xl:gap-x-9">
+                {/* Result screen on phones, top of the right column on wide screens. */}
+                <div
+                  id="bucks-panel-result"
+                  role="tabpanel"
+                  aria-labelledby="bucks-tab-result"
+                  className={cx("order-1 min-w-0 space-y-8 lg:col-start-2 lg:row-start-1 lg:space-y-9", view !== "result" && "max-lg:hidden")}
+                >
+                  <ResultHero state={state} mode={mode} periodDays={periodDays} />
                   <Result state={state} mode={mode} periodDays={periodDays} />
                   {mode === "goal" ? <PatienceCard state={state} /> : null}
                 </div>
-              </div>
 
-              {/* The Details screen: ways to speed up and the login cycle. */}
-              <div id="bucks-panel-details" role="tabpanel" aria-labelledby="bucks-tab-details" className={cx("min-w-0 space-y-4 lg:col-start-2 lg:row-start-3", view !== "details" && "max-lg:hidden")}>
-                {SHOW_SAVING ? <Saving state={state} mode={mode} periodDays={periodDays} /> : null}
-                <Levers state={state} mode={mode} periodDays={periodDays} />
-                <LoginCycle state={state} />
-              </div>
+                {/* Plan screen on phones, sticky plan panel on wide screens. */}
+                <aside
+                  id="bucks-panel-plan"
+                  role="tabpanel"
+                  aria-labelledby="bucks-tab-plan"
+                  className={cx("order-2 min-w-0 lg:sticky lg:top-0 lg:col-start-1 lg:row-start-1 lg:max-h-screen lg:self-start lg:overflow-y-auto", view !== "plan" && "max-lg:hidden")}
+                >
+                  <div className="rc-surface overflow-hidden max-sm:-mx-4 max-sm:rounded-none max-sm:border-y max-sm:border-line max-sm:shadow-none">
+                    <PlanPanel state={state} set={set} mode={mode} periodDays={periodDays} setPeriodDays={setPeriodDays} />
+                  </div>
+                </aside>
 
-              {/* The control sidebar: all plan inputs in one column. */}
-              <aside id="bucks-panel-plan" role="tabpanel" aria-labelledby="bucks-tab-plan" className={cx("dl-scroll border-t border-line lg:sticky lg:top-0 lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:max-h-screen lg:self-start lg:overflow-y-auto lg:border-t-0 lg:border-r lg:bg-[color-mix(in_oklab,var(--c-canvas)_45%,var(--c-surface-solid))]", view !== "plan" && "max-lg:hidden")}>
-                <PlanPanel state={state} set={set} mode={mode} periodDays={periodDays} setPeriodDays={setPeriodDays} />
-              </aside>
+                {/* Details screen on phones, lower half of the right column on wide screens. */}
+                <div
+                  id="bucks-panel-details"
+                  role="tabpanel"
+                  aria-labelledby="bucks-tab-details"
+                  className={cx("order-3 min-w-0 space-y-8 lg:col-start-2 lg:row-start-2 lg:space-y-9", view !== "details" && "max-lg:hidden")}
+                >
+                  {SHOW_SAVING ? <Saving state={state} mode={mode} periodDays={periodDays} /> : null}
+                  <Levers state={state} mode={mode} periodDays={periodDays} />
+                  <LoginCycle state={state} />
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </main>
 
-      {/* Phones: the live result floats above the tab bar on every screen except Result. Tap it to go back. */}
+      {/* Phones: the live result floats above the tab bar on the Plan and Details screens. Tap it to go back to Result. */}
       <button
         type="button"
         onClick={() => pick("result")}
@@ -1182,15 +1178,16 @@ export function BucksPage({ state, set, dark, onToggleTheme }: { state: AppState
         aria-hidden={barHidden}
         tabIndex={barHidden ? -1 : 0}
         className={cx(
-          "calc-shell tone-srb fixed inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 rounded-[12px] py-2 pl-4 pr-2 text-left transition-all duration-300 lg:hidden",
+          "rc-surface fixed inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 py-2.5 pl-4 pr-2.5 text-left shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)] transition-all duration-300 lg:hidden",
+          "tone-srb",
           barHidden ? "pointer-events-none translate-y-[140%] opacity-0" : "translate-y-0 opacity-100",
         )}
       >
         <span className="min-w-0">
-          <span className="block font-mono text-[9.5px] uppercase tracking-[0.14em] text-subtle">{barLabel}</span>
+          <span className="block font-mono text-[9px] uppercase tracking-[0.14em] text-subtle">{barLabel}</span>
           <span className="mt-0.5 block truncate text-[16px] font-semibold tracking-[-0.02em] tone-text tabular">{barValue}</span>
         </span>
-        <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[8px] bg-gradient-to-br from-[var(--tone)] to-[var(--tone-2)] px-3 text-[12px] font-semibold text-on-tone">
+        <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-br from-[var(--tone)] to-[var(--tone-2)] px-3.5 text-[12px] font-semibold text-on-tone">
           Result <ArrowRight className="size-4" strokeWidth={2.4} />
         </span>
       </button>

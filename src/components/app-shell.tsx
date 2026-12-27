@@ -25,11 +25,11 @@ const activeTone = (item: Item) =>
     ? "bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_32%,transparent)]"
     : "bg-accent-soft text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_32%,transparent)]";
 
-/** The bottom tab bar's active pill: a solid colour with a dark or light icon, like a pressed app tab. */
+/** The bottom tab bar's active tile: a soft tone square with a thin tone ring, matching the side navigation. */
 const navActive = (item: Item) =>
   item.gold
-    ? "bg-gradient-to-b from-[var(--c-gold)] to-[var(--c-gold-2)] text-on-tone shadow-[0_8px_18px_-8px_var(--c-gold)] [&>svg]:stroke-[2.3]"
-    : "bg-gradient-to-b from-[var(--c-accent)] to-[var(--c-accent-2)] text-on-tone shadow-[0_8px_18px_-8px_var(--c-accent)] [&>svg]:stroke-[2.3]";
+    ? "bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_32%,transparent)] [&>svg]:stroke-[2.1]"
+    : "bg-accent-soft text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_32%,transparent)] [&>svg]:stroke-[2.1]";
 
 /** The light / dark switch. The side navigation shows it on desktop; each page puts it in its header on phones. */
 export function ThemeButton({ dark, onToggleTheme, className }: { dark: boolean; onToggleTheme: () => void; className?: string }) {
@@ -97,19 +97,27 @@ export function AppShell({ page, dark, onToggleTheme, full = false, children }: 
       <div
         className={cx(
           full
-            ? "relative h-[calc(100dvh-env(safe-area-inset-top)-72px-env(safe-area-inset-bottom))] overflow-hidden lg:h-dvh lg:pl-[72px] xl:pl-[236px]"
-            : "min-h-screen pb-[calc(76px+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] lg:pb-0 lg:pt-0 lg:pl-[72px] xl:pl-[236px]",
+            ? "relative h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-hidden lg:h-dvh lg:pl-[72px] xl:pl-[236px]"
+            : "min-h-screen pb-[calc(90px+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] lg:pb-0 lg:pt-0 lg:pl-[72px] xl:pl-[236px]",
         )}
       >
         {children}
       </div>
 
-      {/* Phones: the bottom tab bar, shaped like an Android navigation bar. */}
+      {/* Phones: a floating bottom dock with five tabs. Sits above the safe area and matches the page surfaces. */}
       <nav
         aria-label="Pages"
-        className="app-chrome fixed inset-x-0 bottom-0 z-50 border-t border-line bg-[color-mix(in_oklab,var(--c-canvas)_92%,transparent)] pb-[env(safe-area-inset-bottom)] shadow-[0_-14px_34px_-18px_rgba(0,0,0,0.5)] backdrop-blur-xl lg:hidden"
+        className="app-chrome fixed inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom))] z-50 mx-auto max-w-[440px] lg:hidden"
       >
-        <ul className="mx-auto grid h-[72px] max-w-[560px] grid-cols-5 px-1.5">
+        <ul
+          className={cx(
+            "grid h-[64px] grid-cols-5 gap-1 rounded-[22px] border px-2 shadow-[0_18px_40px_-16px_rgba(0,0,0,0.6),inset_0_1px_0_var(--c-edge-top)] backdrop-blur-xl",
+            // Over the map the dock needs a firmer surface to read against the tiles.
+            page === "map"
+              ? "border-line-strong bg-[color-mix(in_oklab,var(--c-surface-solid)_92%,transparent)]"
+              : "border-line bg-[color-mix(in_oklab,var(--c-surface-solid)_82%,transparent)]",
+          )}
+        >
           {[HOME, ...ITEMS].filter((item) => item.tab).map((item) => {
             const active = item.page === page;
             return (
@@ -117,11 +125,12 @@ export function AppShell({ page, dark, onToggleTheme, full = false, children }: 
                 <a
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className="group flex h-full select-none flex-col items-center justify-center gap-1.5 rounded-[12px] outline-none transition-transform duration-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 active:scale-[0.94]"
+                  className="group flex h-full select-none flex-col items-center justify-center gap-[5px] outline-none transition-transform duration-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 active:scale-[0.94]"
                 >
                   <span
                     className={cx(
-                      "grid h-8 w-14 place-items-center rounded-full transition-colors duration-200",
+                      "grid h-[30px] w-[46px] place-items-center transition-colors duration-200 [&>svg]:size-[19px]",
+                      "rounded-[10px]",
                       active ? navActive(item) : "text-subtle group-hover:text-muted group-active:bg-elevated",
                     )}
                   >
@@ -129,7 +138,7 @@ export function AppShell({ page, dark, onToggleTheme, full = false, children }: 
                   </span>
                   <span
                     className={cx(
-                      "text-[11px] leading-none tracking-[-0.01em] transition-colors duration-200",
+                      "text-[10.5px] leading-none tracking-[-0.005em] transition-colors duration-200",
                       active ? cx("font-semibold", item.gold ? "text-gold" : "text-accent") : "font-medium text-subtle group-hover:text-muted",
                     )}
                   >

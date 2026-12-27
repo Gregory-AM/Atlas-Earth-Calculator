@@ -290,6 +290,14 @@ body.bucks-page {
     transition: background 0.5s ease;
   }
 
+  /* Tone-aware utilities: follow the card's tone (green normally, gold during SRB). */
+  .text-tone {
+    color: var(--tone);
+  }
+  .bg-tone-soft {
+    background: var(--tone-soft);
+  }
+
   .tone-text {
     background: linear-gradient(100deg, var(--tone), var(--tone-2));
     -webkit-background-clip: text;
@@ -356,6 +364,32 @@ body.bucks-page {
       radial-gradient(90% 120% at 100% 0%, var(--tone-glow), transparent 60%),
       linear-gradient(170deg, color-mix(in oklab, var(--tone) 5%, var(--c-surface-solid)), var(--c-surface-solid) 55%);
     transition: background 0.5s ease;
+  }
+  /* Rent calculator redesign: a soft framed surface and a tone-tinted statement panel. */
+  .rc-surface {
+    border-radius: 16px;
+    background: var(--c-surface-solid);
+    box-shadow: inset 0 0 0 1px var(--c-line);
+  }
+  .rc-hero {
+    position: relative;
+    overflow: clip;
+    border-radius: 18px;
+    background:
+      radial-gradient(110% 130% at 100% 0%, var(--tone-glow), transparent 58%),
+      linear-gradient(168deg, color-mix(in oklab, var(--tone) 9%, var(--c-surface-solid)), var(--c-surface-solid) 62%);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tone) 24%, var(--c-line));
+    transition: background 0.5s ease, box-shadow 0.5s ease;
+  }
+  .rc-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: repeating-radial-gradient(circle at 100% 0%, transparent 0 42px, color-mix(in oklab, var(--tone) 14%, transparent) 42px 43px);
+    mask-image: radial-gradient(circle 340px at 100% 0%, black 10%, transparent 100%);
+    opacity: 0.5;
   }
   .calc-cell {
     transition: background 0.18s ease;
@@ -654,10 +688,10 @@ body.bucks-page {
   background-color: transparent;
 }
 
-/* On phones the layer dock covers the bottom edge: keep the map's credit above it. */
+/* On phones the layer dock and the tab dock cover the bottom edge: keep the map's credit above them. */
 @media (max-width: 639px) {
   .map-app .maplibregl-ctrl-bottom-right {
-    bottom: 7rem;
+    bottom: calc(190px + env(safe-area-inset-bottom));
   }
 }
 :root:not([data-theme="light"]) .map-app .maplibregl-ctrl-attrib-button {

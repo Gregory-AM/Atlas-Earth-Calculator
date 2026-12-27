@@ -675,13 +675,13 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
 
       {/* Right: the leaderboard (a sheet over the map on phones). */}
       {lbOpen ? (
-        <aside aria-label="Leaderboard" className="map-glass absolute inset-x-3 bottom-[7.5rem] z-20 flex h-[46%] flex-col overflow-hidden animate-fade-in sm:bottom-[4.25rem] lg:inset-x-auto lg:bottom-[3.25rem] lg:right-3 lg:top-[4.75rem] lg:h-auto lg:w-[340px]">
+        <aside aria-label="Leaderboard" className="map-glass absolute inset-x-3 bottom-[calc(190px+env(safe-area-inset-bottom))] z-20 flex h-[46%] flex-col overflow-hidden animate-fade-in sm:bottom-[calc(140px+env(safe-area-inset-bottom))] lg:inset-x-auto lg:bottom-[3.25rem] lg:right-3 lg:top-[4.75rem] lg:h-auto lg:w-[340px]">
           <MapLeaderboard onClose={() => setLbOpen(false)} mapCentre={() => mapRef.current?.getCenter() ?? null} />
         </aside>
       ) : null}
 
       {/* Left: zoom and locate. */}
-      <div className="map-glass absolute bottom-[7.5rem] left-3 z-10 flex flex-col overflow-hidden sm:bottom-[4.25rem]">
+      <div className="map-glass absolute bottom-[calc(190px+env(safe-area-inset-bottom))] left-3 z-10 flex flex-col overflow-hidden sm:bottom-[calc(140px+env(safe-area-inset-bottom))] lg:bottom-[4.25rem]">
         <button type="button" onClick={() => zoomBy(1)} aria-label="Zoom in" className={cx(roundButton, "hidden sm:grid")}>
           <Plus className="size-4" />
         </button>
@@ -695,7 +695,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
 
       {/* The parcel that was clicked. */}
       {picked ? (
-        <section aria-label="Parcel details" className="map-glass absolute bottom-[7.5rem] left-[3.75rem] right-3 z-20 animate-fade-in overflow-hidden sm:bottom-[4.25rem] sm:right-auto sm:w-[306px]">
+        <section aria-label="Parcel details" className="map-glass absolute bottom-[calc(190px+env(safe-area-inset-bottom))] left-[3.75rem] right-3 z-20 animate-fade-in overflow-hidden sm:bottom-[calc(140px+env(safe-area-inset-bottom))] sm:right-auto sm:w-[306px] lg:bottom-[4.25rem]">
           <div className="flex items-start justify-between gap-3 px-3.5 pb-3 pt-3.5">
             <div className="min-w-0">
               <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-subtle">Parcel</p>
@@ -780,7 +780,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
       ) : null}
 
       {/* Bottom: what is drawn on the map. */}
-      <div className="map-glass absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-center gap-1 p-1 sm:right-auto sm:max-w-[calc(100%-1.5rem)] sm:flex-nowrap sm:overflow-x-auto">
+      <div className="map-glass absolute bottom-[calc(84px+env(safe-area-inset-bottom))] left-3 right-3 z-10 flex flex-wrap items-center gap-1 p-1 sm:right-auto sm:max-w-[calc(100%-1.5rem)] sm:flex-nowrap sm:overflow-x-auto lg:bottom-3">
         <div className="flex min-w-0 flex-1 items-center gap-1 sm:contents">
           <DockToggle on={showParcels} onClick={() => setShowParcels(!showParcels)} icon={<Layers className="size-3.5" />}>
             Parcels
