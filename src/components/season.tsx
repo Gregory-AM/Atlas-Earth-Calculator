@@ -8,7 +8,7 @@ import { ArrowRight, Check, Coins, Gem, Layers, LayoutDashboard, Lock, Medal, Ro
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { LADDER, REWARD_LABEL, rewardText, SEASON_STORAGE_KEY, type Level, type Reward, type RewardKind } from "../config/season";
 import { BUCKS_URL, PrimaryLink } from "./home";
-import { AppShell, ThemeButton } from "./app-shell";
+import { AppShell, ProfileButton, ThemeButton } from "./app-shell";
 import { cx } from "./ui";
 
 type Saved = { month: string; pass: boolean; free: number[]; premium: number[] };
@@ -306,6 +306,7 @@ export function SeasonPage({ dark, onToggleTheme }: { dark: boolean; onToggleThe
                       Ends <span className="font-semibold text-gold">{endsOn}</span>
                     </span>
                   </p>
+                  <ProfileButton />
                   <ThemeButton dark={dark} onToggleTheme={onToggleTheme} className="lg:hidden" />
                 </div>
               </header>

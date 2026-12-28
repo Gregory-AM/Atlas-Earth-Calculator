@@ -6,9 +6,9 @@
 import { ArrowRight, ArrowUpRight, Calculator, Layers, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { RATES_URL } from "./components/home";
-import { AppShell, ThemeButton } from "./components/app-shell";
+import { AppShell, ProfileButton, ThemeButton } from "./components/app-shell";
 import { Amount, Chip, InfoTip, Progress, Segmented, Stepper, Switch, cx } from "./components/ui";
-import { MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCELS, PASSPORT_TIERS, RATES, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PARCEL_CAP, US_BOOST_TIERS, type ParcelId } from "./config/game";
+import { BOOST_REGIONS, MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCELS, PASSPORT_TIERS, RATES, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PARCEL_CAP, type ParcelId } from "./config/game";
 import { AVG_MONTH_DAYS, daysToReach, GOALS, MONTH_DAYS, MONTH_NOTE, PERIODS, SPANS, type PeriodId, type Results, type SpanId } from "./engine";
 import type { AppState } from "./models/types";
 import { playerUrl } from "./leaderboard/client";
@@ -305,7 +305,7 @@ function PassportGroup({ state, set, r }: { state: AppState; set: Set; r: Result
 }
 
 function BoostGroup({ state, set, r }: { state: AppState; set: Set; r: Results }) {
-  const tiers = US_BOOST_TIERS;
+  const tiers = r.tiers;
   const index = Math.max(0, tiers.findIndex((tier) => tier.minParcels === r.regular.tier.from));
   const current = tiers[index];
   const next = tiers[index + 1];
@@ -315,7 +315,21 @@ function BoostGroup({ state, set, r }: { state: AppState; set: Set; r: Results }
 
   return (
     <div>
-      <GroupTitle title="Ad boost" />
+      <GroupTitle title="Ad boost" aside={r.boostRegion.short} />
+      <InputRow label="Location" note="Sets the ad boost tier table">
+        <select
+          aria-label="Location for the ad boost tiers"
+          value={state.boostRegion}
+          onChange={(e) => set({ boostRegion: e.target.value })}
+          className="h-9 w-[168px] max-w-[55vw] rounded-[8px] bg-inset px-2 text-[12px] font-medium text-fg shadow-[inset_0_0_0_1px_var(--c-line)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+        >
+          {BOOST_REGIONS.map((region) => (
+            <option key={region.id} value={region.id}>
+              {region.label}
+            </option>
+          ))}
+        </select>
+      </InputRow>
       <InputRow label="Rent boost" note={state.boostEnabled ? "Ads multiply your rent while one runs." : "Rent counts at 1× the whole time."}>
         <Switch checked={state.boostEnabled} onChange={(boostEnabled) => set({ boostEnabled })} label="Rent boost" />
       </InputRow>
@@ -654,7 +668,7 @@ function HowItWorks({ state, r }: { state: AppState; r: Results }) {
         ? `Boost running all day: every second at ${formatMultiplier(r.regular.multiplier)}.`
         : `Second and hour: while your boost is running. Day and longer: ${formatCount(state.boostedHoursPerDay)} boosted hours a day at ${formatMultiplier(r.regular.multiplier)}, the rest at 1×.`
       : "No boost: every second at 1×.",
-    `Your ad boost comes from your parcel count (US tiers: 30× up to 150 parcels, down to 2× from 1,501).`,
+        `Your ad boost comes from your parcel count (${r.boostRegion.label} tiers: ${formatMultiplier(r.tiers[0].multiplier)} up to ${formatCount((r.tiers[1]?.minParcels ?? 2) - 1)} parcels, down to ${formatMultiplier(r.tiers[r.tiers.length - 1].multiplier)} from ${formatCount(r.tiers[r.tiers.length - 1].minParcels)}).`,
     `Super Rent Boost: ${formatMultiplier(SRB_MULTIPLIER)} in place of your ad boost for each ${SRB_EVENT_HOURS}-hour event, boosted the whole time.`,
   ];
   if (r.srbCapped) {
@@ -832,6 +846,7 @@ export default function App() {
                       Passport <span className="font-semibold text-fg">+{r.passport}%</span>
                     </span>
                   </p>
+                  <ProfileButton />
                   <ThemeButton dark={dark} onToggleTheme={toggleTheme} className="lg:hidden" />
                   <button
                     type="button"

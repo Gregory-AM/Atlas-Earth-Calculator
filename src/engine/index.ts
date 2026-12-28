@@ -1,5 +1,5 @@
 /** Everything the page shows, worked out from what the player typed. */
-import { DURATION, PASSPORT_TIERS, SRB_EVENT_HOURS, SRB_PARCEL_CAP, US_BOOST_TIERS } from "../config/game";
+import { boostRegionFor, boostTiersFor, DURATION, PASSPORT_TIERS, SRB_EVENT_HOURS, SRB_PARCEL_CAP } from "../config/game";
 import type { AppState, Factor, RentInputs, Schedule } from "../models/types";
 import type { Atto } from "../utilities/money";
 import { resolveRegularBoost } from "./boost";
@@ -93,7 +93,9 @@ export function buildSchedule(state: AppState, regularMultiplier: number, totalP
 
 export function calculate(state: AppState, monthDays = MONTH_DAYS) {
   const totalParcels = totalCount(state.counts);
-  const regular = resolveRegularBoost(US_BOOST_TIERS, totalParcels);
+  const boostRegion = boostRegionFor(state.boostRegion);
+  const tiers = boostTiersFor(state.boostRegion);
+  const regular = resolveRegularBoost(tiers, totalParcels);
   const passport = passportPercent(PASSPORT_TIERS, state.badges);
   const inputs: RentInputs = { basePerSecond: basePerSecond(state.counts), passportPercent: passport };
   const schedule = buildSchedule(state, regular.multiplier, totalParcels);
@@ -113,6 +115,8 @@ export function calculate(state: AppState, monthDays = MONTH_DAYS) {
   return {
     totalParcels,
     regular,
+    boostRegion,
+    tiers,
     passport,
     nextPassport: nextPassportTier(PASSPORT_TIERS, state.badges),
     schedule,

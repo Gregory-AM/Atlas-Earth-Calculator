@@ -2,7 +2,7 @@
  * Saved state: defaults, and reading anything loaded from the browser. Saves from earlier versions
  * (v1, the first calculator, and v2, the multi-page dashboard) keep what the player entered.
  */
-import { APP_VERSION, DEFAULTS, LOGIN_CYCLE_DAYS, MAX_BUCKS_GOAL, MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCEL_IDS } from "../config/game";
+import { APP_VERSION, BOOST_REGIONS, DEFAULTS, LOGIN_CYCLE_DAYS, MAX_BUCKS_GOAL, MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCEL_IDS } from "../config/game";
 import { emptyCounts } from "../engine/rent";
 import type { AppState, Counts } from "../models/types";
 
@@ -21,6 +21,7 @@ export function createDefaultState(): AppState {
     counts: emptyCounts(),
     badges: 0,
     boostEnabled: true,
+    boostRegion: "US",
     boostedHoursPerDay: DEFAULTS.boostedHoursPerDay,
     srbEventsPerMonth: DEFAULTS.srbEventsPerMonth,
     bucksHoursPerDay: DEFAULTS.bucksHoursPerDay,
@@ -52,6 +53,64 @@ const readEvents = (value: unknown) => Math.floor(num(value, DEFAULTS.srbEventsP
 /** Earlier saves counted SRB events a year with partial boosting. Events are now 2 a month, fully boosted; 0 stays off. */
 const eventsFromOld = (perYear: unknown) => (num(perYear, 1) === 0 ? 0 : DEFAULTS.srbEventsPerMonth);
 const readTheme = (value: unknown): AppState["theme"] => (value === "light" ? "light" : "dark");
+const readRegion = (value: unknown): string => (typeof value === "string" && BOOST_REGIONS.some((region) => region.id === value) ? value : "US");
+
+/** Two-letter country code → boost region id. */
+const COUNTRY_REGION: Record<string, string> = {
+  US: "US",
+  CA: "CA", GB: "CA", AU: "CA", IE: "CA", NZ: "CA", ZA: "CA",
+  MX: "MX",
+  DE: "EU", FR: "EU", NL: "EU", ES: "EU", IT: "EU", PT: "EU",
+  JP: "ASIA", KR: "ASIA", SG: "ASIA", AE: "ASIA", CH: "ASIA",
+  BR: "BR",
+  SE: "NORDIC", FI: "NORDIC", AT: "NORDIC", TW: "NORDIC", NO: "NORDIC", DK: "NORDIC", BE: "NORDIC",
+  PL: "EE", TH: "EE", SK: "EE", PH: "EE",
+};
+
+/** Timezone → boost region id, used when the browser language does not name a country. */
+const ZONE_REGION: Record<string, string> = {
+  "America/Toronto": "CA", "America/Vancouver": "CA", "America/Edmonton": "CA", "America/Winnipeg": "CA",
+  "America/Halifax": "CA", "America/St_Johns": "CA", "America/Regina": "CA", "America/Moncton": "CA",
+  "America/Whitehorse": "CA", "America/Yellowknife": "CA", "America/Iqaluit": "CA",
+  "Europe/London": "CA", "Europe/Dublin": "CA", "Africa/Johannesburg": "CA",
+  "Pacific/Auckland": "CA", "Australia/Sydney": "CA", "Australia/Melbourne": "CA", "Australia/Brisbane": "CA",
+  "Australia/Perth": "CA", "Australia/Adelaide": "CA", "Australia/Hobart": "CA", "Australia/Darwin": "CA",
+  "America/Mexico_City": "MX", "America/Cancun": "MX", "America/Tijuana": "MX", "America/Monterrey": "MX",
+  "America/Merida": "MX", "America/Chihuahua": "MX", "America/Hermosillo": "MX",
+  "Europe/Berlin": "EU", "Europe/Paris": "EU", "Europe/Amsterdam": "EU", "Europe/Madrid": "EU",
+  "Europe/Rome": "EU", "Europe/Lisbon": "EU", "Europe/Luxembourg": "EU", "Europe/Monaco": "EU",
+  "Asia/Tokyo": "ASIA", "Asia/Seoul": "ASIA", "Asia/Singapore": "ASIA", "Asia/Dubai": "ASIA", "Europe/Zurich": "ASIA",
+  "America/Sao_Paulo": "BR", "America/Bahia": "BR", "America/Fortaleza": "BR", "America/Recife": "BR",
+  "America/Manaus": "BR", "America/Belem": "BR", "America/Cuiaba": "BR", "America/Campo_Grande": "BR",
+  "Europe/Stockholm": "NORDIC", "Europe/Helsinki": "NORDIC", "Europe/Vienna": "NORDIC", "Europe/Oslo": "NORDIC",
+  "Europe/Copenhagen": "NORDIC", "Europe/Brussels": "NORDIC", "Asia/Taipei": "NORDIC",
+  "Europe/Warsaw": "EE", "Asia/Bangkok": "EE", "Europe/Bratislava": "EE", "Asia/Manila": "EE",
+};
+
+/**
+ * Best guess at the visitor's boost region from the browser: the language's country first,
+ * then the timezone. Falls back to the US table when neither is known.
+ */
+export function detectBoostRegion(): string {
+  if (typeof navigator === "undefined") return "US";
+  const languages = navigator.languages && navigator.languages.length > 0 ? navigator.languages : [navigator.language];
+  for (const language of languages) {
+    const match = /[-_]([A-Za-z]{2})(?:$|[-_])/.exec(language);
+    const region = match ? COUNTRY_REGION[match[1].toUpperCase()] : undefined;
+    if (region) return region;
+  }
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (zone) {
+      if (ZONE_REGION[zone]) return ZONE_REGION[zone];
+      const area = Object.keys(ZONE_REGION).find((key) => key.startsWith(`${zone.split("/")[0]}/`));
+      if (area && zone.startsWith("Australia/")) return "CA";
+    }
+  } catch {
+    // No timezone data: keep the US table.
+  }
+  return "US";
+}
 
 /** Turns whatever was saved into a valid state. Unreadable values fall back to defaults. */
 export function sanitizeState(input: unknown): AppState {
@@ -61,12 +120,13 @@ export function sanitizeState(input: unknown): AppState {
   if (version === 2) return fromV2(raw);
   const base = createDefaultState();
   if (version === 3) return { ...fromV3(raw), version: APP_VERSION };
-  if (version !== 4) return base;
+  if (version !== 4 && version !== 5) return base;
   return {
     version: APP_VERSION,
     counts: readCounts(raw.counts),
     badges: readBadges(raw.badges),
     boostEnabled: bool(raw.boostEnabled, base.boostEnabled),
+    boostRegion: readRegion(raw.boostRegion),
     boostedHoursPerDay: readHours(raw.boostedHoursPerDay, base.boostedHoursPerDay),
     srbEventsPerMonth: readEvents(raw.srbEventsPerMonth),
     bucksHoursPerDay: readHours(raw.bucksHoursPerDay, base.bucksHoursPerDay),
@@ -90,6 +150,7 @@ function fromV1(raw: Raw): AppState {
     counts: readCounts(portfolio.counts),
     badges: readBadges(obj(portfolio.bonus).badges),
     boostEnabled: bool(boost.enabled, false),
+    boostRegion: "US",
     boostedHoursPerDay: readHours(boost.hoursPerDay, 24),
     srbEventsPerMonth: eventsFromOld(boost.eventsPerYear),
     bucksHoursPerDay: DEFAULTS.bucksHoursPerDay,
@@ -109,6 +170,7 @@ function fromV2(raw: Raw): AppState {
     counts: readCounts(portfolio.counts),
     badges: readBadges(portfolio.badges),
     boostEnabled: num(boost.boostedHoursPerDay, DEFAULTS.boostedHoursPerDay) > 0,
+    boostRegion: "US",
     boostedHoursPerDay: readHours(boost.boostedHoursPerDay, DEFAULTS.boostedHoursPerDay) || DEFAULTS.boostedHoursPerDay,
     srbEventsPerMonth: bool(srb.enabled, true) ? eventsFromOld(srb.eventsPerYear) : 0,
     bucksHoursPerDay: DEFAULTS.bucksHoursPerDay,
@@ -126,6 +188,7 @@ function fromV3(raw: Raw): AppState {
     counts: readCounts(raw.counts),
     badges: readBadges(raw.badges),
     boostEnabled: bool(raw.boostEnabled, base.boostEnabled),
+    boostRegion: "US",
     boostedHoursPerDay: readHours(raw.boostedHoursPerDay, base.boostedHoursPerDay),
     srbEventsPerMonth: eventsFromOld(raw.srbEventsPerYear),
     bucksHoursPerDay: DEFAULTS.bucksHoursPerDay,

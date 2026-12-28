@@ -37,6 +37,8 @@ export interface AppState {
   badges: number;
   /** Whether the player keeps an ad boost running. */
   boostEnabled: boolean;
+  /** Location group for the ad boost tier table (US, CA, MX, EU, ASIA, BR, NORDIC, EE). */
+  boostRegion: string;
   boostedHoursPerDay: number;
   /** 32-hour Super Rent Boost events a month, fully boosted; 0 leaves them out. */
   srbEventsPerMonth: number;

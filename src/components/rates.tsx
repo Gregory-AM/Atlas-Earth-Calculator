@@ -4,12 +4,12 @@
  */
 import { ArrowRight, Check, Gauge, Hash, Sparkles, Stamp } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { PARCELS, PASSPORT_TIERS, RATES, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PARCEL_CAP, US_BOOST_TIERS } from "../config/game";
+import { PARCELS, PASSPORT_TIERS, RATES, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PARCEL_CAP } from "../config/game";
 import type { Results } from "../engine";
 import type { AppState } from "../models/types";
 import { formatAmount, formatCount, formatMultiplier, parseAtto } from "../utilities/money";
 import { CALCULATOR_URL, PrimaryLink } from "./home";
-import { AppShell, ThemeButton } from "./app-shell";
+import { AppShell, ProfileButton, ThemeButton } from "./app-shell";
 import { Chip, cx } from "./ui";
 
 const th = "px-3 py-3 text-left text-[10px] font-medium uppercase tracking-[0.14em] text-subtle xl:px-5";
@@ -114,12 +114,12 @@ function Stat({ label, value, sub, tone }: { label: string; value: ReactNode; su
 
 /** A tier ladder: the range, a bar sized by the boost, and the multiplier. Your tier is lit. */
 function BoostLadder({ r }: { r: Results }) {
-  const top = US_BOOST_TIERS[0].multiplier;
+  const top = r.tiers[0].multiplier;
   return (
     <ul className="grid gap-x-3 gap-y-0.5 lg:grid-cols-2">
-      {US_BOOST_TIERS.map((tier, i) => {
+      {r.tiers.map((tier, i) => {
         const current = r.regular.tier.from === tier.minParcels;
-        const next = US_BOOST_TIERS[i + 1]?.minParcels;
+        const next = r.tiers[i + 1]?.minParcels;
         return (
           <li
             key={tier.minParcels}
@@ -183,6 +183,7 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
                   <PrimaryLink href={CALCULATOR_URL} className="h-9 gap-1.5 px-3.5 text-[12.5px]">
                     Open the calculator <ArrowRight className="size-3.5" />
                   </PrimaryLink>
+                  <ProfileButton />
                   <ThemeButton dark={dark} onToggleTheme={onToggleTheme} className="lg:hidden" />
                 </div>
               </header>
@@ -364,7 +365,7 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
                     icon={<Gauge />}
                     title="Ad boost"
                     aside={<Chip tone="accent">Your tier · {formatMultiplier(r.regular.multiplier)}</Chip>}
-                    lead={`Each ad adds an hour of boost. Fewer parcels means a bigger boost: ${formatMultiplier(US_BOOST_TIERS[0].multiplier)} up to ${formatCount(US_BOOST_TIERS[1].minParcels - 1)} parcels, down to ${formatMultiplier(US_BOOST_TIERS[US_BOOST_TIERS.length - 1].multiplier)} from ${formatCount(US_BOOST_TIERS[US_BOOST_TIERS.length - 1].minParcels)} (US tiers).`}
+                    lead={`Each ad adds an hour of boost. Fewer parcels means a bigger boost: ${formatMultiplier(r.tiers[0].multiplier)} up to ${formatCount((r.tiers[1]?.minParcels ?? 2) - 1)} parcels, down to ${formatMultiplier(r.tiers[r.tiers.length - 1].multiplier)} from ${formatCount(r.tiers[r.tiers.length - 1].minParcels)} (${r.boostRegion.label} tiers). Change your location in the calculator to switch tables.`}
                   >
                     <div className="rc-surface p-2 sm:p-3">
                       <BoostLadder r={r} />

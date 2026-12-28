@@ -47,6 +47,134 @@ export const US_BOOST_TIERS: BoostTierRow[] = [
   { minParcels: 1501, multiplier: 2 },
 ];
 
+/**
+ * Ad boost tiers by location. Atlas Earth uses 8 shared regional tables covering 31 countries.
+ * The US ladder is the most generous; every other region starts at 20× or lower.
+ */
+export const BOOST_REGIONS: { id: string; label: string; short: string; tiers: BoostTierRow[] }[] = [
+  { id: "US", label: "United States", short: "US", tiers: US_BOOST_TIERS },
+  {
+    id: "CA",
+    label: "Canada, UK, Australia, Ireland, New Zealand, South Africa",
+    short: "Canada & UK group",
+    tiers: [
+      { minParcels: 1, multiplier: 20 },
+      { minParcels: 61, multiplier: 15 },
+      { minParcels: 101, multiplier: 10 },
+      { minParcels: 151, multiplier: 8 },
+      { minParcels: 181, multiplier: 7 },
+      { minParcels: 221, multiplier: 6 },
+      { minParcels: 251, multiplier: 5 },
+      { minParcels: 301, multiplier: 4 },
+      { minParcels: 351, multiplier: 3 },
+      { minParcels: 451, multiplier: 2 },
+    ],
+  },
+  {
+    id: "MX",
+    label: "Mexico",
+    short: "Mexico",
+    tiers: [
+      { minParcels: 1, multiplier: 20 },
+      { minParcels: 51, multiplier: 15 },
+      { minParcels: 86, multiplier: 12 },
+      { minParcels: 101, multiplier: 8 },
+      { minParcels: 141, multiplier: 7 },
+      { minParcels: 176, multiplier: 5 },
+      { minParcels: 226, multiplier: 4 },
+      { minParcels: 301, multiplier: 3 },
+      { minParcels: 401, multiplier: 2 },
+    ],
+  },
+  {
+    id: "EU",
+    label: "Germany, France, Netherlands, Spain, Italy, Portugal",
+    short: "Germany & France group",
+    tiers: [
+      { minParcels: 1, multiplier: 20 },
+      { minParcels: 71, multiplier: 15 },
+      { minParcels: 101, multiplier: 10 },
+      { minParcels: 136, multiplier: 8 },
+      { minParcels: 171, multiplier: 7 },
+      { minParcels: 201, multiplier: 6 },
+      { minParcels: 251, multiplier: 5 },
+      { minParcels: 301, multiplier: 4 },
+      { minParcels: 351, multiplier: 3 },
+      { minParcels: 401, multiplier: 2 },
+    ],
+  },
+  {
+    id: "ASIA",
+    label: "Japan, South Korea, Singapore, UAE, Switzerland",
+    short: "Japan & Korea group",
+    tiers: [
+      { minParcels: 1, multiplier: 20 },
+      { minParcels: 51, multiplier: 15 },
+      { minParcels: 71, multiplier: 12 },
+      { minParcels: 106, multiplier: 8 },
+      { minParcels: 131, multiplier: 7 },
+      { minParcels: 151, multiplier: 6 },
+      { minParcels: 176, multiplier: 5 },
+      { minParcels: 201, multiplier: 4 },
+      { minParcels: 226, multiplier: 3 },
+      { minParcels: 301, multiplier: 2 },
+    ],
+  },
+  {
+    id: "BR",
+    label: "Brazil",
+    short: "Brazil",
+    tiers: [
+      { minParcels: 1, multiplier: 20 },
+      { minParcels: 61, multiplier: 15 },
+      { minParcels: 76, multiplier: 12 },
+      { minParcels: 101, multiplier: 10 },
+      { minParcels: 121, multiplier: 8 },
+      { minParcels: 151, multiplier: 6 },
+      { minParcels: 201, multiplier: 5 },
+      { minParcels: 251, multiplier: 4 },
+      { minParcels: 301, multiplier: 3 },
+      { minParcels: 401, multiplier: 2 },
+    ],
+  },
+  {
+    id: "NORDIC",
+    label: "Sweden, Finland, Austria, Taiwan, Norway, Denmark, Belgium",
+    short: "Sweden & Nordic group",
+    tiers: [
+      { minParcels: 1, multiplier: 15 },
+      { minParcels: 31, multiplier: 12 },
+      { minParcels: 51, multiplier: 8 },
+      { minParcels: 71, multiplier: 5 },
+      { minParcels: 106, multiplier: 4 },
+      { minParcels: 131, multiplier: 3 },
+      { minParcels: 151, multiplier: 2 },
+    ],
+  },
+  {
+    id: "EE",
+    label: "Poland, Thailand, Slovakia, Philippines",
+    short: "Poland & Philippines group",
+    tiers: [
+      { minParcels: 1, multiplier: 8 },
+      { minParcels: 31, multiplier: 6 },
+      { minParcels: 51, multiplier: 4 },
+      { minParcels: 71, multiplier: 3 },
+      { minParcels: 106, multiplier: 2 },
+    ],
+  },
+];
+
+/** The tier table for a location. Unknown ids fall back to the US table. */
+export function boostTiersFor(regionId: string): BoostTierRow[] {
+  return (BOOST_REGIONS.find((region) => region.id === regionId) ?? BOOST_REGIONS[0]).tiers;
+}
+
+/** The location entry for an id. */
+export function boostRegionFor(regionId: string) {
+  return BOOST_REGIONS.find((region) => region.id === regionId) ?? BOOST_REGIONS[0];
+}
+
 export interface PassportTier {
   minBadges: number;
   percent: number;
@@ -136,6 +264,6 @@ export const DURATION = {
   day: 86_400_000,
 } as const;
 
-export const APP_VERSION = 4;
+export const APP_VERSION = 5;
 /** Kept from earlier versions so existing saves are found and migrated. */
 export const STORAGE_KEY = "atlas-earth-dashboard:v1";

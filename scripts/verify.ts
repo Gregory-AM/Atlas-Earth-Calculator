@@ -1,5 +1,5 @@
 /* Calculation tests. Run with `npm run verify`. Amounts worked out by hand are in the comments. */
-import { PASSPORT_TIERS, US_BOOST_TIERS, type ParcelId } from "../src/config/game";
+import { boostTiersFor, PASSPORT_TIERS, US_BOOST_TIERS, type ParcelId } from "../src/config/game";
 import { bucksFor, daysToBucks, hoursToBucks, loginBonus, loginsBy, patienceMatch, project } from "../src/engine/bucks";
 import { calculate, currentMonthDays, daysToReach } from "../src/engine";
 import { boostTierFor, resolveRegularBoost } from "../src/engine/boost";
@@ -51,6 +51,10 @@ const tierCases: [number, number][] = [
 ];
 for (const [parcels, multiplier] of tierCases) check(`${parcels} parcels → ${multiplier}×`, boostTierFor(US_BOOST_TIERS, parcels).multiplier, multiplier);
 check("tier range 436–545", boostTierFor(US_BOOST_TIERS, 500), { multiplier: 8, from: 436, to: 545 });
+check("Canada 60 parcels → 20×", boostTierFor(boostTiersFor("CA"), 60).multiplier, 20);
+check("Canada 61 parcels → 15×", boostTierFor(boostTiersFor("CA"), 61).multiplier, 15);
+check("Canada 451 parcels → 2×", boostTierFor(boostTiersFor("CA"), 451).multiplier, 2);
+check("EU 70 parcels → 20×, 71 → 15×", [boostTierFor(boostTiersFor("EU"), 70).multiplier, boostTierFor(boostTiersFor("EU"), 71).multiplier], [20, 15]);
 check("top tier open-ended", boostTierFor(US_BOOST_TIERS, 20000).to, null);
 check("boost follows parcels", resolveRegularBoost(US_BOOST_TIERS, 15000).multiplier, 2);
 
@@ -213,7 +217,10 @@ check("help center: 150,010 parcels", srbMultiplierFactor(150_010, 2), { num: 75
     rent: { sync: { balance: "2.5", at: 1 } },
     settings: { theme: "light" },
   });
-  check("v2 migrated", v2, { version: 4, counts: bigCounts, badges: 40, boostEnabled: true, boostedHoursPerDay: 12, srbEventsPerMonth: 0, bucksHoursPerDay: 24, bucksGoal: 500, bucksOwned: 0, explorerClub: false, loginDay: 1, srbActive: false, period: "day", span: "event", theme: "light" });
+  check("v2 migrated", v2, { version: 5, counts: bigCounts, badges: 40, boostEnabled: true, boostRegion: "US", boostedHoursPerDay: 12, srbEventsPerMonth: 0, bucksHoursPerDay: 24, bucksGoal: 500, bucksOwned: 0, explorerClub: false, loginDay: 1, srbActive: false, period: "day", span: "event", theme: "light" });
+  check("v4 keeps its numbers and gets the US table", sanitizeState({ version: 4, counts: { common: 10 }, badges: 11 }).boostRegion, "US");
+  check("v5 keeps a saved location", sanitizeState({ version: 5, boostRegion: "CA" }).boostRegion, "CA");
+  check("unknown location falls back to US", sanitizeState({ version: 5, boostRegion: "ZZ" }).boostRegion, "US");
   check("v3 12 a year → 2 a month", sanitizeState({ version: 3, srbEventsPerYear: 12 }).srbEventsPerMonth, 2);
   check("v3 0 a year stays off", sanitizeState({ version: 3, srbEventsPerYear: 0 }).srbEventsPerMonth, 0);
   const v4 = { ...v2, srbEventsPerMonth: 3, srbActive: true };

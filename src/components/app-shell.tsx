@@ -48,6 +48,11 @@ export function ThemeButton({ dark, onToggleTheme, className }: { dark: boolean;
   );
 }
 
+/** The profile link is hidden until the profile page is released. */
+export function ProfileButton(_props: { active?: boolean; className?: string }) {
+  return null;
+}
+
 export function AppShell({ page, dark, onToggleTheme, full = false, children }: { page: Page | "legal"; dark: boolean; onToggleTheme: () => void; /** A full-screen page (the map) fills the space between the chrome with no page scroll. */ full?: boolean; children: ReactNode }) {
 
   return (

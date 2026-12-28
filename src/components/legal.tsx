@@ -1,6 +1,6 @@
 /** The Privacy Policy and Terms of Service pages: plain-language text about what this site actually does. */
 import type { ReactNode } from "react";
-import { AppShell, ThemeButton } from "./app-shell";
+import { AppShell, ProfileButton, ThemeButton } from "./app-shell";
 
 const UPDATED = "December 21, 2026";
 const CONTACT = "https://gregoryam.com";
@@ -170,8 +170,9 @@ export function LegalPage({ kind, dark, onToggleTheme }: { kind: "privacy" | "te
   return (
     <AppShell page="legal" dark={dark} onToggleTheme={onToggleTheme}>
       <main className="hp-wrap max-w-[760px] pb-16 pt-6 sm:pt-14">
-        <div className="mb-2 flex justify-end lg:hidden">
-          <ThemeButton dark={dark} onToggleTheme={onToggleTheme} />
+        <div className="mb-2 flex justify-end gap-2">
+          <ProfileButton />
+          <ThemeButton dark={dark} onToggleTheme={onToggleTheme} className="lg:hidden" />
         </div>
         {kind === "privacy" ? <Privacy /> : <Terms />}
       </main>

@@ -17,7 +17,7 @@ import {
   SRB_EVENT_HOURS,
   SRB_MULTIPLIER,
   SRB_PARCEL_CAP,
-  US_BOOST_TIERS,
+  boostRegionFor,
 } from "../config/game";
 import { LADDER, rewardText } from "../config/season";
 import { calculate, MONTH_DAYS, type Results } from "../engine";
@@ -35,9 +35,12 @@ export const RATES_URL = "/rates/";
 export const TRACKER_URL = "/tracker/";
 export const MAP_URL = "/map/";
 export const SEASON_URL = "/season/";
+export const PROFILE_URL = "/profile/";
+export const SIGNIN_URL = "/signin/";
+export const SIGNUP_URL = "/signup/";
 export const APP_URL = "/home/";
 
-export type Page = "home" | "calculator" | "bucks" | "rates" | "tracker" | "map" | "season";
+export type Page = "home" | "calculator" | "bucks" | "rates" | "tracker" | "map" | "season" | "profile";
 
 export const PAGES: { page: Page; href: string; label: string; short: string }[] = [
   { page: "home", href: "/", label: "Home", short: "Home" },
@@ -533,7 +536,7 @@ export function ToolsSection() {
 
 const RENT_POINTS = [
   { title: "Every digit kept", text: "Rent per second is tiny. Amounts are exact, never rounded to cents." },
-  { title: "Your boost, chosen", text: "The ad boost follows your parcel count, from 30× down to 2×. You set the hours." },
+  { title: "Your boost, chosen", text: "The ad boost follows your parcel count and your location. You pick the location and the hours." },
   { title: "SRB events", text: `A ${SRB_EVENT_HOURS}-hour event pays ${formatMultiplier(SRB_MULTIPLIER)} on your first ${formatCount(SRB_PARCEL_CAP)} parcels.` },
   { title: "Passport badges", text: `Badges raise rent by up to +${TOP_PASSPORT}%, with the next tier in view.` },
 ];
@@ -872,8 +875,8 @@ export function BucksSection({ state }: { state: AppState }) {
 
 /* ------------------------------------------------------------- facts grid */
 
-function BoostTierBars() {
-  const tiers = US_BOOST_TIERS;
+function BoostTierBars({ regionId = "US" }: { regionId?: string }) {
+  const tiers = boostRegionFor(regionId).tiers;
   const top = tiers[0].multiplier;
   return (
     <div>
@@ -891,7 +894,9 @@ function BoostTierBars() {
         <span>
           <span className="font-medium text-accent">{formatMultiplier(top)}</span> · 1 parcel
         </span>
-        <span>{formatMultiplier(tiers[tiers.length - 1].multiplier)} · 1,501+ parcels</span>
+        <span>
+          {formatMultiplier(tiers[tiers.length - 1].multiplier)} · {formatCount(tiers[tiers.length - 1].minParcels)}+ parcels
+        </span>
       </div>
     </div>
   );
@@ -1039,8 +1044,10 @@ function SeasonSection() {
 
 /* ------------------------------------------------------------- rates & tiers */
 
-function RatesSection() {
+function RatesSection({ state }: { state: AppState }) {
   const topPassport = PASSPORT_TIERS[PASSPORT_TIERS.length - 1].percent;
+  const region = boostRegionFor(state.boostRegion);
+  const regionTiers = region.tiers;
   return (
     <section id="rates" className="scroll-mt-20 border-t border-line">
       <div className="hp-wrap hp-pad">
@@ -1081,10 +1088,10 @@ function RatesSection() {
 
           <article className="hp-card flex flex-col p-6 sm:p-8">
             <Kicker className="mb-4">Ad boost</Kicker>
-            <h3 className="text-[19px] font-semibold leading-tight tracking-[-0.025em] text-fg">{formatMultiplier(US_BOOST_TIERS[0].multiplier)} down to {formatMultiplier(US_BOOST_TIERS[US_BOOST_TIERS.length - 1].multiplier)}</h3>
-            <p className="mt-2 text-[13px] leading-relaxed text-muted">The fewer parcels you own, the bigger the boost each ad gives.</p>
+            <h3 className="text-[19px] font-semibold leading-tight tracking-[-0.025em] text-fg">{formatMultiplier(regionTiers[0].multiplier)} down to {formatMultiplier(regionTiers[regionTiers.length - 1].multiplier)}</h3>
+            <p className="mt-2 text-[13px] leading-relaxed text-muted">The fewer parcels you own, the bigger the boost each ad gives. Tiers differ by location: shown for {region.short}.</p>
             <div className="mt-auto pt-8">
-              <BoostTierBars />
+              <BoostTierBars regionId={state.boostRegion} />
             </div>
           </article>
 
@@ -1229,8 +1236,10 @@ function AppSection() {
   );
 }
 
-export function Features() {
+export function Features({ state }: { state: AppState }) {
   const cardClass = "hp-card flex flex-col p-6 sm:p-8";
+  const region = boostRegionFor(state.boostRegion);
+  const regionTiers = region.tiers;
   return (
     <section id="features" className="scroll-mt-20 border-t border-line">
       <div className="hp-wrap hp-pad">
@@ -1268,11 +1277,11 @@ export function Features() {
             <Kicker className="mb-4">Fig. 04</Kicker>
             <h3 className="text-[19px] font-semibold leading-tight tracking-[-0.025em] text-fg">Boost tiers that follow your land</h3>
             <p className="mt-2 max-w-[420px] text-[13px] leading-relaxed text-muted">
-              The ad boost comes from how many parcels you own: {US_BOOST_TIERS.length} tiers, from {formatMultiplier(US_BOOST_TIERS[0].multiplier)} down to{" "}
-              {formatMultiplier(US_BOOST_TIERS[US_BOOST_TIERS.length - 1].multiplier)}. You set the hours.
+              The ad boost comes from how many parcels you own and where you are: {regionTiers.length} tiers for {region.short}, from {formatMultiplier(regionTiers[0].multiplier)} down to{" "}
+              {formatMultiplier(regionTiers[regionTiers.length - 1].multiplier)}. You pick the location and the hours.
             </p>
             <div className="mt-auto pt-8">
-              <BoostTierBars />
+              <BoostTierBars regionId={state.boostRegion} />
             </div>
           </article>
 
@@ -1423,7 +1432,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "How is my ad boost chosen?",
-    a: "From how many parcels you own, using the US boost tiers: 30× up to 150 parcels, stepping down to 2× from 1,501 parcels. You set how many hours a day it runs.",
+    a: "From how many parcels you own and where you are. You pick your location in the calculator and set how many hours a day it runs.",
   },
   {
     q: "How does the Atlas Bucks calculator work?",
@@ -1463,8 +1472,18 @@ const FAQ_LINKS: { href: string; icon: ReactNode; label: string; note: string }[
   { href: MAP_URL, icon: <MapIcon />, label: "Parcel map", note: "Every owned parcel, no sign-in" },
 ];
 
-export function FaqSection() {
+export function FaqSection({ state }: { state: AppState }) {
   const [open, setOpen] = useState<number | null>(0);
+  const region = boostRegionFor(state.boostRegion);
+  const regionTiers = region.tiers;
+  const faq = FAQ.map((entry) =>
+    entry.q === "How is my ad boost chosen?"
+      ? {
+          ...entry,
+          a: `From how many parcels you own and where you are, using the ${region.label} boost tiers: ${formatMultiplier(regionTiers[0].multiplier)} up to ${formatCount((regionTiers[1]?.minParcels ?? 2) - 1)} parcels, stepping down to ${formatMultiplier(regionTiers[regionTiers.length - 1].multiplier)} from ${formatCount(regionTiers[regionTiers.length - 1].minParcels)} parcels. You pick the location in the calculator and set how many hours a day it runs.`,
+        }
+      : entry,
+  );
   return (
     <section id="faq" className="scroll-mt-20 border-t border-line">
       <div className="hp-wrap hp-pad">
@@ -1498,7 +1517,7 @@ export function FaqSection() {
 
           {/* One flat list of questions, foldable one at a time. */}
           <div className="hp-card overflow-hidden">
-            {FAQ.map((entry, i) => {
+            {faq.map((entry, i) => {
               const active = i === open;
               return (
                 <div key={entry.q} className={cx(i > 0 && "border-t border-line")}>
@@ -1725,12 +1744,12 @@ export function HomePage({ state, r, dark, onToggleTheme }: { state: AppState; r
         <RentSection state={state} r={r} />
         <BucksSection state={state} />
         <SeasonSection />
-        <RatesSection />
+        <RatesSection state={state} />
         <MapSection />
         <AppSection />
-        <Features />
+        <Features state={state} />
         <HowItWorksSection state={state} r={r} />
-        <FaqSection />
+        <FaqSection state={state} />
         <ClosingCta />
       </main>
       <SiteFooter />

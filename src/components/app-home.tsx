@@ -6,13 +6,13 @@
  */
 import { ArrowRight, Calculator, Check, Coins, Gift, Hash, Map as MapIcon, Medal, Trophy, TrendingUp } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { LOGIN_BASE, LOGIN_CYCLE_DAYS, LOGIN_MILESTONES, PARCELS, US_BOOST_TIERS } from "../config/game";
+import { LOGIN_BASE, LOGIN_CYCLE_DAYS, LOGIN_MILESTONES, PARCELS } from "../config/game";
 import { calculate, MONTH_DAYS, type PeriodId, type Results } from "../engine";
 import { bucksFor, daysToBucks } from "../engine/bucks";
 import type { AppState } from "../models/types";
 import { savedPlayer } from "../storage/player";
 import { formatAmount, formatCount, formatMultiplier } from "../utilities/money";
-import { AppShell, ThemeButton } from "./app-shell";
+import { AppShell, ProfileButton, ThemeButton } from "./app-shell";
 import { BUCKS_URL, CALCULATOR_URL, MAP_URL, RATES_URL, SEASON_URL } from "./home";
 import { seasonSummary } from "./season";
 import { Amount, Chip, cx } from "./ui";
@@ -86,8 +86,8 @@ export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r:
   const counts = empty ? SAMPLE : state.counts;
 
   // Rent: what the parcels earn, and what the next boost tier and passport tier mean.
-  const tierIndex = US_BOOST_TIERS.reduce((found, tier, i) => (r.totalParcels >= tier.minParcels ? i : found), 0);
-  const nextTier = US_BOOST_TIERS[tierIndex + 1];
+  const tierIndex = r.tiers.reduce((found, tier, i) => (r.totalParcels >= tier.minParcels ? i : found), 0);
+  const nextTier = r.tiers[tierIndex + 1];
   const nextBadgeTier = r.nextPassport;
 
   // Atlas Bucks.
@@ -147,6 +147,7 @@ export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r:
                       Passport <span className="font-semibold text-fg">+{r.passport}%</span>
                     </span>
                   </p>
+                  <ProfileButton />
                   <ThemeButton dark={dark} onToggleTheme={onToggleTheme} className="lg:hidden" />
                 </div>
               </header>
@@ -385,7 +386,7 @@ export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r:
                             {formatMultiplier(shown.regular.multiplier)} <span className="text-[13px] font-medium tracking-normal text-subtle sm:text-[14px]">ad boost</span>
                           </p>
                           <div className="mt-4 flex flex-wrap gap-1.5">
-                            {US_BOOST_TIERS.slice(0, 5).map((tier, i) => (
+                            {r.tiers.slice(0, 5).map((tier, i) => (
                               <span key={tier.minParcels} className={cx("rounded-[6px] px-2 py-1 text-[11.5px] tabular shadow-[inset_0_0_0_1px_var(--c-line)]", i === tierIndex && !empty ? "bg-accent-soft text-accent" : "bg-inset text-muted")}>
                                 {formatCount(tier.minParcels)}+ <span className="font-semibold text-fg">{tier.multiplier}×</span>
                               </span>

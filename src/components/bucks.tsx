@@ -10,7 +10,7 @@ import { AVG_MONTH_DAYS, MONTH_DAYS } from "../engine";
 import { bucksFor, bucksValue, daysToBucks, hoursToBucks, loginBonus, loginsBy, patienceMatch, project, ratePerDollar } from "../engine/bucks";
 import type { AppState } from "../models/types";
 import { formatCount, formatUsdNumber } from "../utilities/money";
-import { AppShell, ThemeButton } from "./app-shell";
+import { AppShell, ProfileButton, ThemeButton } from "./app-shell";
 import { Chip, InfoTip, Segmented, Stepper, cx } from "./ui";
 
 type Set = (changes: Partial<AppState>) => void;
@@ -1093,6 +1093,7 @@ export function BucksPage({ state, set, dark, onToggleTheme }: { state: AppState
                       { value: "period", label: "Earn over time" },
                     ]}
                   />
+                  <ProfileButton />
                   <ThemeButton dark={dark} onToggleTheme={onToggleTheme} className="lg:hidden" />
                 </div>
               </header>

@@ -63,6 +63,14 @@ service cloud.firestore {
       allow get, list: if true;
       allow write: if false;
     }
+
+    // The profile page's saved data (name, monthly history and saved calculator inputs): private to its owner.
+    match /profiles/{uid} {
+      allow get: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validAppProfile(request.resource.data);
+      allow delete: if isOwner(uid);
+      allow list: if false;
+    }
   }
 
   /* ------------------------------------------------------------- helpers */
@@ -300,6 +308,60 @@ service cloud.firestore {
       && isIntInRange(data.totalParcels, 0, 4000000)
       && validPassportPct(data.passportBonusPct)
       && data.updatedAt is timestamp;
+  }
+
+  function validAppProfile(data) {
+    return data.keys().hasOnly(['name', 'entries', 'state', 'stateUpdatedAt', 'updatedAt'])
+      && data.keys().hasAll(['updatedAt'])
+      && (!('name' in data) || (data.name is string && data.name.size() <= 40))
+      && (!('entries' in data) || (data.entries is list && data.entries.size() <= 240 && data.entries.values().all(validAppMonth)))
+      && (!('state' in data) || validAppState(data.state))
+      && (!('stateUpdatedAt' in data) || (data.stateUpdatedAt is number && data.stateUpdatedAt >= 0))
+      && data.updatedAt is timestamp;
+  }
+
+  // The rent calculator and Atlas Bucks inputs saved by every page. Same shape as AppState.
+  function validAppState(s) {
+    return s is map
+      && s.keys().hasOnly([
+        'version', 'counts', 'badges', 'boostEnabled', 'boostedHoursPerDay', 'srbEventsPerMonth',
+        'bucksHoursPerDay', 'bucksGoal', 'bucksOwned', 'explorerClub', 'loginDay', 'srbActive',
+        'period', 'span', 'theme'
+      ])
+      && s.keys().hasAll([
+        'version', 'counts', 'badges', 'boostEnabled', 'boostedHoursPerDay', 'srbEventsPerMonth',
+        'bucksHoursPerDay', 'bucksGoal', 'bucksOwned', 'explorerClub', 'loginDay', 'srbActive',
+        'period', 'span', 'theme'
+      ])
+      && s.version is int && s.version >= 1 && s.version <= 100
+      && validCounts(s.counts)
+      && isIntInRange(s.badges, 0, 1000000)
+      && s.boostEnabled is bool
+      && isNumberInRange(s.boostedHoursPerDay, 0, 24)
+      && isNumberInRange(s.srbEventsPerMonth, 0, 20)
+      && isNumberInRange(s.bucksHoursPerDay, 0, 24)
+      && isIntInRange(s.bucksGoal, 1, 1000000)
+      && isIntInRange(s.bucksOwned, 0, 1000000)
+      && s.explorerClub is bool
+      && isIntInRange(s.loginDay, 1, 90)
+      && s.srbActive is bool
+      && s.period in ['second', 'hour', 'day', 'week', 'month', 'year']
+      && s.span in ['hour', 'day', 'event']
+      && s.theme in ['dark', 'light'];
+  }
+
+  function validAppMonth(entry) {
+    return entry is map
+      && entry.keys().hasOnly(['month', 'parcels', 'counts', 'badges', 'bucks', 'rentMonth', 'savedAt', 'auto'])
+      && entry.keys().hasAll(['month', 'parcels', 'counts', 'badges', 'bucks', 'rentMonth', 'savedAt'])
+      && (!('auto' in entry) || entry.auto is bool)
+      && entry.month is string && entry.month.matches('^\\d{4}-\\d{2}$')
+      && isIntInRange(entry.parcels, 0, 4000000)
+      && validCounts(entry.counts)
+      && isIntInRange(entry.badges, 0, 1000000)
+      && isIntInRange(entry.bucks, 0, 1000000000000)
+      && entry.rentMonth is string && entry.rentMonth.matches('^\\d{1,40}$')
+      && entry.savedAt is number && entry.savedAt >= 0;
   }
 
   function validSheet(data) {

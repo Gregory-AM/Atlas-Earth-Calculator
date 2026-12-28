@@ -92,6 +92,9 @@ export default defineConfig({
         rates: "rates/index.html",
         season: "season/index.html",
         app: "home/index.html",
+        // The profile page is hidden until it is released.
+        signin: "signin/index.html",
+        signup: "signup/index.html",
         map: "map/index.html",
         privacy: "privacy/index.html",
         terms: "terms/index.html",
