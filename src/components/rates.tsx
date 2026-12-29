@@ -14,8 +14,8 @@ import { Chip, cx } from "./ui";
 
 const th = "px-3 py-3 text-left text-[10px] font-medium uppercase tracking-[0.14em] text-subtle xl:px-5";
 const td = "px-3 py-3.5 text-[12.5px] xl:px-5 xl:text-[13px]";
-const cta = "inline-flex items-center justify-center gap-1.5 rounded-[10px] bg-fg text-[12.5px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
-const tile = "rounded-[14px] bg-surface-solid shadow-[inset_0_0_0_1px_var(--c-line),inset_0_1px_0_var(--c-edge-top)]";
+const cta = "inline-flex items-center justify-center gap-1.5 rounded-[6px] bg-fg text-[12.5px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
+const tile = "rounded-[6px] bg-surface-solid shadow-[inset_0_0_0_1px_var(--c-line),inset_0_1px_0_var(--c-edge-top)]";
 
 const SECTIONS = [
   { id: "base-rent", label: "Base rent" },
@@ -80,7 +80,7 @@ function Section({ id, n, icon, title, lead, tone, aside, children }: { id: stri
         <div className="flex min-w-0 items-start gap-3">
           <span
             className={cx(
-              "grid size-9 shrink-0 place-items-center rounded-[10px] [&>svg]:size-4 [&>svg]:stroke-[1.8]",
+              "grid size-9 shrink-0 place-items-center rounded-[6px] [&>svg]:size-4 [&>svg]:stroke-[1.8]",
               gold
                 ? "bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]"
                 : "bg-accent-soft text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_30%,transparent)]",
@@ -106,7 +106,7 @@ function Section({ id, n, icon, title, lead, tone, aside, children }: { id: stri
 /** A figure cell in a band. */
 function Stat({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "gold" | "accent" }) {
   return (
-    <div className="min-w-0 rounded-[14px] bg-surface-solid px-4 py-4 shadow-[inset_0_0_0_1px_var(--c-line),inset_0_1px_0_var(--c-edge-top)]">
+    <div className="min-w-0 rounded-[6px] bg-surface-solid px-4 py-4 shadow-[inset_0_0_0_1px_var(--c-line),inset_0_1px_0_var(--c-edge-top)]">
       <p className="font-mono text-[9px] uppercase tracking-[0.15em] text-subtle">{label}</p>
       <p className={cx("tabular mt-2 text-[26px] font-semibold leading-none tracking-[-0.04em] sm:text-[28px]", tone === "gold" ? "text-gold" : tone === "accent" ? "text-accent" : "text-fg")}>{value}</p>
       {sub ? <p className="mt-2.5 text-[11px] leading-snug text-muted">{sub}</p> : null}
@@ -126,7 +126,7 @@ function BoostLadder({ r }: { r: Results }) {
           <li
             key={tier.minParcels}
             className={cx(
-              "flex items-center gap-4 rounded-[10px] px-3 py-3",
+              "flex items-center gap-4 rounded-[6px] px-3 py-3",
               current && "bg-accent-soft shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_35%,transparent)]",
             )}
           >
@@ -173,11 +173,11 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
                     <span>
                       Ad boost <span className="font-semibold text-accent">{formatMultiplier(r.regular.multiplier)}</span>
                     </span>
-                    <span aria-hidden className="size-1 rounded-full bg-line-strong" />
+                    <span aria-hidden className="size-1 rounded-[2px] bg-line-strong" />
                     <span>
                       Passport <span className="font-semibold text-accent">+{r.passport}%</span>
                     </span>
-                    <span aria-hidden className="size-1 rounded-full bg-line-strong" />
+                    <span aria-hidden className="size-1 rounded-[2px] bg-line-strong" />
                     <span>
                       SRB <span className="font-semibold text-gold">{srb}</span>
                     </span>
@@ -199,7 +199,7 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
                     <div className="flex items-center justify-between gap-3 px-5 py-4 sm:px-6">
                       <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-fg">Your numbers</h2>
                       <span className="inline-flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.16em] text-subtle">
-                        <span className="size-1.5 rounded-full bg-gold" /> Live
+                        <span className="size-1.5 rounded-[2px] bg-gold" /> Live
                       </span>
                     </div>
 
@@ -264,7 +264,7 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
                                 href={`#${s.id}`}
                                 aria-current={isActive ? "true" : undefined}
                                 className={cx(
-                                  "group flex items-center justify-between gap-3 rounded-[8px] px-3 py-2.5 text-[12.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30",
+                                  "group flex items-center justify-between gap-3 rounded-[6px] px-3 py-2.5 text-[12.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30",
                                   isActive ? "bg-accent-soft text-fg" : "text-muted hover:bg-elevated/60 hover:text-fg",
                                 )}
                               >
@@ -323,7 +323,7 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
                         );
                       })}
                     </div>
-                    <div className="hidden overflow-hidden rounded-[12px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)] lg:block">
+                    <div className="hidden overflow-hidden rounded-[6px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)] lg:block">
                       {/* Fixed columns, so every figure fits on one line at every width. */}
                       <table className="w-full table-fixed">
                         <thead className="border-b border-line">

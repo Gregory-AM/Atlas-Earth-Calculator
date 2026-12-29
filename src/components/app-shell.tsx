@@ -39,7 +39,7 @@ export function ThemeButton({ dark, onToggleTheme, className }: { dark: boolean;
       onClick={onToggleTheme}
       aria-label="Toggle light or dark theme"
       className={cx(
-        "grid size-9 shrink-0 place-items-center rounded-[8px] bg-inset text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+        "grid size-9 shrink-0 place-items-center rounded-[6px] bg-inset text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
         className,
       )}
     >
@@ -116,7 +116,7 @@ export function AppShell({ page, dark, onToggleTheme, full = false, children }: 
       >
         <ul
           className={cx(
-            "grid h-[64px] grid-cols-5 gap-1 rounded-[22px] border px-2 shadow-[0_18px_40px_-16px_rgba(0,0,0,0.6),inset_0_1px_0_var(--c-edge-top)] backdrop-blur-xl",
+            "grid h-[64px] grid-cols-5 gap-1 rounded-[12px] border px-2 shadow-[0_18px_40px_-16px_rgba(0,0,0,0.6),inset_0_1px_0_var(--c-edge-top)] backdrop-blur-xl",
             // Over the map the dock needs a firmer surface to read against the tiles.
             page === "map"
               ? "border-line-strong bg-[color-mix(in_oklab,var(--c-surface-solid)_92%,transparent)]"
@@ -135,7 +135,7 @@ export function AppShell({ page, dark, onToggleTheme, full = false, children }: 
                   <span
                     className={cx(
                       "grid h-[30px] w-[46px] place-items-center transition-colors duration-200 [&>svg]:size-[19px]",
-                      "rounded-[10px]",
+                      "rounded-[6px]",
                       active ? navActive(item) : "text-subtle group-hover:text-muted group-active:bg-elevated",
                     )}
                   >
@@ -168,7 +168,7 @@ function NavLink({ item, active }: { item: Item; active: boolean }) {
         aria-label={item.label}
         aria-current={active ? "page" : undefined}
         className={cx(
-          "flex h-10 items-center justify-center gap-3 rounded-[8px] px-0 text-[13px] xl:justify-start xl:px-3 font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+          "flex h-10 items-center justify-center gap-3 rounded-[6px] px-0 text-[13px] xl:justify-start xl:px-3 font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
           active ? activeTone(item) : "text-muted hover:bg-elevated hover:text-fg",
         )}
       >

@@ -31,7 +31,7 @@ export function PanelHeader({ icon, title, aside, className }: { icon?: ReactNod
 
 /** A grouped list, like a settings screen. */
 export function Group({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx("mx-3 mb-3 divide-y divide-line overflow-hidden rounded-[10px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)]", className)}>{children}</div>;
+  return <div className={cx("mx-3 mb-3 divide-y divide-line overflow-hidden rounded-[6px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)]", className)}>{children}</div>;
 }
 
 export function Row({ label, sub, leading, children, className }: { label: ReactNode; sub?: ReactNode; leading?: ReactNode; children?: ReactNode; className?: string }) {
@@ -106,7 +106,7 @@ export function Segmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className={cx("relative grid rounded-[7px] bg-inset p-1 shadow-[inset_0_0_0_1px_var(--c-line)]", className)}
+      className={cx("relative grid rounded-[6px] bg-inset p-1 shadow-[inset_0_0_0_1px_var(--c-line)]", className)}
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
     >
       <span
@@ -187,7 +187,7 @@ export function Stepper({
   const stepButton = cx(compact ? "size-10 sm:size-7" : "size-10 sm:size-8", "grid shrink-0 place-items-center rounded-[5px] text-muted transition-all hover:bg-elevated hover:text-fg active:scale-90 disabled:pointer-events-none disabled:opacity-30");
 
   return (
-    <div className={cx("flex items-center rounded-[8px]", compact ? "h-11 w-full sm:h-9" : "h-11 sm:h-10", " bg-surface-solid/70 p-0.5 shadow-[inset_0_0_0_1px_var(--c-line)] transition-shadow focus-within:shadow-[inset_0_0_0_1px_var(--c-accent),0_0_0_4px_var(--c-accent-soft)] sm:p-1")}>
+    <div className={cx("flex items-center rounded-[6px]", compact ? "h-11 w-full sm:h-9" : "h-11 sm:h-10", " bg-surface-solid/70 p-0.5 shadow-[inset_0_0_0_1px_var(--c-line)] transition-shadow focus-within:shadow-[inset_0_0_0_1px_var(--c-accent),0_0_0_4px_var(--c-accent-soft)] sm:p-1")}>
       <button type="button" onClick={() => nudge(-1)} disabled={value <= min} aria-label={`Decrease ${label}`} className={stepButton}>
         <Minus className="size-3.5" strokeWidth={2.25} />
       </button>
@@ -221,8 +221,8 @@ export function Stepper({
 
 export function Progress({ value, className }: { value: number; className?: string }) {
   return (
-    <div className={cx("h-1.5 w-full overflow-hidden rounded-full bg-[var(--c-line-strong)]", className)}>
-      <div className="h-full rounded-full bg-gold transition-[width] duration-700 ease-out" style={{ width: `${clamp(value, 0, 1) * 100}%` }} />
+    <div className={cx("h-1.5 w-full overflow-hidden rounded-[6px] bg-[var(--c-line-strong)]", className)}>
+      <div className="h-full rounded-[2px] bg-gold transition-[width] duration-700 ease-out" style={{ width: `${clamp(value, 0, 1) * 100}%` }} />
     </div>
   );
 }
@@ -310,7 +310,7 @@ export function InfoTip({ text }: { text: string }) {
             toggle();
           }
         }}
-        className="ml-0.5 inline-flex size-6 shrink-0 translate-y-[1px] cursor-pointer items-center justify-center rounded-full align-baseline text-subtle hover:text-fg focus-visible:text-fg sm:ml-1 sm:size-4 sm:translate-y-[2px]"
+        className="ml-0.5 inline-flex size-6 shrink-0 translate-y-[1px] cursor-pointer items-center justify-center rounded-[6px] align-baseline text-subtle hover:text-fg focus-visible:text-fg sm:ml-1 sm:size-4 sm:translate-y-[2px]"
       >
         <Info className="size-3.5" />
       </span>
@@ -320,7 +320,7 @@ export function InfoTip({ text }: { text: string }) {
               data-infotip
               role="note"
               style={{ position: "fixed", top: pos.top, left: pos.left, width: Math.min(260, window.innerWidth - 24) }}
-              className="z-50 rounded-xl border border-line-strong bg-surface-solid p-3 text-[12.5px] font-normal normal-case leading-snug tracking-normal text-fg shadow-lg animate-fade-in"
+              className="z-50 rounded-[12px] border border-line-strong bg-surface-solid p-3 text-[12.5px] font-normal normal-case leading-snug tracking-normal text-fg shadow-lg animate-fade-in"
             >
               {text}
             </div>,
@@ -359,13 +359,13 @@ export function Block({
       <div className="flex items-start justify-between gap-3 px-5 pb-4 pt-5 sm:px-6 sm:pt-6">
         <div className="flex min-w-0 items-start gap-3.5">
           {step ? (
-            <span className="tabular grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft font-mono text-[12.5px] font-semibold text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_28%,transparent)]">
+            <span className="tabular grid size-9 shrink-0 place-items-center rounded-[6px] bg-accent-soft font-mono text-[12.5px] font-semibold text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_28%,transparent)]">
               {step}
             </span>
           ) : (
             <span
               className={cx(
-                "grid size-9 shrink-0 place-items-center rounded-full shadow-[inset_0_0_0_1px_var(--c-line)] [&>svg]:size-[16px] [&>svg]:stroke-[1.75]",
+                "grid size-9 shrink-0 place-items-center rounded-[6px] shadow-[inset_0_0_0_1px_var(--c-line)] [&>svg]:size-[16px] [&>svg]:stroke-[1.75]",
                 srb ? "bg-gold-soft text-gold" : "bg-elevated text-muted",
               )}
             >
@@ -384,7 +384,7 @@ export function Block({
   );
 }
 
-export const tileBase = "relative min-w-0 rounded-[10px] bg-inset px-3.5 py-3.5 sm:px-4 text-left shadow-[inset_0_0_0_1px_var(--c-line)]";
+export const tileBase = "relative min-w-0 rounded-[6px] bg-inset px-3.5 py-3.5 sm:px-4 text-left shadow-[inset_0_0_0_1px_var(--c-line)]";
 export const goldTile = "bg-gold-soft shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]";
 
 /** A small figure: label, value, and an optional line under it. Clickable tiles pick what the headline shows. */

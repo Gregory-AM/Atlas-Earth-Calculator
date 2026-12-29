@@ -238,7 +238,7 @@ function DockToggle({ on, onClick, icon, children }: { on: boolean; onClick: () 
       aria-pressed={on}
       onClick={onClick}
       className={cx(
-        "flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] px-1.5 text-[11.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none sm:h-8 sm:flex-none sm:px-2.5",
+        "flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[6px] px-1.5 text-[11.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none sm:h-8 sm:flex-none sm:px-2.5",
         on
           ? "bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_34%,transparent)]"
           : "text-muted shadow-[inset_0_0_0_1px_transparent] hover:text-fg",
@@ -257,7 +257,7 @@ function RarityChip({ on, color, label, onClick }: { on: boolean; color: string;
       aria-pressed={on}
       onClick={onClick}
       className={cx(
-        "flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] px-1.5 text-[11.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none sm:h-8 sm:flex-none sm:px-2.5",
+        "flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[6px] px-1.5 text-[11.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none sm:h-8 sm:flex-none sm:px-2.5",
         on ? "bg-elevated/70 text-fg shadow-[inset_0_0_0_1px_var(--c-line)]" : "text-subtle hover:text-muted",
       )}
     >
@@ -296,7 +296,7 @@ function DelayNote() {
             // Storage blocked: it comes back next visit.
           }
         }}
-        className="grid size-6 shrink-0 place-items-center rounded-[8px] text-subtle transition-colors hover:bg-elevated hover:text-fg"
+        className="grid size-6 shrink-0 place-items-center rounded-[6px] text-subtle transition-colors hover:bg-elevated hover:text-fg"
       >
         <X className="size-3" />
       </button>
@@ -641,7 +641,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
                     <button
                       type="button"
                       onClick={zoomToGrid}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-[10px] bg-fg px-3 text-[11.5px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-88"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-fg px-3 text-[11.5px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-88"
                     >
                       <ZoomIn className="size-3.5" /> Zoom in
                     </button>
@@ -710,7 +710,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
               type="button"
               onClick={() => setPicked(null)}
               aria-label="Close parcel details"
-              className="-mr-1 -mt-1 grid size-8 shrink-0 place-items-center rounded-[8px] text-muted transition-colors hover:bg-elevated hover:text-fg"
+              className="-mr-1 -mt-1 grid size-8 shrink-0 place-items-center rounded-[6px] text-muted transition-colors hover:bg-elevated hover:text-fg"
             >
               <X className="size-4" />
             </button>
@@ -755,7 +755,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
                   });
                   window.location.href = "/calculator/";
                 }}
-                className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[10px] bg-fg text-[12px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-88 sm:h-9 sm:text-[11.5px]"
+                className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[6px] bg-fg text-[12px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-88 sm:h-9 sm:text-[11.5px]"
               >
                 <Calculator className="size-3.5" /> Use in calculator
               </button>
@@ -765,7 +765,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
             <button
               type="button"
               onClick={copy}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] text-[11.5px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)]"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[6px] text-[11.5px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)]"
             >
               {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />} {copied ? "Copied" : "Copy"}
             </button>
@@ -773,7 +773,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
               href={`https://www.google.com/maps?q=${picked.lat.toFixed(6)},${picked.lng.toFixed(6)}`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] text-[11.5px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)]"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[6px] text-[11.5px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)]"
             >
               <ExternalLink className="size-3.5" /> Open in Maps
             </a>

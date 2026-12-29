@@ -41,7 +41,7 @@ function Todo({ href, icon, tone, title, text, value }: { href: string; icon: Re
     >
       <span
         className={cx(
-          "grid size-9 shrink-0 place-items-center rounded-[10px] [&>svg]:size-4 [&>svg]:stroke-[1.8]",
+          "grid size-9 shrink-0 place-items-center rounded-[6px] [&>svg]:size-4 [&>svg]:stroke-[1.8]",
           gold ? "bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]" : "bg-accent-soft text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_30%,transparent)]",
         )}
       >
@@ -59,8 +59,8 @@ function Todo({ href, icon, tone, title, text, value }: { href: string; icon: Re
 
 function Bar({ pct, gold }: { pct: number; gold?: boolean }) {
   return (
-    <span className="block h-1.5 overflow-hidden rounded-full bg-[var(--c-line-strong)]">
-      <span className={cx("block h-full rounded-full transition-[width] duration-500", gold ? "bg-gold" : "bg-accent")} style={{ width: `${Math.max(2, Math.min(100, pct))}%` }} />
+    <span className="block h-1.5 overflow-hidden rounded-[2px] bg-[var(--c-line-strong)]">
+      <span className={cx("block h-full rounded-[2px] transition-[width] duration-500", gold ? "bg-gold" : "bg-accent")} style={{ width: `${Math.max(2, Math.min(100, pct))}%` }} />
     </span>
   );
 }
@@ -138,11 +138,11 @@ export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r:
                     <span>
                       <span className="font-semibold text-fg">{formatCount(r.totalParcels)}</span> parcels
                     </span>
-                    <span aria-hidden className="size-1 rounded-full bg-line-strong" />
+                    <span aria-hidden className="size-1 rounded-[2px] bg-line-strong" />
                     <span>
                       Boost <span className="font-semibold text-fg">{empty ? "—" : state.boostEnabled ? formatMultiplier(r.regular.multiplier) : "off"}</span>
                     </span>
-                    <span aria-hidden className="size-1 rounded-full bg-line-strong" />
+                    <span aria-hidden className="size-1 rounded-[2px] bg-line-strong" />
                     <span>
                       Passport <span className="font-semibold text-fg">+{r.passport}%</span>
                     </span>
@@ -161,7 +161,7 @@ export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r:
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <span className="inline-flex items-center gap-2">
-                          <span className="size-1.5 rounded-full bg-[var(--tone)]" />
+                          <span className="size-1.5 rounded-[2px] bg-[var(--tone)]" />
                           <Label className="text-muted">{empty ? "Example · 150 parcels" : "Your rent"}</Label>
                         </span>
                         <Chip tone="accent">{PERIOD_TABS.find((t) => t.id === period)?.label}</Chip>
@@ -188,7 +188,7 @@ export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r:
                           <Label>Your parcels</Label>
                           <span className="text-[12px] font-semibold text-fg tabular">{formatCount(rarityTotal)}</span>
                         </div>
-                        <div className="mt-2.5 flex h-2 gap-[2px] overflow-hidden rounded-full">
+                        <div className="mt-2.5 flex h-2 gap-[2px] overflow-hidden rounded-[2px]">
                           {PARCELS.filter((p) => counts[p.id] > 0).map((p) => (
                             <span key={p.id} className="h-full min-w-[3px]" style={{ flexGrow: counts[p.id], flexBasis: 0, background: p.color }} title={`${p.label}: ${counts[p.id]}`} />
                           ))}
@@ -232,7 +232,7 @@ export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r:
                             aria-pressed={active}
                             onClick={() => setPeriod(p.id)}
                             className={cx(
-                              "group flex min-h-[76px] flex-col justify-between gap-2 rounded-[14px] p-3.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 active:scale-[0.98] sm:p-4",
+                              "group flex min-h-[76px] flex-col justify-between gap-2 rounded-[6px] p-3.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 active:scale-[0.98] sm:p-4",
                               active
                                 ? "bg-accent-soft shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_45%,transparent)]"
                                 : "bg-surface-solid shadow-[inset_0_0_0_1px_var(--c-line),inset_0_1px_0_var(--c-edge-top)] hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)]",
@@ -245,7 +245,7 @@ export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r:
                               </span>
                               <span
                                 className={cx(
-                                  "grid size-4 shrink-0 place-items-center rounded-full transition-colors",
+                                  "grid size-4 shrink-0 place-items-center rounded-[4px] transition-colors",
                                   active ? "bg-accent text-on-tone" : "shadow-[inset_0_0_0_1px_var(--c-line-strong)]",
                                 )}
                               >
@@ -281,7 +281,7 @@ export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r:
                         {setup.map((s) => (
                           <li key={s.label}>
                             <a href={s.href} className="flex items-center gap-3 py-1.5 text-[12px] text-muted transition-colors hover:text-fg">
-                              <span className={cx("grid size-4 place-items-center rounded-full", s.done ? "bg-accent text-on-tone" : "shadow-[inset_0_0_0_1.5px_var(--c-line-strong)]")}>{s.done ? <Check className="size-2.5" strokeWidth={3.5} /> : null}</span>
+                              <span className={cx("grid size-4 place-items-center rounded-[2px]", s.done ? "bg-accent text-on-tone" : "shadow-[inset_0_0_0_1.5px_var(--c-line-strong)]")}>{s.done ? <Check className="size-2.5" strokeWidth={3.5} /> : null}</span>
                               {s.label}
                             </a>
                           </li>
@@ -293,13 +293,13 @@ export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r:
                   <div className="grid gap-2">
                     <a
                       href={CALCULATOR_URL}
-                      className="inline-flex h-11 items-center justify-center gap-2 rounded-[12px] bg-fg px-4 text-[12.5px] font-semibold text-[var(--c-canvas)] transition-all hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-[6px] bg-fg px-4 text-[12.5px] font-semibold text-[var(--c-canvas)] transition-all hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                     >
                       <Calculator className="size-4 shrink-0" strokeWidth={1.8} /> {empty ? "Add your parcels" : "Update my numbers"}
                     </a>
                     <a
                       href={MAP_URL}
-                      className="inline-flex h-11 items-center justify-center gap-2 rounded-[12px] bg-inset px-4 text-[12.5px] font-medium text-fg shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-[6px] bg-inset px-4 text-[12.5px] font-medium text-fg shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                     >
                       <MapIcon className="size-4 shrink-0 text-accent" strokeWidth={1.8} /> {saved ? "My parcels on the map" : "Find me on the map"}
                     </a>
@@ -315,7 +315,7 @@ export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r:
                     >
                       <div className="flex items-center justify-between gap-3">
                         <span className="flex items-center gap-3">
-                          <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]">
+                          <span className="grid size-9 shrink-0 place-items-center rounded-[6px] bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]">
                             <Coins className="size-4" />
                           </span>
                           <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-fg">Atlas Bucks</h2>
@@ -350,7 +350,7 @@ export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r:
                     >
                       <div className="flex items-center justify-between gap-3">
                         <span className="flex items-center gap-3">
-                          <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]">
+                          <span className="grid size-9 shrink-0 place-items-center rounded-[6px] bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]">
                             <Trophy className="size-4" />
                           </span>
                           <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-fg">Season pass</h2>
@@ -385,7 +385,7 @@ export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r:
                     >
                       <div className="flex items-center justify-between gap-3">
                         <span className="flex items-center gap-3">
-                          <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_30%,transparent)]">
+                          <span className="grid size-9 shrink-0 place-items-center rounded-[6px] bg-accent-soft text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_30%,transparent)]">
                             <Hash className="size-4" />
                           </span>
                           <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-fg">Your tiers</h2>

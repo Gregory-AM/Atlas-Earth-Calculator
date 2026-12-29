@@ -327,7 +327,7 @@ body.season-page {
 
   /* Rent calculator dashboard: solid surfaces, crisp hairlines, no glass. */
   .calc-shell {
-    border-radius: 12px;
+    border-radius: 8px;
     background: var(--c-surface-solid);
     box-shadow:
       0 0 0 1px var(--c-line),
@@ -356,7 +356,7 @@ body.season-page {
   }
   .calc-card {
     position: relative;
-    border-radius: 10px;
+    border-radius: 6px;
     background: var(--c-surface-solid);
     box-shadow: inset 0 0 0 1px var(--c-line);
   }
@@ -369,14 +369,14 @@ body.season-page {
   }
   /* Rent calculator redesign: a soft framed surface and a tone-tinted statement panel. */
   .rc-surface {
-    border-radius: 16px;
+    border-radius: 12px;
     background: var(--c-surface-solid);
     box-shadow: inset 0 0 0 1px var(--c-line);
   }
   .rc-hero {
     position: relative;
     overflow: clip;
-    border-radius: 18px;
+    border-radius: 12px;
     background:
       radial-gradient(110% 130% at 100% 0%, var(--tone-glow), transparent 58%),
       linear-gradient(168deg, color-mix(in oklab, var(--tone) 9%, var(--c-surface-solid)), var(--c-surface-solid) 62%);
@@ -420,7 +420,7 @@ body.season-page {
   /* Player dashboard cards and page change motion. */
   .dash-card {
     position: relative;
-    border-radius: 14px;
+    border-radius: 8px;
     background: color-mix(in oklab, var(--c-surface-solid) 88%, var(--c-canvas));
     box-shadow:
       inset 0 0 0 1px var(--c-line),
@@ -440,7 +440,7 @@ body.season-page {
 
 /* ---- Season pass page: flat dashboard panels with a single gold accent ----------------------------- */
 .sp-panel {
-  border-radius: 16px;
+  border-radius: 12px;
   background: var(--c-surface-solid);
   box-shadow:
     inset 0 0 0 1px var(--c-line),
@@ -520,7 +520,7 @@ body.season-page {
   background: color-mix(in oklab, var(--c-surface-solid) 92%, transparent);
   backdrop-filter: blur(22px) saturate(1.5);
   -webkit-backdrop-filter: blur(22px) saturate(1.5);
-  border-radius: 16px;
+  border-radius: 12px;
   box-shadow:
     inset 0 0 0 1px var(--c-line),
     inset 0 1px 0 var(--c-edge-top),
@@ -671,7 +671,7 @@ body.season-page {
   background: color-mix(in oklab, var(--c-surface-solid) 92%, transparent);
   backdrop-filter: blur(22px) saturate(1.5);
   -webkit-backdrop-filter: blur(22px) saturate(1.5);
-  border-radius: 16px;
+  border-radius: 12px;
   box-shadow:
     inset 0 0 0 1px var(--c-line),
     inset 0 1px 0 var(--c-edge-top),

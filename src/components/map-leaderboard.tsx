@@ -11,7 +11,7 @@ type Problem = { text: string };
 
 type Place = Required<LeaderboardPlace>;
 
-const field = "h-9 w-full min-w-0 rounded-[10px] bg-inset px-3 text-[13px] text-fg shadow-[inset_0_0_0_1px_var(--c-line)] placeholder:text-subtle focus:outline-none focus:shadow-[inset_0_0_0_1px_var(--c-accent)]";
+const field = "h-9 w-full min-w-0 rounded-[6px] bg-inset px-3 text-[13px] text-fg shadow-[inset_0_0_0_1px_var(--c-line)] placeholder:text-subtle focus:outline-none focus:shadow-[inset_0_0_0_1px_var(--c-accent)]";
 
 /** A text box that picks its value when Enter is pressed or the box is left, so a half-typed name is never asked for. */
 function SlugField({ label, placeholder, value, onPick }: { label: string; placeholder: string; value: string; onPick: (slug: string) => void }) {
@@ -39,7 +39,7 @@ function Avatar({ url }: { url: string | null }) {
   return url ? (
     <img src={url} alt="" width={32} height={32} loading="lazy" className="size-8 shrink-0 rounded-full object-cover" />
   ) : (
-    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-inset text-subtle shadow-[inset_0_0_0_1px_var(--c-line)]">
+    <span className="grid size-8 shrink-0 place-items-center rounded-[6px] bg-inset text-subtle shadow-[inset_0_0_0_1px_var(--c-line)]">
       <User className="size-3.5" />
     </span>
   );
@@ -149,7 +149,7 @@ export function MapLeaderboard({ onClose, mapCentre }: { onClose: () => void; ma
           type="button"
           onClick={onClose}
           aria-label="Hide the leaderboard"
-          className="-mr-1 -mt-1 grid size-8 place-items-center rounded-[8px] text-muted transition-colors hover:bg-elevated hover:text-fg"
+          className="-mr-1 -mt-1 grid size-8 place-items-center rounded-[6px] text-muted transition-colors hover:bg-elevated hover:text-fg"
         >
           <X className="size-4" />
         </button>
@@ -193,7 +193,7 @@ export function MapLeaderboard({ onClose, mapCentre }: { onClose: () => void; ma
                 {scope === "city" ? <SlugField label="City" placeholder="City, e.g. Cedar Park" value={place.city} onPick={(city) => setPlace({ ...place, city })} /> : null}
               </div>
             ) : null}
-            <button type="button" onClick={() => void useMap()} disabled={finding === "busy"} className="inline-flex h-9 items-center justify-center gap-2 self-start rounded-[10px] px-3 text-[12px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:bg-elevated hover:text-fg disabled:opacity-50">
+            <button type="button" onClick={() => void useMap()} disabled={finding === "busy"} className="inline-flex h-9 items-center justify-center gap-2 self-start rounded-[6px] px-3 text-[12px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:bg-elevated hover:text-fg disabled:opacity-50">
               <LocateFixed className="size-3.5" /> {finding === "busy" ? "Looking…" : "Use where the map is"}
             </button>
             {finding === "none" ? <p className="text-[11.5px] text-subtle">Couldn&apos;t tell which place that is. Pick it from the lists instead.</p> : null}
@@ -203,7 +203,7 @@ export function MapLeaderboard({ onClose, mapCentre }: { onClose: () => void; ma
           <span>{where}</span>
           {board?.source === "live" && !board.stale ? (
             <span className="inline-flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.16em]">
-              <span className="size-1.5 rounded-full bg-gold" /> Live
+              <span className="size-1.5 rounded-[2px] bg-gold" /> Live
             </span>
           ) : board?.source === "snapshot" ? (
             <span>Saved {new Date(board.updatedAt).toLocaleDateString()}</span>
@@ -211,7 +211,7 @@ export function MapLeaderboard({ onClose, mapCentre }: { onClose: () => void; ma
         </p>
       </div>
 
-      {board?.stale ? <p className="mx-5 mt-2 rounded-[10px] bg-gold-soft px-3 py-2 text-[11.5px] leading-snug text-gold">{board.staleReason === "expired" ? "Live boards are paused: showing the last board we had." : "Atlas Earth did not answer: showing the last board we had."}</p> : null}
+      {board?.stale ? <p className="mx-5 mt-2 rounded-[6px] bg-gold-soft px-3 py-2 text-[11.5px] leading-snug text-gold">{board.staleReason === "expired" ? "Live boards are paused: showing the last board we had." : "Atlas Earth did not answer: showing the last board we had."}</p> : null}
 
       <div className="mt-3 min-h-0 flex-1 overflow-y-auto px-5 pb-1">
         {needs ? (
@@ -223,7 +223,7 @@ export function MapLeaderboard({ onClose, mapCentre }: { onClose: () => void; ma
         ) : !board ? (
           <ul aria-busy className="flex flex-col gap-1 py-1">
             {Array.from({ length: 9 }, (_, i) => (
-              <li key={i} className="h-10 animate-pulse rounded-[10px] bg-inset" />
+              <li key={i} className="h-10 animate-pulse rounded-[6px] bg-inset" />
             ))}
           </ul>
         ) : board.entries.length ? (
@@ -240,11 +240,11 @@ export function MapLeaderboard({ onClose, mapCentre }: { onClose: () => void; ma
       {(
       <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-2.5 sm:px-5">
         <div className="flex items-center gap-0.5">
-          <button type="button" onClick={() => setPage(page - 1)} disabled={page <= 1 || loading} aria-label="Previous page" className="grid size-7 place-items-center rounded-[8px] text-muted transition-colors hover:bg-elevated hover:text-fg disabled:opacity-30">
+          <button type="button" onClick={() => setPage(page - 1)} disabled={page <= 1 || loading} aria-label="Previous page" className="grid size-7 place-items-center rounded-[6px] text-muted transition-colors hover:bg-elevated hover:text-fg disabled:opacity-30">
             <ChevronLeft className="size-3.5" />
           </button>
           <span className="min-w-[3.25rem] text-center font-mono text-[10.5px] text-subtle tabular">Page {page}</span>
-          <button type="button" onClick={() => setPage(page + 1)} disabled={!board?.hasMore || loading} aria-label="Next page" className="grid size-7 place-items-center rounded-[8px] text-muted transition-colors hover:bg-elevated hover:text-fg disabled:opacity-30">
+          <button type="button" onClick={() => setPage(page + 1)} disabled={!board?.hasMore || loading} aria-label="Next page" className="grid size-7 place-items-center rounded-[6px] text-muted transition-colors hover:bg-elevated hover:text-fg disabled:opacity-30">
             <ChevronRight className="size-3.5" />
           </button>
         </div>

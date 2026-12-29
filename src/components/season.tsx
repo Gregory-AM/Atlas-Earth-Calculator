@@ -117,7 +117,7 @@ function RewardTile({ reward, lane, done, locked, onToggle }: { reward: Reward; 
       aria-label={`${reward.amount ?? ""} ${label}, ${pass ? "season pass" : "free"}${locked ? ", needs the season pass" : on ? ", collected" : ""}`.trim()}
       onClick={onToggle}
       className={cx(
-        "group relative flex h-full w-full flex-col rounded-[12px] p-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:p-3",
+        "group relative flex h-full w-full flex-col rounded-[6px] p-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:p-3",
         locked
           ? "cursor-not-allowed bg-inset/40 opacity-45 shadow-[inset_0_0_0_1px_var(--c-line)]"
           : on
@@ -135,18 +135,18 @@ function RewardTile({ reward, lane, done, locked, onToggle }: { reward: Reward; 
           {locked ? (
             <Lock className="size-3.5 text-subtle" />
           ) : on ? (
-            <span className="grid size-5 place-items-center rounded-full text-[#0b0f0d]" style={{ background: color }}>
+            <span className="grid size-5 place-items-center rounded-[4px] text-[#0b0f0d]" style={{ background: color }}>
               <Check className="size-3.5" strokeWidth={3.2} />
             </span>
           ) : (
-            <span className="size-5 rounded-full shadow-[inset_0_0_0_1.5px_var(--c-line-strong)] transition-shadow group-hover:shadow-[inset_0_0_0_1.5px_var(--c-subtle)]" />
+            <span className="size-5 rounded-[6px] shadow-[inset_0_0_0_1.5px_var(--c-line-strong)] transition-shadow group-hover:shadow-[inset_0_0_0_1.5px_var(--c-subtle)]" />
           )}
         </span>
       </span>
       <span className="mt-2.5 flex w-full items-center gap-2.5">
         <span
           className={cx(
-            "grid size-8 shrink-0 place-items-center rounded-[9px] transition-transform duration-200 [&>svg]:size-[16px] [&>svg]:stroke-[1.75]",
+            "grid size-8 shrink-0 place-items-center rounded-[6px] transition-transform duration-200 [&>svg]:size-[16px] [&>svg]:stroke-[1.75]",
             on ? "scale-100" : "group-hover:scale-105",
           )}
           style={{
@@ -175,36 +175,17 @@ function RewardTile({ reward, lane, done, locked, onToggle }: { reward: Reward; 
   );
 }
 
-/* ------------------------------------------------------------- hero ring */
+/* ------------------------------------------------------------- hero percent */
 
-/** A flat ring that fills as you collect. */
-function Ring({ pct }: { pct: number }) {
-  const r = 46;
-  const c = 2 * Math.PI * r;
+/** How much of the month's rewards are collected, as a plain figure. */
+function Collected({ pct }: { pct: number }) {
   return (
-    <div className="relative grid size-[88px] shrink-0 place-items-center sm:size-[120px] lg:size-[132px]" role="img" aria-label={`${pct}% of your rewards collected`}>
-      <svg viewBox="0 0 124 124" className="absolute inset-0 -rotate-90">
-        <circle cx="62" cy="62" r={r} fill="none" stroke="var(--c-line-strong)" strokeWidth="5" />
-        <circle
-          cx="62"
-          cy="62"
-          r={r}
-          fill="none"
-          stroke="var(--c-gold)"
-          strokeWidth="5"
-          strokeLinecap="round"
-          strokeDasharray={c}
-          strokeDashoffset={c * (1 - pct / 100)}
-          style={{ transition: "stroke-dashoffset 0.6s ease" }}
-        />
-      </svg>
-      <div className="relative text-center">
-        <p className="text-[22px] font-semibold leading-none tracking-[-0.04em] text-fg tabular sm:text-[30px] lg:text-[34px]">
-          {pct}
-          <span className="text-[0.6em] font-medium text-subtle">%</span>
-        </p>
-        <p className="mt-1.5 font-mono text-[7.5px] uppercase tracking-[0.16em] text-subtle sm:text-[8.5px]">collected</p>
-      </div>
+    <div className="shrink-0 text-right" role="img" aria-label={`${pct}% of your rewards collected`}>
+      <p className="text-[32px] font-semibold leading-none tracking-[-0.04em] text-gold tabular sm:text-[44px] lg:text-[48px]">
+        {pct}
+        <span className="text-[0.55em] font-medium">%</span>
+      </p>
+      <p className="mt-1.5 font-mono text-[8px] uppercase tracking-[0.16em] text-subtle sm:text-[9px]">collected</p>
     </div>
   );
 }
@@ -321,7 +302,7 @@ export function SeasonPage({ dark, onToggleTheme }: { dark: boolean; onToggleThe
             aria-checked={on}
             onClick={() => setS({ ...s, pass: o.pass })}
             className={cx(
-              "flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-[14px] px-2 py-3 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 active:scale-[0.98]",
+              "flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-[6px] px-2 py-3 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 active:scale-[0.98]",
               on
                 ? o.pass
                   ? "bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_45%,transparent)]"
@@ -352,7 +333,7 @@ export function SeasonPage({ dark, onToggleTheme }: { dark: boolean; onToggleThe
                 <div className="flex shrink-0 items-center gap-2">
                   <p className="hidden items-center gap-2.5 font-mono text-[10.5px] uppercase tracking-[0.12em] text-subtle tabular md:flex">
                     <span>{monthName}</span>
-                    <span aria-hidden className="size-1 rounded-full bg-line-strong" />
+                    <span aria-hidden className="size-1 rounded-[2px] bg-line-strong" />
                     <span>
                       Ends <span className="font-semibold text-gold">{endsOn}</span>
                     </span>
@@ -366,7 +347,7 @@ export function SeasonPage({ dark, onToggleTheme }: { dark: boolean; onToggleThe
             {/* Phones: two screens, like app tabs. Sticks to the top when you scroll. */}
             <nav aria-label="Season pass screens" className="sticky top-[env(safe-area-inset-top)] z-30 border-y border-line bg-[color-mix(in_oklab,var(--c-canvas)_86%,transparent)] backdrop-blur-xl lg:hidden">
               <div className="mx-auto w-full max-w-[1280px] px-4 py-2.5 sm:px-6">
-                <div role="tablist" aria-label="Season pass screens" className="grid grid-cols-2 gap-1 rounded-[14px] bg-inset p-1 shadow-[inset_0_0_0_1px_var(--c-line)]">
+                <div role="tablist" aria-label="Season pass screens" className="grid grid-cols-2 gap-1 rounded-[6px] bg-inset p-1 shadow-[inset_0_0_0_1px_var(--c-line)]">
                   {([
                     { id: "overview", label: "Overview", icon: <LayoutDashboard className="size-3.5" strokeWidth={1.9} /> },
                     { id: "ladder", label: "Ladder", icon: <Layers className="size-3.5" strokeWidth={1.9} /> },
@@ -380,7 +361,7 @@ export function SeasonPage({ dark, onToggleTheme }: { dark: boolean; onToggleThe
                       aria-selected={view === tab.id}
                       onClick={() => pick(tab.id)}
                       className={cx(
-                        "inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] text-[12.5px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 active:scale-[0.98]",
+                        "inline-flex h-11 items-center justify-center gap-1.5 rounded-[6px] text-[12.5px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 active:scale-[0.98]",
                         view === tab.id
                           ? "bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_34%,transparent)]"
                           : "text-muted hover:text-fg",
@@ -433,7 +414,7 @@ export function SeasonPage({ dark, onToggleTheme }: { dark: boolean; onToggleThe
                             On your <span className={s.pass ? "font-semibold text-gold" : "font-semibold text-fg"}>{s.pass ? "season pass" : "free"} track</span> · <span className="whitespace-nowrap">resets {endsOn}</span>
                           </p>
                         </div>
-                        <Ring pct={pct} />
+                        <Collected pct={pct} />
                       </div>
 
                       {/* One step per level: lit gold once the level is done, and brighter on the next level. */}
@@ -446,7 +427,7 @@ export function SeasonPage({ dark, onToggleTheme }: { dark: boolean; onToggleThe
                               <span
                                 key={l.level}
                                 className={cx(
-                                  "h-1.5 flex-1 rounded-full transition-colors duration-300",
+                                  "h-1.5 flex-1 rounded-[2px] transition-colors duration-300",
                                   done ? "bg-gold" : next ? "bg-[color-mix(in_oklab,var(--c-gold)_40%,transparent)]" : "bg-[var(--c-line-strong)]",
                                 )}
                               />
@@ -490,7 +471,7 @@ export function SeasonPage({ dark, onToggleTheme }: { dark: boolean; onToggleThe
                     <div className="flex items-center justify-between gap-3 px-5 py-4 sm:px-6 sm:py-5">
                       <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-fg">This month</h2>
                       <span className="inline-flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.16em] text-subtle">
-                        <span className="size-1.5 rounded-full bg-gold" /> Live
+                        <span className="size-1.5 rounded-[2px] bg-gold" /> Live
                       </span>
                     </div>
 
@@ -508,7 +489,7 @@ export function SeasonPage({ dark, onToggleTheme }: { dark: boolean; onToggleThe
                             <div
                               key={u.l}
                               className={cx(
-                                "rounded-[14px] px-1 py-3.5 text-center",
+                                "rounded-[6px] px-1 py-3.5 text-center",
                                 i === 0
                                   ? "bg-gold-soft shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]"
                                   : "bg-inset shadow-[inset_0_0_0_1px_var(--c-line)]",
@@ -523,9 +504,9 @@ export function SeasonPage({ dark, onToggleTheme }: { dark: boolean; onToggleThe
                           <span>{Math.round(elapsed)}% of {monthName} gone</span>
                           <span className="tabular">{cd.days}d {cd.hours}h left</span>
                         </div>
-                        <div className="mt-2 h-1 overflow-hidden rounded-full bg-[var(--c-line-strong)]">
+                        <div className="mt-2 h-1 overflow-hidden rounded-[2px] bg-[var(--c-line-strong)]">
                           <div
-                            className="h-full rounded-full bg-gold transition-[width] duration-500"
+                            className="h-full rounded-[2px] bg-gold transition-[width] duration-500"
                             style={{ width: `${elapsed}%` }}
                           />
                         </div>
@@ -547,7 +528,7 @@ export function SeasonPage({ dark, onToggleTheme }: { dark: boolean; onToggleThe
                         <button
                           type="button"
                           onClick={() => setS({ ...s, free: [], premium: [] })}
-                          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-inset text-[12.5px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:bg-elevated hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:h-10"
+                          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[6px] bg-inset text-[12.5px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:bg-elevated hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:h-10"
                         >
                           <RotateCcw className="size-3.5" /> Clear all ticks
                         </button>
@@ -592,7 +573,7 @@ export function SeasonPage({ dark, onToggleTheme }: { dark: boolean; onToggleThe
                                 aria-label={`Level ${l.level}: ${done ? "undo this level and the ones after it" : "collect everything up to this level"}`}
                                 title={done ? "Undo this level and later ones" : "Collect everything up to here"}
                                 className={cx(
-                                  "grid size-11 place-items-center rounded-full font-mono text-[12.5px] font-semibold tabular transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 active:scale-95 sm:size-10",
+                                  "grid size-11 place-items-center rounded-[6px] font-mono text-[12.5px] font-semibold tabular transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 active:scale-95 sm:size-10",
                                   done
                                     ? "sp-medal-done"
                                     : isNext
@@ -626,7 +607,7 @@ export function SeasonPage({ dark, onToggleTheme }: { dark: boolean; onToggleThe
                       </div>
                       <a
                         href={BUCKS_URL}
-                        className="inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-[10px] bg-gold px-4 text-[13px] font-semibold text-on-tone shadow-[0_10px_24px_-14px_var(--c-gold)] transition-all duration-150 hover:brightness-[1.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 active:scale-[0.98] sm:h-10 sm:w-auto"
+                        className="inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-[6px] bg-gold px-4 text-[13px] font-semibold text-on-tone shadow-[0_10px_24px_-14px_var(--c-gold)] transition-all duration-150 hover:brightness-[1.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 active:scale-[0.98] sm:h-10 sm:w-auto"
                       >
                         Open the Atlas Bucks planner <ArrowRight className="size-4" />
                       </a>
@@ -651,7 +632,7 @@ export function SeasonPage({ dark, onToggleTheme }: { dark: boolean; onToggleThe
         aria-hidden={view === "overview"}
         tabIndex={view === "overview" ? -1 : 0}
         className={cx(
-          "sp-panel fixed inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 rounded-[18px] py-3 pl-4 pr-2.5 text-left shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)] transition-all duration-300 lg:hidden",
+          "sp-panel fixed inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 rounded-[12px] py-3 pl-4 pr-2.5 text-left shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)] transition-all duration-300 lg:hidden",
           view === "overview" ? "pointer-events-none translate-y-[140%] opacity-0" : "translate-y-0 opacity-100",
         )}
       >
@@ -659,7 +640,7 @@ export function SeasonPage({ dark, onToggleTheme }: { dark: boolean; onToggleThe
           <span className="block font-mono text-[9px] uppercase tracking-[0.14em] text-subtle">Still to collect</span>
           <span className="mt-0.5 block truncate text-[16px] font-semibold tracking-[-0.02em] text-gold tabular">{fmt(remaining)} AB</span>
         </span>
-        <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-gold px-3.5 text-[12px] font-semibold text-on-tone">
+        <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[6px] bg-gold px-3.5 text-[12px] font-semibold text-on-tone">
           Overview <ArrowRight className="size-4" strokeWidth={2.4} />
         </span>
       </button>

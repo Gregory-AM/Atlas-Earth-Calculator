@@ -75,7 +75,7 @@ function SectionHeading({ index, label, title, intro, tone, className }: { index
       <div className="flex items-center gap-3">
         {index ? <span className="font-mono text-[11px] tabular text-subtle">{index}</span> : null}
         <p className={cx("hp-kicker flex items-center gap-2", tone === "gold" && "text-gold")}>
-          <span aria-hidden className={cx("size-1 rounded-full", tone === "gold" ? "bg-gold" : "bg-accent")} />
+          <span aria-hidden className={cx("size-1 rounded-[2px]", tone === "gold" ? "bg-gold" : "bg-accent")} />
           {label}
         </p>
         <span aria-hidden className="hidden h-px flex-1 bg-line sm:block" />
@@ -411,7 +411,7 @@ export function Intro() {
       <div className="hp-wrap pb-16 pt-8 sm:pb-24 sm:pt-12">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
           <p className="hp-kicker flex items-center gap-2">
-            <span aria-hidden className="size-1 rounded-full bg-accent" />
+            <span aria-hidden className="size-1 rounded-[2px] bg-accent" />
             Atlas Earth · The complete toolkit
           </p>
           <p className="hp-kicker">Independent guide · No account · Saved in this browser</p>
@@ -772,11 +772,11 @@ export function BucksSection({ state }: { state: AppState }) {
           </div>
 
           <div className="mt-10">
-            <div className="relative h-2 rounded-full bg-[var(--c-line)]">
-              <span className="absolute inset-y-0 left-0 rounded-full bg-gold" style={{ width: `${goalPct}%` }} />
+            <div className="relative h-2 rounded-[6px] bg-[var(--c-line)]">
+              <span className="absolute inset-y-0 left-0 rounded-[6px] bg-gold" style={{ width: `${goalPct}%` }} />
               <span
                 aria-hidden
-                className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--c-surface-solid)] bg-gold"
+                className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-[2px] border-2 border-[var(--c-surface-solid)] bg-gold"
                 style={{ left: `${goalPct}%` }}
               />
             </div>
@@ -912,7 +912,7 @@ function PassportLadder() {
           <span
             key={tier.minBadges}
             className={cx(
-              "absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent",
+              "absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-[2px] bg-accent",
               i === tiers.length - 1 ? "opacity-100" : "opacity-40",
             )}
             style={{ left: `${(i / (tiers.length - 1)) * 100}%` }}
@@ -992,7 +992,7 @@ function SeasonSection() {
                         <span className="block rounded-[2px] bg-accent/85" style={{ height: `${Math.max(free[i] > 0 ? 3 : 0, (free[i] / top) * 100)}%` }} />
                       </>
                     ) : (
-                      <span className="mx-auto mb-1 block size-2 rounded-full bg-gold/70 shadow-[0_0_0_3px_color-mix(in_oklab,var(--c-gold)_18%,transparent)]" />
+                      <span className="mx-auto mb-1 block size-2 rounded-[2px] bg-gold/70 shadow-[0_0_0_3px_color-mix(in_oklab,var(--c-gold)_18%,transparent)]" />
                     )}
                   </div>
                 ))}
@@ -1645,7 +1645,7 @@ export function SiteFooter() {
             </p>
             <a
               href={CALCULATOR_URL}
-              className="mt-6 inline-flex h-9 items-center gap-2 rounded-[8px] bg-fg px-3.5 text-[12.5px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-85"
+              className="mt-6 inline-flex h-9 items-center gap-2 rounded-[6px] bg-fg px-3.5 text-[12.5px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-85"
             >
               Open the calculator <span aria-hidden>→</span>
             </a>

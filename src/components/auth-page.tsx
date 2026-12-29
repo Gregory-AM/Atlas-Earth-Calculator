@@ -41,7 +41,7 @@ function Preview({ parcels, rentMonth, bucks, entries, example }: { parcels: num
   const ghost = [36, 50, 44, 58, 52, 68, 62, 80];
   return (
     <div aria-hidden className="relative z-10 mt-8 hidden sm:block">
-      <div className="rounded-[16px] border border-line bg-[color-mix(in_oklab,var(--c-surface-solid)_82%,transparent)] p-4 shadow-[0_28px_70px_-34px_rgba(0,0,0,0.75),inset_0_1px_0_var(--c-edge-top)] backdrop-blur-xl">
+      <div className="rounded-[12px] border border-line bg-[color-mix(in_oklab,var(--c-surface-solid)_82%,transparent)] p-4 shadow-[0_28px_70px_-34px_rgba(0,0,0,0.75),inset_0_1px_0_var(--c-edge-top)] backdrop-blur-xl">
         <div className="flex items-center justify-between gap-3">
           <Label>Monthly history</Label>
           <span
@@ -117,7 +117,7 @@ export function AuthPage({ mode, state, r, dark, onToggleTheme }: { mode: "signi
               <div className="flex items-center justify-between gap-3">
                 <a
                   href={CALCULATOR_URL}
-                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[8px] bg-inset px-3 text-[12px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[6px] bg-inset px-3 text-[12px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                 >
                   <ArrowLeft className="size-3.5" /> Calculator
                 </a>
@@ -159,7 +159,7 @@ export function AuthPage({ mode, state, r, dark, onToggleTheme }: { mode: "signi
                         <li key={perk.title} className="flex items-start gap-3 py-3.5">
                           <span
                             className={cx(
-                              "grid size-8 shrink-0 place-items-center rounded-[9px] [&>svg]:size-4 [&>svg]:stroke-[1.8]",
+                              "grid size-8 shrink-0 place-items-center rounded-[6px] [&>svg]:size-4 [&>svg]:stroke-[1.8]",
                               perk.tone === "gold"
                                 ? "bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]"
                                 : "bg-accent-soft text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_30%,transparent)]",
@@ -192,7 +192,7 @@ export function AuthPage({ mode, state, r, dark, onToggleTheme }: { mode: "signi
 
               <p className="mt-6 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] text-subtle">
                 <span>Your numbers stay in this browser until you sign in.</span>
-                <span aria-hidden className="hidden size-1 rounded-full bg-line-strong sm:block" />
+                <span aria-hidden className="hidden size-1 rounded-[2px] bg-line-strong sm:block" />
                 <a href="/privacy/" className="underline underline-offset-4 transition-colors hover:text-fg">
                   Privacy
                 </a>

@@ -297,7 +297,7 @@ function Chart({ state, days, span, adsPerDay, targetWord }: { state: AppState; 
 
         {hp ? (
           <div
-            className="pointer-events-none absolute z-10 w-[156px] -translate-x-1/2 rounded-[10px] bg-surface-solid px-3 py-2.5 shadow-[0_12px_30px_-12px_rgba(0,0,0,0.7),inset_0_0_0_1px_var(--c-line-strong)]"
+            className="pointer-events-none absolute z-10 w-[156px] -translate-x-1/2 rounded-[6px] bg-surface-solid px-3 py-2.5 shadow-[0_12px_30px_-12px_rgba(0,0,0,0.7),inset_0_0_0_1px_var(--c-line-strong)]"
             style={{ left: tipLeft, top: 0 }}
           >
             <Label>{hp.day === 0 ? "Today" : n <= 1 ? `In ${formatSpan(hp.day * 24)}` : `Day ${formatCount(Math.ceil(hp.day))} · ${dateAfter(hp.day)}`}</Label>
@@ -352,7 +352,7 @@ function Chart({ state, days, span, adsPerDay, targetWord }: { state: AppState; 
           </span>
           {proj.markers.length > 0 ? (
             <span className="inline-flex items-center gap-1.5">
-              <span className="size-1.5 rounded-full border border-gold" /> Big login day
+              <span className="size-1.5 rounded-[2px] border border-gold" /> Big login day
             </span>
           ) : null}
         </div>
@@ -479,7 +479,7 @@ function ResultHero({ state, mode }: { state: AppState; mode: Mode }) {
       <div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="inline-flex items-center gap-2">
-            <span className="size-1.5 rounded-full bg-gold" />
+            <span className="size-1.5 rounded-[2px] bg-gold" />
             <Label className="text-muted">{goalMode ? "Days to your goal" : "Earn over time"}</Label>
           </span>
           <Label>{eyebrow}</Label>
@@ -488,7 +488,7 @@ function ResultHero({ state, mode }: { state: AppState; mode: Mode }) {
         {done ? (
           <>
             <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3 sm:mt-8">
-              <span className="grid size-11 shrink-0 place-items-center rounded-full bg-gold text-on-tone shadow-[0_10px_24px_-10px_var(--c-gold)] sm:size-12">
+              <span className="grid size-11 shrink-0 place-items-center rounded-[6px] bg-gold text-on-tone shadow-[0_10px_24px_-10px_var(--c-gold)] sm:size-12">
                 <Check className="size-5 sm:size-6" strokeWidth={2.8} />
               </span>
               <div className="min-w-0">
@@ -496,8 +496,8 @@ function ResultHero({ state, mode }: { state: AppState; mode: Mode }) {
                 <p className="mt-2.5 text-[12.5px] leading-snug text-muted sm:text-[14px]">{foot}</p>
               </div>
             </div>
-            <div className="mt-6 h-1.5 overflow-hidden rounded-full bg-[var(--c-line-strong)]">
-              <div className="h-full w-full rounded-full bg-gold" />
+            <div className="mt-6 h-1.5 overflow-hidden rounded-[2px] bg-[var(--c-line-strong)]">
+              <div className="h-full w-full rounded-[2px] bg-gold" />
             </div>
             <dl className="mt-6 grid grid-cols-3 gap-4 border-t border-line pt-5 sm:divide-x sm:divide-line">
               <HeroStat label="You have" value={formatCount(state.bucksOwned)} />
@@ -520,8 +520,8 @@ function ResultHero({ state, mode }: { state: AppState; mode: Mode }) {
                 <span><span className="font-semibold text-fg tabular">{formatCount(state.bucksOwned)} of {formatCount(state.bucksGoal)} AB</span> in your balance</span>
                 <span className="font-semibold text-gold tabular">{goalPct}%</span>
               </div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--c-line-strong)]">
-                <div className="h-full rounded-full bg-gold transition-[width] duration-500" style={{ width: `${Math.max(2, goalPct)}%` }} />
+              <div className="mt-2 h-1.5 overflow-hidden rounded-[2px] bg-[var(--c-line-strong)]">
+                <div className="h-full rounded-[2px] bg-gold transition-[width] duration-500" style={{ width: `${Math.max(2, goalPct)}%` }} />
               </div>
             </div>
 
@@ -591,7 +591,7 @@ function Result({ state, mode }: { state: AppState; mode: Mode }) {
         note={done ? "Your target line and your balance today." : goalMode ? "Day by day, up to your goal." : "Your balance plus what you earn, day by day."}
         aside={<Chip tone="gold">{done ? (goalMode ? "Goal complete" : "Amount reached") : goalMode ? `${formatCount(state.bucksGoal)} goal` : `Earn ${formatCount(state.bucksGoal)} AB`}</Chip>}
       >
-        <div className="rounded-[12px] bg-inset p-3 shadow-[inset_0_0_0_1px_var(--c-line)] sm:p-5">
+        <div className="rounded-[6px] bg-inset p-3 shadow-[inset_0_0_0_1px_var(--c-line)] sm:p-5">
           {done ? (
             <DoneChart state={state} targetWord={goalMode ? "Goal" : "Amount"} />
           ) : (
@@ -607,7 +607,7 @@ function Result({ state, mode }: { state: AppState; mode: Mode }) {
             note="How your plan adds up."
             aside={<Chip tone="gold">{goalMode ? `${formatCount(state.bucksGoal)} AB goal` : `Earn ${formatCount(state.bucksGoal)} AB`}</Chip>}
           >
-            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[14px] bg-[var(--c-line)] shadow-[inset_0_0_0_1px_var(--c-line)] sm:grid-cols-3">
+            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[6px] bg-[var(--c-line)] shadow-[inset_0_0_0_1px_var(--c-line)] sm:grid-cols-3">
               {details.map((d) => (
                 <div key={d.label} className="min-w-0 bg-[var(--c-surface-solid)] px-4 py-4">
                   <dt className="font-mono text-[9px] uppercase tracking-[0.15em] text-subtle">{d.label}</dt>
@@ -673,7 +673,7 @@ function Pill({ active, onClick, children }: { active: boolean; onClick: () => v
       onClick={onClick}
       aria-pressed={active}
       className={cx(
-        "inline-flex min-h-[40px] items-center justify-center rounded-[8px] px-3 py-1.5 text-[12px] font-semibold transition-all tabular active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:min-h-[32px] sm:rounded-[6px] sm:px-2 sm:text-[11.5px]",
+        "inline-flex min-h-[40px] items-center justify-center rounded-[6px] px-3 py-1.5 text-[12px] font-semibold transition-all tabular active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:min-h-[32px] sm:rounded-[6px] sm:px-2 sm:text-[11.5px]",
         active ? "bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_45%,transparent)]" : "text-muted shadow-[inset_0_0_0_1px_var(--c-line)] hover:text-fg",
       )}
     >
@@ -688,13 +688,13 @@ function ActionButton({ onClick, primary, title, sub, icon }: { onClick: () => v
       type="button"
       onClick={onClick}
       className={cx(
-        "flex min-w-0 flex-1 items-center gap-2.5 rounded-[12px] px-3 py-3 text-left transition-all duration-150 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none active:scale-[0.98]",
+        "flex min-w-0 flex-1 items-center gap-2.5 rounded-[6px] px-3 py-3 text-left transition-all duration-150 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none active:scale-[0.98]",
         primary
           ? "bg-gold text-on-tone shadow-[0_10px_24px_-14px_var(--c-gold)] hover:brightness-[1.04]"
           : "bg-inset text-fg shadow-[inset_0_0_0_1px_var(--c-line)] hover:bg-elevated hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)]",
       )}
     >
-      <span className={cx("grid size-8 shrink-0 place-items-center rounded-[8px]", primary ? "bg-black/10" : "bg-gold-soft text-gold")}>{icon}</span>
+      <span className={cx("grid size-8 shrink-0 place-items-center rounded-[6px]", primary ? "bg-black/10" : "bg-gold-soft text-gold")}>{icon}</span>
       <span className="min-w-0">
         <span className="block text-[14.5px] font-semibold leading-tight tracking-[-0.02em] tabular">{title}</span>
         <span className={cx("block truncate text-[10.5px] leading-snug", primary ? "opacity-65" : "text-subtle")}>{sub}</span>
@@ -741,7 +741,7 @@ function PlanPanel({ state, set, mode }: { state: AppState; set: Set; mode: Mode
       <div className="flex items-center justify-between gap-3 px-5 py-4 sm:px-6 sm:py-5">
         <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-fg">Your plan</h2>
         <span className="inline-flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.16em] text-subtle">
-          <span className="size-1.5 rounded-full bg-gold" /> Live
+          <span className="size-1.5 rounded-[2px] bg-gold" /> Live
         </span>
       </div>
 
@@ -758,7 +758,7 @@ function PlanPanel({ state, set, mode }: { state: AppState; set: Set; mode: Mode
                 type="button"
                 onClick={undo}
                 disabled={history.length === 0}
-                className="inline-flex h-10 items-center gap-1.5 rounded-[8px] px-3 text-[12px] font-medium text-muted transition-colors hover:bg-elevated hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-35 sm:h-8 sm:px-2.5 sm:text-[11.5px]"
+                className="inline-flex h-10 items-center gap-1.5 rounded-[6px] px-3 text-[12px] font-medium text-muted transition-colors hover:bg-elevated hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-35 sm:h-8 sm:px-2.5 sm:text-[11.5px]"
               >
                 <Undo2 className="size-3.5" /> Undo
               </button>
@@ -782,9 +782,9 @@ function PlanPanel({ state, set, mode }: { state: AppState; set: Set; mode: Mode
           <button
             type="button"
             onClick={() => set({ explorerClub: true })}
-            className="group mt-3 flex w-full items-center gap-3 rounded-[12px] bg-gold-soft px-3 py-3 text-left shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)] transition-shadow hover:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_60%,transparent),0_10px_24px_-18px_var(--c-gold)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            className="group mt-3 flex w-full items-center gap-3 rounded-[6px] bg-gold-soft px-3 py-3 text-left shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)] transition-shadow hover:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_60%,transparent),0_10px_24px_-18px_var(--c-gold)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           >
-            <span className="grid size-8 shrink-0 place-items-center rounded-[8px] bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]">
+            <span className="grid size-8 shrink-0 place-items-center rounded-[6px] bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]">
               <Gift className="size-4" />
             </span>
             <span className="min-w-0 flex-1">
@@ -878,7 +878,7 @@ function Saving({ state }: { state: AppState }) {
   ];
   return (
     <Section title="Your saving" note="Every Atlas Buck you collect is a dollar you do not have to convert." aside={<Label>{formatCount(amount)} AB</Label>}>
-      <div className="rounded-[14px] bg-surface-solid px-4 shadow-[inset_0_0_0_1px_var(--c-line)]">
+      <div className="rounded-[6px] bg-surface-solid px-4 shadow-[inset_0_0_0_1px_var(--c-line)]">
         {rows.map((r) => (
           <div key={r.label} className="flex items-center justify-between gap-3 border-t border-line py-3 first:border-t-0">
             <div className="min-w-0">
@@ -912,9 +912,9 @@ function Levers({ state, mode }: { state: AppState; mode: Mode }) {
     <Section title="What would get you there sooner" note="Small changes to your daily habit." aside={<Chip tone="gold">Speed it up</Chip>}>
       <div className="grid gap-3 sm:grid-cols-2">
         {rows.map((o) => (
-          <div key={o.title} className="rounded-[14px] bg-surface-solid p-4 shadow-[inset_0_0_0_1px_var(--c-line)]">
+          <div key={o.title} className="rounded-[6px] bg-surface-solid p-4 shadow-[inset_0_0_0_1px_var(--c-line)]">
             <div className="flex items-center justify-between gap-2">
-              <span className="grid size-8 place-items-center rounded-[8px] bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]">{o.icon}</span>
+              <span className="grid size-8 place-items-center rounded-[6px] bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]">{o.icon}</span>
               <Chip tone="gold">{formatCount(o.gain)} {o.gain === 1 ? "day" : "days"} sooner</Chip>
             </div>
             <p className="mt-3 text-[13.5px] font-semibold leading-tight tracking-[-0.02em] text-fg">{o.title}</p>
@@ -956,7 +956,7 @@ function LoginCycle({ state }: { state: AppState }) {
         ) : undefined
       }
     >
-      <div className="rounded-[12px] bg-inset p-4 shadow-[inset_0_0_0_1px_var(--c-line)] sm:p-5">
+      <div className="rounded-[6px] bg-inset p-4 shadow-[inset_0_0_0_1px_var(--c-line)] sm:p-5">
         <div className="relative h-5">
           <div className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-[2px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)]" />
           <div className="absolute left-0 top-1/2 h-[3px] -translate-y-1/2 rounded-[2px] bg-gold" style={{ width: pct(day) }} />
@@ -985,7 +985,7 @@ function LoginCycle({ state }: { state: AppState }) {
               <div
                 key={m.day}
                 className={cx(
-                  "rounded-[8px] px-1.5 py-2 text-center shadow-[inset_0_0_0_1px_var(--c-line)]",
+                  "rounded-[6px] px-1.5 py-2 text-center shadow-[inset_0_0_0_1px_var(--c-line)]",
                   isNext ? "bg-gold-soft shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_40%,transparent)]" : "bg-inset",
                   reached && "opacity-50",
                 )}
@@ -1067,7 +1067,7 @@ export function BucksPage({ state, set, dark, onToggleTheme }: { state: AppState
                     <span>
                       <span className="font-semibold text-fg">{formatCount(state.bucksOwned)}</span> AB
                     </span>
-                    <span aria-hidden className="size-1 rounded-full bg-line-strong" />
+                    <span aria-hidden className="size-1 rounded-[2px] bg-line-strong" />
                     <span>
                       Account <span className="font-semibold text-fg">{state.explorerClub ? "Explorer" : "Free"}</span>
                     </span>
@@ -1091,7 +1091,7 @@ export function BucksPage({ state, set, dark, onToggleTheme }: { state: AppState
             {/* Phones: three screens, like app tabs. Sticks to the top when you scroll. */}
             <nav aria-label="Atlas Bucks screens" className="sticky top-[env(safe-area-inset-top)] z-30 border-y border-line bg-[color-mix(in_oklab,var(--c-canvas)_88%,transparent)] backdrop-blur-md lg:hidden">
               <div className="mx-auto w-full max-w-[1280px] px-4 py-2.5 sm:px-6">
-                <div role="tablist" aria-label="Atlas Bucks screens" className="grid grid-cols-3 gap-1 rounded-[12px] bg-inset p-1 shadow-[inset_0_0_0_1px_var(--c-line)]">
+                <div role="tablist" aria-label="Atlas Bucks screens" className="grid grid-cols-3 gap-1 rounded-[6px] bg-inset p-1 shadow-[inset_0_0_0_1px_var(--c-line)]">
                   {([
                     { id: "result", label: "Result", icon: <Coins className="size-3.5" strokeWidth={1.9} /> },
                     { id: "plan", label: "Plan", icon: <SlidersHorizontal className="size-3.5" strokeWidth={1.9} /> },
@@ -1106,7 +1106,7 @@ export function BucksPage({ state, set, dark, onToggleTheme }: { state: AppState
                       aria-selected={view === t.id}
                       onClick={() => pick(t.id)}
                       className={cx(
-                        "inline-flex h-11 items-center justify-center gap-1.5 rounded-[9px] text-[12.5px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 active:scale-[0.98]",
+                        "inline-flex h-11 items-center justify-center gap-1.5 rounded-[6px] text-[12.5px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 active:scale-[0.98]",
                         view === t.id
                           ? "bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_34%,transparent)]"
                           : "text-muted hover:text-fg",
@@ -1174,7 +1174,7 @@ export function BucksPage({ state, set, dark, onToggleTheme }: { state: AppState
         aria-hidden={barHidden}
         tabIndex={barHidden ? -1 : 0}
         className={cx(
-          "sp-panel fixed inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 rounded-[18px] py-3 pl-4 pr-2.5 text-left shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)] transition-all duration-300 lg:hidden",
+          "sp-panel fixed inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 rounded-[12px] py-3 pl-4 pr-2.5 text-left shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)] transition-all duration-300 lg:hidden",
           barHidden ? "pointer-events-none translate-y-[140%] opacity-0" : "translate-y-0 opacity-100",
         )}
       >
@@ -1182,7 +1182,7 @@ export function BucksPage({ state, set, dark, onToggleTheme }: { state: AppState
           <span className="block font-mono text-[9px] uppercase tracking-[0.14em] text-subtle">{barLabel}</span>
           <span className="mt-0.5 block truncate text-[16px] font-semibold tracking-[-0.02em] text-gold tabular">{barValue}</span>
         </span>
-        <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-gold px-3.5 text-[12px] font-semibold text-on-tone">
+        <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[6px] bg-gold px-3.5 text-[12px] font-semibold text-on-tone">
           Result <ArrowRight className="size-4" strokeWidth={2.4} />
         </span>
       </button>

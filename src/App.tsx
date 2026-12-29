@@ -123,7 +123,7 @@ function UnderlineTabs<T extends string>({ options, value, onChange, label }: { 
             )}
           >
             {option.label}
-            {active ? <span aria-hidden className="absolute inset-x-2 -bottom-px h-[2px] rounded-full bg-[var(--tone)]" /> : null}
+            {active ? <span aria-hidden className="absolute inset-x-2 -bottom-px h-[2px] rounded-[1px] bg-[var(--tone)]" /> : null}
           </button>
         );
       })}
@@ -163,7 +163,7 @@ function Result({ state, set, r, period, setPeriod, span, setSpan }: { state: Ap
       <div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="inline-flex items-center gap-2">
-            <span className="size-1.5 rounded-full bg-[var(--tone)]" />
+            <span className="size-1.5 rounded-[2px] bg-[var(--tone)]" />
             <Label className="text-muted">{srbMode ? "Super Rent Boost running" : boostOn ? "Boost running" : "No boost"}</Label>
           </span>
           {boostOn ? (
@@ -320,7 +320,7 @@ function BoostGroup({ state, set, r }: { state: AppState; set: Set; r: Results }
           aria-label="Location for the ad boost tiers"
           value={state.boostRegion}
           onChange={(e) => set({ boostRegion: e.target.value })}
-          className="h-9 w-[168px] max-w-[55vw] rounded-[8px] bg-inset px-2 text-[12px] font-medium text-fg shadow-[inset_0_0_0_1px_var(--c-line)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          className="h-9 w-[168px] max-w-[55vw] rounded-[6px] bg-inset px-2 text-[12px] font-medium text-fg shadow-[inset_0_0_0_1px_var(--c-line)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
         >
           {BOOST_REGIONS.map((region) => (
             <option key={region.id} value={region.id}>
@@ -349,7 +349,7 @@ function BoostGroup({ state, set, r }: { state: AppState; set: Set; r: Results }
               <Stepper label="SRB events a month" value={state.srbEventsPerMonth} onChange={(srbEventsPerMonth) => set({ srbEventsPerMonth })} min={0} max={MAX_SRB_EVENTS_PER_MONTH} compact />
             </div>
           </InputRow>
-          <div className="mt-4 rounded-[12px] bg-inset px-4 py-3.5 shadow-[inset_0_0_0_1px_var(--c-line)]">
+          <div className="mt-4 rounded-[6px] bg-inset px-4 py-3.5 shadow-[inset_0_0_0_1px_var(--c-line)]">
             {next ? (
               <>
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -396,7 +396,7 @@ function PeriodsTable({ state, r, period, setPeriod }: { state: AppState; r: Res
             aria-pressed={active}
             onClick={() => setPeriod(p.id)}
             className={cx(
-              "group flex min-h-[108px] flex-col justify-between gap-3 rounded-[14px] p-4 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 active:scale-[0.98]",
+              "group flex min-h-[108px] flex-col justify-between gap-3 rounded-[6px] p-4 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 active:scale-[0.98]",
               active
                 ? "bg-tone-soft shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--tone)_45%,transparent)]"
                 : "bg-surface-solid shadow-[inset_0_0_0_1px_var(--c-line),inset_0_1px_0_var(--c-edge-top)] hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)]",
@@ -409,7 +409,7 @@ function PeriodsTable({ state, r, period, setPeriod }: { state: AppState; r: Res
               </span>
               <span
                 className={cx(
-                  "grid size-4 shrink-0 place-items-center rounded-full transition-colors",
+                  "grid size-4 shrink-0 place-items-center rounded-[4px] transition-colors",
                   active ? "bg-[var(--tone)] text-on-tone" : "shadow-[inset_0_0_0_1px_var(--c-line-strong)]",
                 )}
               >
@@ -437,7 +437,7 @@ function PeriodsTable({ state, r, period, setPeriod }: { state: AppState; r: Res
 function SrbSpanTable({ r, span, setSpan }: { r: Results; span: SpanId; setSpan: (s: SpanId) => void }) {
   const { srb, normal } = r.srbNow;
   return (
-    <div className="overflow-hidden rounded-[12px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)]">
+    <div className="overflow-hidden rounded-[6px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)]">
       {SPANS.map((s) => {
         const active = span === s.id;
         return (
@@ -476,7 +476,7 @@ function SrbPanel({ state, r, span, setSpan, srbMode }: { state: AppState; r: Re
     <section className="tone-srb sp-panel p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]">
+          <span className="grid size-9 shrink-0 place-items-center rounded-[6px] bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_30%,transparent)]">
             <Sparkles className="size-4" />
           </span>
           <div className="min-w-0">
@@ -514,13 +514,13 @@ function SrbPanel({ state, r, span, setSpan, srbMode }: { state: AppState; r: Re
             ))}
           </dl>
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
-            <div className="flex items-baseline justify-between gap-3 rounded-[10px] px-1">
+            <div className="flex items-baseline justify-between gap-3 rounded-[6px] px-1">
               <span className="text-[12px] text-muted">Average month with SRB</span>
               <span className="text-[13px] font-semibold text-gold tabular">
                 <Amount value={money(r.averageMonth)} dimClass="opacity-40" />
               </span>
             </div>
-            <div className="flex items-baseline justify-between gap-3 rounded-[10px] px-1">
+            <div className="flex items-baseline justify-between gap-3 rounded-[6px] px-1">
               <span className="text-[12px] text-muted">Year with SRB events</span>
               <span className="text-[13px] font-semibold text-gold tabular">
                 <Amount value={money(r.yearWithSrb)} dimClass="opacity-40" />
@@ -564,7 +564,7 @@ function GoalsSection({ r }: { r: Results }) {
 
   return (
     <Section title="Time to a goal" note={events ? "Long goals count your SRB events." : "Based on your daily rent."} className="tone-srb">
-      <div className="rounded-[12px] bg-inset p-4 shadow-[inset_0_0_0_1px_var(--c-line)]">
+      <div className="rounded-[6px] bg-inset p-4 shadow-[inset_0_0_0_1px_var(--c-line)]">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <Label>Your goal</Label>
@@ -596,13 +596,13 @@ function GoalsSection({ r }: { r: Results }) {
               type="button"
               onClick={() => setCustom(amount)}
               aria-pressed={active}
-              className={cx("group grid w-full grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-[8px] px-2 py-2.5 text-left transition-colors hover:bg-elevated/60", active && "bg-gold-soft")}
+              className={cx("group grid w-full grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-[6px] px-2 py-2.5 text-left transition-colors hover:bg-elevated/60", active && "bg-gold-soft")}
             >
               <span className="text-[12px] font-semibold text-fg tabular">${formatCount(amount)}</span>
-              <span className="h-1 overflow-hidden rounded-full bg-[var(--c-line)]">
+              <span className="h-1 overflow-hidden rounded-[2px] bg-[var(--c-line)]">
                 <span
                   className={cx(
-                    "block h-full rounded-full transition-[width] duration-500",
+                    "block h-full rounded-[2px] transition-[width] duration-500",
                     active ? "bg-gold" : "bg-[color-mix(in_oklab,var(--c-gold)_40%,transparent)]",
                   )}
                   style={{ width: `${result ? Math.max(3, (result.days / longest) * 100) : 0}%` }}
@@ -630,7 +630,7 @@ function RaritySection({ state, r }: { state: AppState; r: Results }) {
 
   return (
     <Section title="Where your rent comes from" note="Each rarity's share of your daily rent.">
-      <div className="flex h-2 gap-[2px] overflow-hidden rounded-full">
+      <div className="flex h-2 gap-[2px] overflow-hidden rounded-[2px]">
         {rows
           .filter((row) => row.share > 0)
           .map((row) => (
@@ -680,7 +680,7 @@ function HowItWorks({ state, r }: { state: AppState; r: Results }) {
 
   return (
     <Section title="How it's worked out" note="The steps behind the number above, with your current inputs.">
-      <ol className="rounded-[12px] bg-inset px-4 shadow-[inset_0_0_0_1px_var(--c-line)] sm:px-5">
+      <ol className="rounded-[6px] bg-inset px-4 shadow-[inset_0_0_0_1px_var(--c-line)] sm:px-5">
         {lines.map((line, index) => (
           <li key={line} className="flex items-start gap-3.5 border-t border-line py-3.5 first:border-t-0">
             <span className="mt-[3px] font-mono text-[9.5px] tabular text-gold">{String(index + 1).padStart(2, "0")}</span>
@@ -872,11 +872,11 @@ export default function App() {
                     <span>
                       <span className="font-semibold text-fg">{formatCount(r.totalParcels)}</span> parcels
                     </span>
-                    <span aria-hidden className="size-1 rounded-full bg-line-strong" />
+                    <span aria-hidden className="size-1 rounded-[2px] bg-line-strong" />
                     <span>
                       Boost <span className="font-semibold text-fg">{state.boostEnabled ? formatMultiplier(r.regular.multiplier) : "off"}</span>
                     </span>
-                    <span aria-hidden className="size-1 rounded-full bg-line-strong" />
+                    <span aria-hidden className="size-1 rounded-[2px] bg-line-strong" />
                     <span>
                       Passport <span className="font-semibold text-fg">+{r.passport}%</span>
                     </span>
@@ -890,7 +890,7 @@ export default function App() {
                     onClick={() => {
                       if (window.confirm("Reset all parcels, badges and boost settings to the defaults?")) set({ ...createDefaultState(), theme: state.theme });
                     }}
-                    className="inline-flex h-9 items-center gap-2 rounded-[8px] px-2.5 text-[12px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:bg-elevated hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:px-3.5"
+                    className="inline-flex h-9 items-center gap-2 rounded-[6px] px-2.5 text-[12px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:bg-elevated hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:px-3.5"
                   >
                     <RotateCcw className="size-3.5" />
                     <span className="hidden sm:inline">Reset</span>
@@ -917,7 +917,7 @@ export default function App() {
             {/* Phones: three screens, like app tabs. Sticks to the top when you scroll. */}
             <nav aria-label="Calculator screens" className="sticky top-[env(safe-area-inset-top)] z-30 border-y border-line bg-[color-mix(in_oklab,var(--c-canvas)_88%,transparent)] backdrop-blur-md lg:hidden">
               <div className="mx-auto w-full max-w-[1280px] px-4 py-2.5 sm:px-6">
-                <div role="tablist" aria-label="Calculator screens" className="grid grid-cols-3 gap-1 rounded-[12px] bg-inset p-1 shadow-[inset_0_0_0_1px_var(--c-line)]">
+                <div role="tablist" aria-label="Calculator screens" className="grid grid-cols-3 gap-1 rounded-[6px] bg-inset p-1 shadow-[inset_0_0_0_1px_var(--c-line)]">
                   {([
                     { id: "rent", label: "Rent", icon: <Calculator className="size-3.5" strokeWidth={1.9} /> },
                     { id: "numbers", label: "Numbers", icon: <SlidersHorizontal className="size-3.5" strokeWidth={1.9} /> },
@@ -932,7 +932,7 @@ export default function App() {
                       aria-selected={view === t.id}
                       onClick={() => pick(t.id)}
                       className={cx(
-                        "inline-flex h-11 items-center justify-center gap-1.5 rounded-[9px] text-[12.5px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 active:scale-[0.98]",
+                        "inline-flex h-11 items-center justify-center gap-1.5 rounded-[6px] text-[12.5px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 active:scale-[0.98]",
                         view === t.id
                           ? "bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_34%,transparent)]"
                           : "text-muted hover:text-fg",
@@ -968,7 +968,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={goNumbers}
-                        className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-[10px] bg-fg px-4 text-[13px] font-semibold text-[var(--c-canvas)] transition-all hover:opacity-85 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                        className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-[6px] bg-fg px-4 text-[13px] font-semibold text-[var(--c-canvas)] transition-all hover:opacity-85 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                       >
                         Add parcels <ArrowRight className="size-4" strokeWidth={2.4} />
                       </button>
@@ -998,7 +998,7 @@ export default function App() {
                     <div className="flex items-center justify-between gap-3 px-5 py-4 sm:px-6">
                       <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-fg">Your numbers</h2>
                       <span className="inline-flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.16em] text-subtle">
-                        <span className="size-1.5 rounded-full bg-gold" /> Live
+                        <span className="size-1.5 rounded-[2px] bg-gold" /> Live
                       </span>
                     </div>
                     <div className="space-y-5 border-t border-line px-5 py-4 sm:px-6">
@@ -1046,17 +1046,17 @@ export default function App() {
         aria-hidden={barHidden}
         tabIndex={barHidden ? -1 : 0}
         className={cx(
-          "sp-panel fixed inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 rounded-[18px] py-3 pl-4 pr-2.5 text-left shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)] transition-all duration-300 lg:hidden",
+          "sp-panel fixed inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 rounded-[12px] py-3 pl-4 pr-2.5 text-left shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)] transition-all duration-300 lg:hidden",
           barHidden ? "pointer-events-none translate-y-[140%] opacity-0" : "translate-y-0 opacity-100",
         )}
       >
         <span className="min-w-0">
           <span className="block font-mono text-[9px] uppercase tracking-[0.14em] text-subtle">{barLabel}</span>
-          <span className="mt-0.5 block truncate text-[16px] font-semibold tracking-[-0.02em] text-gold tabular">
+          <span className="mt-0.5 block truncate text-[16px] font-semibold tracking-[-0.02em] text-fg tabular">
             <Amount value={money(barValue)} dimClass="opacity-40" />
           </span>
         </span>
-        <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-gold px-3.5 text-[12px] font-semibold text-on-tone">
+        <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[6px] bg-fg px-3.5 text-[12px] font-semibold text-[var(--c-canvas)]">
           Rent <ArrowRight className="size-4" strokeWidth={2.4} />
         </span>
       </button>

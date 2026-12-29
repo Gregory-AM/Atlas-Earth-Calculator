@@ -51,9 +51,9 @@ const ICON_TONE = {
 
 function Bar({ pct, gold, className }: { pct: number; gold?: boolean; className?: string }) {
   return (
-    <span className={cx("block h-1.5 overflow-hidden rounded-full bg-[var(--c-line-strong)]", className)}>
+    <span className={cx("block h-1.5 overflow-hidden rounded-[2px] bg-[var(--c-line-strong)]", className)}>
       <span
-        className={cx("block h-full rounded-full bg-gradient-to-r transition-[width] duration-500", gold ? "from-[var(--c-gold)] to-[var(--c-gold-2)]" : "from-[var(--c-accent)] to-[var(--c-accent-2)]")}
+        className={cx("block h-full rounded-[2px] bg-gradient-to-r transition-[width] duration-500", gold ? "from-[var(--c-gold)] to-[var(--c-gold-2)]" : "from-[var(--c-accent)] to-[var(--c-accent-2)]")}
         style={{ width: `${Math.max(2, Math.min(100, pct))}%` }}
       />
     </span>
@@ -127,13 +127,13 @@ function StatTile({ icon, tone, label, value, note }: { icon: ReactNode; tone: "
       <span
         aria-hidden
         className={cx(
-          "pointer-events-none absolute -right-8 -top-10 size-24 rounded-full blur-2xl opacity-60",
+          "pointer-events-none absolute -right-8 -top-10 size-24 rounded-[12px] blur-2xl opacity-60",
           tone === "gold" ? "bg-[var(--c-gold-glow)]" : tone === "accent" ? "bg-[var(--c-glow-1)]" : "bg-[var(--c-elevated)]",
         )}
       />
       <div className="relative flex items-center justify-between gap-2">
         <Label>{label}</Label>
-        <span className={cx("grid size-8 shrink-0 place-items-center rounded-[9px] [&>svg]:size-3.5 [&>svg]:stroke-[1.8]", ICON_TONE[tone])}>{icon}</span>
+        <span className={cx("grid size-8 shrink-0 place-items-center rounded-[6px] [&>svg]:size-3.5 [&>svg]:stroke-[1.8]", ICON_TONE[tone])}>{icon}</span>
       </div>
       <p className="relative mt-3 break-all text-[22px] font-semibold leading-none tracking-[-0.04em] text-fg tabular sm:text-[26px]">{value}</p>
       {note ? <p className="relative mt-2.5 text-[11px] leading-snug text-subtle">{note}</p> : null}
@@ -163,11 +163,11 @@ function GoalCard({ href, icon, tone, title, value, detail, pct, note }: { href:
     >
       <span
         aria-hidden
-        className={cx("pointer-events-none absolute -right-10 -top-12 size-28 rounded-full blur-2xl opacity-50", tone === "gold" ? "bg-[var(--c-gold-glow)]" : "bg-[var(--c-glow-1)]")}
+        className={cx("pointer-events-none absolute -right-10 -top-12 size-28 rounded-[12px] blur-2xl opacity-50", tone === "gold" ? "bg-[var(--c-gold-glow)]" : "bg-[var(--c-glow-1)]")}
       />
       <div className="relative flex items-center justify-between gap-3">
         <span className="flex min-w-0 items-center gap-2.5">
-          <span className={cx("grid size-8 shrink-0 place-items-center rounded-[9px] [&>svg]:size-[15px] [&>svg]:stroke-[1.8]", ICON_TONE[tone])}>{icon}</span>
+          <span className={cx("grid size-8 shrink-0 place-items-center rounded-[6px] [&>svg]:size-[15px] [&>svg]:stroke-[1.8]", ICON_TONE[tone])}>{icon}</span>
           <h3 className="truncate text-[13.5px] font-semibold tracking-[-0.015em] text-fg">{title}</h3>
         </span>
         <ArrowRight className="size-4 shrink-0 text-subtle transition-transform group-hover:translate-x-0.5" />
@@ -188,7 +188,7 @@ function GoalCard({ href, icon, tone, title, value, detail, pct, note }: { href:
 function MonthBadge({ month }: { month: string }) {
   const year = month.split("-")[0];
   return (
-    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)]">
+    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[6px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)]">
       <span className="block font-mono text-[8px] uppercase leading-none tracking-[0.1em] text-subtle">{monthLabel(month, true)}</span>
       <span className="mt-1 block text-[10.5px] font-semibold leading-none text-fg tabular">{year}</span>
     </span>
@@ -215,14 +215,14 @@ const SyncPill = ({ sync }: { sync: SyncState }) => {
     <span
       title={sync === "synced" ? "Saved to your cloud profile" : sync === "local" ? "Cloud save is not available; this stays in this browser" : "Connecting to your cloud profile"}
       className={cx(
-        "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 font-mono text-[9.5px] uppercase tracking-[0.1em] shadow-[inset_0_0_0_1px_var(--c-line)]",
+        "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[6px] px-2.5 font-mono text-[9.5px] uppercase tracking-[0.1em] shadow-[inset_0_0_0_1px_var(--c-line)]",
         sync === "synced" ? "bg-accent-soft text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_30%,transparent)]" : "bg-inset text-subtle",
       )}
     >
       {sync === "synced" ? (
         <Check className="size-3" strokeWidth={2.6} />
       ) : (
-        <span className={cx("size-1.5 rounded-full", sync === "syncing" || sync === "connecting" ? "animate-pulse bg-subtle" : "bg-line-strong")} />
+        <span className={cx("size-1.5 rounded-[2px]", sync === "syncing" || sync === "connecting" ? "animate-pulse bg-subtle" : "bg-line-strong")} />
       )}
       {label}
     </span>
@@ -432,7 +432,7 @@ export function Profile({ state, r, dark, onToggleTheme }: { state: AppState; r:
                 <p className={cx("text-[13px] font-semibold text-fg", authReady ? "" : "mt-3")}>{authReady ? "Taking you to sign in…" : "Checking your account…"}</p>
                 <p className="mt-1.5 text-[12px] text-muted">The profile page needs an account.</p>
                 {authReady ? (
-                  <a href={SIGNIN_URL} className="mt-4 inline-flex h-10 items-center justify-center rounded-[10px] bg-fg px-4 text-[12.5px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-85">
+                  <a href={SIGNIN_URL} className="mt-4 inline-flex h-10 items-center justify-center rounded-[6px] bg-fg px-4 text-[12.5px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-85">
                     Go to sign in
                   </a>
                 ) : null}
@@ -467,7 +467,7 @@ export function Profile({ state, r, dark, onToggleTheme }: { state: AppState; r:
                     onClick={signOutNow}
                     aria-label="Sign out"
                     title="Sign out"
-                    className="grid size-9 shrink-0 place-items-center rounded-[8px] bg-inset text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                    className="grid size-9 shrink-0 place-items-center rounded-[6px] bg-inset text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                   >
                     <LogOut className="size-4" />
                   </button>
@@ -492,14 +492,14 @@ export function Profile({ state, r, dark, onToggleTheme }: { state: AppState; r:
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
                   <a
                     href={CALCULATOR_URL}
-                    className="inline-flex h-10 items-center justify-center gap-2 rounded-[10px] bg-inset px-3.5 text-[12px] font-medium text-fg shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-[6px] bg-inset px-3.5 text-[12px] font-medium text-fg shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                   >
                     <Calculator className="size-3.5 text-accent" strokeWidth={1.8} /> {empty ? "Add your parcels" : "Open calculator"}
                   </a>
                   <button
                     type="button"
                     onClick={logThisMonth}
-                    className="inline-flex h-10 items-center justify-center gap-2 rounded-[10px] bg-fg px-4 text-[12.5px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-[6px] bg-fg px-4 text-[12.5px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                   >
                     {justSaved ? <Check className="size-4" strokeWidth={2.2} /> : <TrendingUp className="size-4" strokeWidth={1.8} />}
                     {justSaved ? "Saved" : loggedThisMonth ? "Update this month" : "Log this month"}
@@ -517,7 +517,7 @@ export function Profile({ state, r, dark, onToggleTheme }: { state: AppState; r:
                         {user.photoURL ? (
                           <img src={user.photoURL} alt="" width={44} height={44} loading="lazy" referrerPolicy="no-referrer" className="size-11 shrink-0 rounded-full object-cover ring-2 ring-[color-mix(in_oklab,var(--c-accent)_34%,transparent)]" />
                         ) : (
-                          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[var(--c-accent)] to-[var(--c-accent-2)] text-[13px] font-semibold tracking-[0.02em] text-[#04140f] shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_8px_20px_-8px_var(--c-accent)]">
+                          <span className="grid size-11 shrink-0 place-items-center rounded-[6px] bg-gradient-to-br from-[var(--c-accent)] to-[var(--c-accent-2)] text-[13px] font-semibold tracking-[0.02em] text-[#04140f] shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_8px_20px_-8px_var(--c-accent)]">
                             {initials}
                           </span>
                         )}
@@ -526,7 +526,7 @@ export function Profile({ state, r, dark, onToggleTheme }: { state: AppState; r:
                           <p className="mt-0.5 truncate text-[11.5px] text-subtle">{email}</p>
                         </div>
                       </div>
-                      <span className={cx("inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold", loggedThisMonth ? "bg-accent-soft text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_30%,transparent)]" : "bg-inset text-muted shadow-[inset_0_0_0_1px_var(--c-line)]")}>
+                      <span className={cx("inline-flex h-6 shrink-0 items-center gap-1.5 rounded-[6px] px-2.5 text-[11px] font-semibold", loggedThisMonth ? "bg-accent-soft text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_30%,transparent)]" : "bg-inset text-muted shadow-[inset_0_0_0_1px_var(--c-line)]")}>
                         {loggedThisMonth ? <><Check className="size-3" strokeWidth={2.6} /> {monthLabel(currentMonth, true)} logged</> : "Not logged yet"}
                       </span>
                     </div>
@@ -596,14 +596,14 @@ export function Profile({ state, r, dark, onToggleTheme }: { state: AppState; r:
                         maxLength={40}
                         placeholder="Your name"
                         onChange={(event) => update({ ...profile, name: event.target.value })}
-                        className="mt-2 h-10 w-full rounded-[10px] bg-inset px-3 text-[13px] font-medium text-fg shadow-[inset_0_0_0_1px_var(--c-line)] outline-none transition-shadow placeholder:text-subtle focus:shadow-[inset_0_0_0_1px_var(--c-accent),0_0_0_4px_var(--c-accent-soft)]"
+                        className="mt-2 h-10 w-full rounded-[6px] bg-inset px-3 text-[13px] font-medium text-fg shadow-[inset_0_0_0_1px_var(--c-line)] outline-none transition-shadow placeholder:text-subtle focus:shadow-[inset_0_0_0_1px_var(--c-accent),0_0_0_4px_var(--c-accent-soft)]"
                       />
                     </label>
 
                     <button
                       type="button"
                       onClick={logThisMonth}
-                      className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[12px] bg-fg px-4 text-[12.5px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                      className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[6px] bg-fg px-4 text-[12.5px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                     >
                       {justSaved ? <Check className="size-4" strokeWidth={2.2} /> : <TrendingUp className="size-4" strokeWidth={1.8} />}
                       {justSaved ? "Saved" : loggedThisMonth ? "Update this month" : "Log this month"}
@@ -612,7 +612,7 @@ export function Profile({ state, r, dark, onToggleTheme }: { state: AppState; r:
                       {loggedThisMonth ? `Saves your current numbers over ${monthLabel(currentMonth)}.` : `Saves your current numbers for ${monthLabel(currentMonth)}.`} Numbers also log by themselves when a new month starts.
                     </p>
 
-                    <div className={cx("flex items-start gap-2.5 rounded-[10px] px-3 py-2.5 text-[11px] leading-relaxed shadow-[inset_0_0_0_1px_var(--c-line)]", sync === "local" ? "bg-gold-soft text-gold" : "bg-inset text-subtle")}>
+                    <div className={cx("flex items-start gap-2.5 rounded-[6px] px-3 py-2.5 text-[11px] leading-relaxed shadow-[inset_0_0_0_1px_var(--c-line)]", sync === "local" ? "bg-gold-soft text-gold" : "bg-inset text-subtle")}>
                       {sync === "synced" ? <ShieldCheck className="mt-px size-3.5 shrink-0 text-accent" strokeWidth={1.9} /> : <Cloud className="mt-px size-3.5 shrink-0" strokeWidth={1.9} />}
                       <span>
                         {sync === "signedout"
@@ -643,13 +643,13 @@ export function Profile({ state, r, dark, onToggleTheme }: { state: AppState; r:
                   <div className="mt-auto grid gap-2 border-t border-line px-4 py-4 sm:px-5">
                     <a
                       href={CALCULATOR_URL}
-                      className="inline-flex h-10 items-center justify-center gap-2 rounded-[10px] bg-inset px-4 text-[12px] font-medium text-fg shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-[6px] bg-inset px-4 text-[12px] font-medium text-fg shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                     >
                       <Calculator className="size-3.5 shrink-0 text-accent" strokeWidth={1.8} /> {empty ? "Add your parcels" : "Update my numbers"}
                     </a>
                     <a
                       href={MAP_URL}
-                      className="inline-flex h-10 items-center justify-center gap-2 rounded-[10px] bg-inset px-4 text-[12px] font-medium text-fg shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-[6px] bg-inset px-4 text-[12px] font-medium text-fg shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                     >
                       <MapIcon className="size-3.5 shrink-0 text-accent" strokeWidth={1.8} /> {saved ? "My parcels on the map" : "Find me on the map"}
                     </a>
@@ -716,7 +716,7 @@ export function Profile({ state, r, dark, onToggleTheme }: { state: AppState; r:
                   action={
                     <a
                       href={CALCULATOR_URL}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-inset px-2.5 text-[11.5px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-inset px-2.5 text-[11.5px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                     >
                       <SlidersHorizontal className="size-3.5" /> Edit
                     </a>
@@ -725,7 +725,7 @@ export function Profile({ state, r, dark, onToggleTheme }: { state: AppState; r:
                   <div className="grid gap-0 sm:grid-cols-2 sm:divide-x sm:divide-line">
                     <div className="px-4 py-4 sm:px-5">
                       <div className="flex items-center gap-2 pb-2">
-                        <span className={cx("grid size-6 place-items-center rounded-[7px] [&>svg]:size-3.5 [&>svg]:stroke-[1.9]", ICON_TONE.accent)}><Calculator /></span>
+                        <span className={cx("grid size-6 place-items-center rounded-[6px] [&>svg]:size-3.5 [&>svg]:stroke-[1.9]", ICON_TONE.accent)}><Calculator /></span>
                         <h3 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Rent calculator</h3>
                       </div>
                       <dl>
@@ -740,7 +740,7 @@ export function Profile({ state, r, dark, onToggleTheme }: { state: AppState; r:
                     </div>
                     <div className="border-t border-line px-4 py-4 sm:border-t-0 sm:px-5">
                       <div className="flex items-center gap-2 pb-2">
-                        <span className={cx("grid size-6 place-items-center rounded-[7px] [&>svg]:size-3.5 [&>svg]:stroke-[1.9]", ICON_TONE.gold)}><Coins /></span>
+                        <span className={cx("grid size-6 place-items-center rounded-[6px] [&>svg]:size-3.5 [&>svg]:stroke-[1.9]", ICON_TONE.gold)}><Coins /></span>
                         <h3 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Atlas Bucks plan</h3>
                       </div>
                       <dl>
@@ -762,7 +762,7 @@ export function Profile({ state, r, dark, onToggleTheme }: { state: AppState; r:
                 {/* Parcel mix */}
                 <Widget title="Your parcels" hint={`${formatCount(rarityTotal)} total`} className="xl:col-span-5">
                   <div className="flex flex-1 flex-col p-4 sm:p-5">
-                    <div className="flex h-2.5 gap-[2px] overflow-hidden rounded-full bg-[var(--c-line-strong)]">
+                    <div className="flex h-2.5 gap-[2px] overflow-hidden rounded-[6px] bg-[var(--c-line-strong)]">
                       {PARCELS.filter((p) => state.counts[p.id] > 0).map((p) => (
                         <span key={p.id} className="h-full min-w-[3px]" style={{ flexGrow: state.counts[p.id], flexBasis: 0, background: p.color }} title={`${p.label}: ${state.counts[p.id]}`} />
                       ))}
@@ -965,7 +965,7 @@ export function Profile({ state, r, dark, onToggleTheme }: { state: AppState; r:
                                     onClick={() => remove(entry.month)}
                                     aria-label={`Remove ${monthLabel(entry.month)}`}
                                     title="Remove this month"
-                                    className="grid size-8 place-items-center rounded-[8px] text-subtle transition-colors hover:bg-elevated hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                                    className="grid size-8 place-items-center rounded-[6px] text-subtle transition-colors hover:bg-elevated hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                                   >
                                     <Trash2 className="size-3.5" />
                                   </button>
@@ -994,7 +994,7 @@ export function Profile({ state, r, dark, onToggleTheme }: { state: AppState; r:
                                 onClick={() => remove(entry.month)}
                                 aria-label={`Remove ${monthLabel(entry.month)}`}
                                 title="Remove this month"
-                                className="grid size-8 shrink-0 place-items-center rounded-[8px] text-subtle transition-colors hover:bg-elevated hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                                className="grid size-8 shrink-0 place-items-center rounded-[6px] text-subtle transition-colors hover:bg-elevated hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                               >
                                 <Trash2 className="size-3.5" />
                               </button>
@@ -1038,7 +1038,7 @@ export function Profile({ state, r, dark, onToggleTheme }: { state: AppState; r:
                 </p>
                 <span className="inline-flex items-center gap-3">
                   <a href={RATES_URL} className="inline-flex items-center gap-1 transition-colors hover:text-fg"><Layers className="size-3.5" /> Rates &amp; tiers</a>
-                  <span aria-hidden className="size-1 rounded-full bg-line-strong" />
+                  <span aria-hidden className="size-1 rounded-[2px] bg-line-strong" />
                   <a href="/privacy/" className="underline underline-offset-4 transition-colors hover:text-fg">Privacy</a>
                 </span>
               </footer>
