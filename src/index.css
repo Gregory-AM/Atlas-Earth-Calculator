@@ -47,6 +47,57 @@
   }
 }
 
+/* App-like page changes: the page fades to the canvas with the logo in the center, the next page opens behind the
+   logo, and the logo fades out when the new page is ready. The timings match public/page-transition.js. */
+#app-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  background: var(--c-canvas) url("/favicon.svg") 50% 50% / 88px 88px no-repeat;
+  transition: opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* The new page is ready behind the logo: the logo fades out and the page settles in. */
+html.app-ready #app-splash {
+  opacity: 0;
+}
+html.app-ready #root {
+  animation: page-settle 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Leaving: the logo comes back at once and the old page fades behind it, then the link opens. */
+html.app-leaving #app-splash {
+  opacity: 1;
+  transition-duration: 0.13s;
+}
+html.app-leaving #root {
+  opacity: 0;
+  transition: opacity 0.13s cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Opacity only: a transform here would move fixed elements (the side menu and the phone dock) while it runs. */
+@keyframes page-settle {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app-splash {
+    display: none;
+  }
+  html.app-ready #root,
+  html.app-leaving #root {
+    opacity: 1;
+    transition: none;
+    animation: none;
+  }
+}
+
 @keyframes pulse-dot {
   0% {
     box-shadow: 0 0 0 0 var(--tone, var(--c-accent));
@@ -127,13 +178,15 @@
   color-scheme: light;
 }
 
-/* The Atlas Bucks and Season pass pages glow amber instead of green. */
+/* The Atlas Bucks, Goal planner and Season pass pages glow amber instead of green. */
 body.bucks-page,
+body.planner-page,
 body.season-page {
   --c-glow-1: rgba(246, 176, 70, 0.16);
   --c-glow-2: rgba(243, 140, 75, 0.08);
 }
 [data-theme="light"] body.bucks-page,
+[data-theme="light"] body.planner-page,
 [data-theme="light"] body.season-page {
   --c-glow-1: rgba(245, 158, 11, 0.13);
   --c-glow-2: rgba(251, 146, 60, 0.09);
@@ -165,6 +218,8 @@ body.season-page {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
     scrollbar-color: var(--c-line-strong) transparent;
+    /* The canvas color sits under every page from the first frame, so a page change never shows white. */
+    background-color: var(--c-canvas);
   }
 
   body {
@@ -752,21 +807,7 @@ body.season-page {
   animation: pulse-dot 2.2s ease-out infinite;
 }
 
-/* ---- App feel: smooth page changes, no accidental text selection on controls, safe areas -------------------------- */
-@view-transition {
-  navigation: auto;
-}
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 0.18s;
-}
-/* The navigation stays put while the page behind it changes. */
-.app-chrome {
-  view-transition-name: app-chrome;
-}
-::view-transition-group(app-chrome) {
-  animation: none;
-}
+/* ---- App feel: page changes run through the logo splash (see #app-splash), no accidental text selection on controls, safe areas ---- */
 html {
   overscroll-behavior-y: none;
 }

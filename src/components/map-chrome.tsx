@@ -2,6 +2,8 @@
 import { Loader2, MapPin, Search, Trophy, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ThemeButton } from "./app-shell";
+import { MAP_GUIDE } from "./guides";
+import { PageInfo } from "./page-info";
 import { cx } from "./ui";
 
 /** Closes a popover on a click outside it or on Escape. */
@@ -115,6 +117,7 @@ function MapSearch({ onGo }: { onGo: (lat: number, lng: number, zoom: number) =>
           type="search"
           inputMode="search"
           aria-label="Search for an address, place or coordinates"
+          title="Search for an address, place or coordinates. Type a place name, or a latitude and longitude."
           placeholder="Search a place or coordinates"
           autoComplete="off"
           className="h-9 w-full rounded-[6px] bg-inset pl-9 pr-9 text-[12.5px] text-fg shadow-[inset_0_0_0_1px_var(--c-line)] transition-shadow placeholder:text-subtle focus:shadow-[inset_0_0_0_1px_var(--c-accent)] focus:outline-none"
@@ -173,11 +176,13 @@ export function MapTopBar({
     <header className="map-glass absolute inset-x-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-30 flex h-13 items-center gap-2 px-2.5 sm:h-14 sm:gap-2.5 sm:px-3">
       <MapSearch onGo={onGo} />
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
+        <PageInfo guide={MAP_GUIDE} />
         <ThemeButton dark={dark} onToggleTheme={onToggleTheme} className="lg:hidden" />
         <button
           type="button"
           onClick={onToggleLeaderboard}
           aria-label="Leaderboard"
+          title="Open or close the leaderboard: top players by parcels and rent in a place"
           aria-pressed={leaderboardOpen}
           className={cx(
             "inline-flex h-9 items-center gap-1.5 rounded-[6px] px-2.5 text-[12.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none",

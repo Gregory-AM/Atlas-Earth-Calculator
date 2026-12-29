@@ -231,11 +231,12 @@ function OwnerRows({ id, owner: { name, avatar, parcels, rarities, loading, fail
   );
 }
 
-function DockToggle({ on, onClick, icon, children }: { on: boolean; onClick: () => void; icon: ReactNode; children: string }) {
+function DockToggle({ on, onClick, icon, hint, children }: { on: boolean; onClick: () => void; icon: ReactNode; hint: string; children: string }) {
   return (
     <button
       type="button"
       aria-pressed={on}
+      title={hint}
       onClick={onClick}
       className={cx(
         "flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[6px] px-1.5 text-[11.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none sm:h-8 sm:flex-none sm:px-2.5",
@@ -255,6 +256,7 @@ function RarityChip({ on, color, label, onClick }: { on: boolean; color: string;
     <button
       type="button"
       aria-pressed={on}
+      title={`Show or hide ${label} parcels on the map`}
       onClick={onClick}
       className={cx(
         "flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[6px] px-1.5 text-[11.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none sm:h-8 sm:flex-none sm:px-2.5",
@@ -684,13 +686,13 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
 
       {/* Left: zoom and locate. */}
       <div className="map-glass absolute bottom-[calc(190px+env(safe-area-inset-bottom))] left-3 z-10 flex flex-col overflow-hidden sm:bottom-[calc(140px+env(safe-area-inset-bottom))] lg:bottom-[4.25rem]">
-        <button type="button" onClick={() => zoomBy(1)} aria-label="Zoom in" className={cx(roundButton, "hidden sm:grid")}>
+        <button type="button" onClick={() => zoomBy(1)} aria-label="Zoom in" title="Zoom in one step" className={cx(roundButton, "hidden sm:grid")}>
           <Plus className="size-4" />
         </button>
-        <button type="button" onClick={() => zoomBy(-1)} aria-label="Zoom out" className={cx(roundButton, "hidden border-t border-line sm:grid")}>
+        <button type="button" onClick={() => zoomBy(-1)} aria-label="Zoom out" title="Zoom out one step" className={cx(roundButton, "hidden border-t border-line sm:grid")}>
           <Minus className="size-4" />
         </button>
-        <button type="button" onClick={() => locateRef.current()} aria-label="Show my location" className={cx(roundButton, "border-t border-line")}>
+        <button type="button" onClick={() => locateRef.current()} aria-label="Show my location" title="Move the map to your location" className={cx(roundButton, "border-t border-line")}>
           <LocateFixed className={cx("size-4", locating === "locating" && "animate-pulse text-[var(--c-accent)]")} />
         </button>
       </div>
@@ -784,13 +786,13 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
       {/* Bottom: what is drawn on the map. */}
       <div className="map-glass absolute bottom-[calc(84px+env(safe-area-inset-bottom))] left-3 right-3 z-10 flex flex-wrap items-center gap-1.5 p-1.5 sm:right-auto sm:max-w-[calc(100%-1.5rem)] sm:flex-nowrap sm:overflow-x-auto lg:bottom-3">
         <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:contents">
-          <DockToggle on={showParcels} onClick={() => setShowParcels(!showParcels)} icon={<Layers className="size-3.5" />}>
+          <DockToggle on={showParcels} onClick={() => setShowParcels(!showParcels)} icon={<Layers className="size-3.5" />} hint="Show or hide parcel outlines on the map">
             Parcels
           </DockToggle>
-          <DockToggle on={showGrid} onClick={() => setShowGrid(!showGrid)} icon={<Grid3x3 className="size-3.5" />}>
+          <DockToggle on={showGrid} onClick={() => setShowGrid(!showGrid)} icon={<Grid3x3 className="size-3.5" />} hint="Show or hide the parcel grid lines">
             Grid
           </DockToggle>
-          <DockToggle on={showOwners} onClick={() => setShowOwners(!showOwners)} icon={<Users className="size-3.5" />}>
+          <DockToggle on={showOwners} onClick={() => setShowOwners(!showOwners)} icon={<Users className="size-3.5" />} hint="Show or hide who owns each parcel">
             Owners
           </DockToggle>
           <span aria-hidden className="mx-1 hidden h-6 w-px shrink-0 bg-line sm:block" />

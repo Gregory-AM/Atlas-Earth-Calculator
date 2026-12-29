@@ -3,7 +3,7 @@
  * statement-style Rent section (green), a timeline-style Atlas Bucks section (gold), a grid of
  * facts, the method, an FAQ and a closing banner. The nav and footer are shared by every page.
  */
-import { ArrowRight, Calculator, Check, ChevronDown, Coins, Hash, Map as MapIcon, Moon, Sun, Smartphone, Table2, Trophy } from "lucide-react";
+import { ArrowRight, Calculator, Check, ChevronDown, Coins, Hash, Layers, Map as MapIcon, Moon, Sun, Smartphone, Table2, Target, Ticket, Trophy } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   AD_INTERVAL_MINUTES,
@@ -11,6 +11,7 @@ import {
   LOGIN_BASE,
   LOGIN_CYCLE_DAYS,
   LOGIN_MILESTONES,
+  PARCEL_PRICE_AB,
   PARCELS,
   PASSPORT_TIERS,
   RATES,
@@ -31,21 +32,25 @@ const TOP_PASSPORT = PASSPORT_TIERS[PASSPORT_TIERS.length - 1].percent;
 /** Each tool has its own page. */
 export const CALCULATOR_URL = "/calculator/";
 export const BUCKS_URL = "/bucks/";
+export const PLANNER_URL = "/planner/";
 export const RATES_URL = "/rates/";
 export const TRACKER_URL = "/tracker/";
 export const MAP_URL = "/map/";
 export const SEASON_URL = "/season/";
+export const LADDER_URL = "/ladder/";
+export const CHALLENGES_URL = "/challenges/";
 export const PROFILE_URL = "/profile/";
 export const SIGNIN_URL = "/signin/";
 export const SIGNUP_URL = "/signup/";
 export const APP_URL = "/home/";
 
-export type Page = "home" | "calculator" | "bucks" | "rates" | "tracker" | "map" | "season" | "profile";
+export type Page = "home" | "calculator" | "bucks" | "planner" | "rates" | "tracker" | "map" | "season" | "profile";
 
 export const PAGES: { page: Page; href: string; label: string; short: string }[] = [
   { page: "home", href: "/", label: "Home", short: "Home" },
   { page: "calculator", href: CALCULATOR_URL, label: "Rent calculator", short: "Rent" },
   { page: "bucks", href: BUCKS_URL, label: "Atlas Bucks", short: "Bucks" },
+  { page: "planner", href: PLANNER_URL, label: "Goal planner", short: "Planner" },
   { page: "rates", href: RATES_URL, label: "Rates & tiers", short: "Rates" },
   { page: "season", href: SEASON_URL, label: "Season pass", short: "Season" },
   { page: "map", href: MAP_URL, label: "Parcel map", short: "Map" },
@@ -237,14 +242,15 @@ export function SiteNav({ page, dark, onToggleTheme }: { page: Page; dark: boole
  * The top bar of the calculator dashboards. It sits inside the dashboard shell, shows the page you are on
  * (green for the rent calculator, gold for Atlas Bucks) and links to the other pages.
  */
-export function DashboardNav({ page, dark, onToggleTheme }: { page: "calculator" | "bucks" | "rates" | "tracker" | "season"; dark: boolean; onToggleTheme: () => void }) {
-  const gold = page === "bucks" || page === "season";
+export function DashboardNav({ page, dark, onToggleTheme }: { page: "calculator" | "bucks" | "planner" | "rates" | "tracker" | "season"; dark: boolean; onToggleTheme: () => void }) {
+  const gold = page === "bucks" || page === "planner" || page === "season";
   const activeClass = gold
     ? "bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_35%,transparent)]"
     : "bg-accent-soft text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_35%,transparent)]";
   const icon = (item: (typeof PAGES)[number]): ReactNode => {
     if (item.page === "calculator") return <Calculator className="size-3.5" strokeWidth={1.8} />;
     if (item.page === "bucks") return <Coins className="size-3.5" strokeWidth={1.8} />;
+    if (item.page === "planner") return <Target className="size-3.5" strokeWidth={1.8} />;
     if (item.page === "tracker") return <Table2 className="size-3.5" strokeWidth={1.8} />;
     if (item.page === "season") return <Trophy className="size-3.5" strokeWidth={1.8} />;
     if (item.page === "map") return <MapIcon className="size-3.5" strokeWidth={1.8} />;
@@ -401,7 +407,7 @@ function PointList({ points, gold }: { points: { title: string; text: string }[]
 
 export function Intro() {
   const stats = [
-    { value: "5", label: "Tools in one app: rent, Atlas Bucks, season pass, rates and the map" },
+    { value: "6", label: "Tools in one app: rent, Atlas Bucks, goal planner, season pass, rates and the map" },
     { value: "18", label: "Decimal places kept, so nothing is rounded" },
     { value: String(LADDER.length), label: "Season pass levels, tracked every month" },
     { value: "0", label: "Accounts, ads or trackers. Your numbers stay on your device" },
@@ -423,7 +429,7 @@ export function Intro() {
 
         <div className="mt-9 flex flex-col gap-7 sm:flex-row sm:items-end sm:justify-between">
           <p className="max-w-[520px] text-[15px] leading-relaxed text-muted">
-            A rent calculator, an Atlas Bucks planner, a season pass tracker, every rate and tier, and a live parcel map. Free, with no account, and built to feel like an app.
+            A rent calculator, an Atlas Bucks planner, a goal planner, a season pass tracker, every rate and tier, and a live parcel map. Free, with no account, and built to feel like an app.
           </p>
           <div className="flex flex-wrap items-center gap-2.5">
             <PrimaryLink href={APP_URL}>
@@ -468,17 +474,25 @@ const TOOLS: { href: string; icon: ReactNode; number: string; title: string; tex
     cta: "Open the planner",
   },
   {
+    href: PLANNER_URL,
+    icon: <Target />,
+    number: "03",
+    title: "Goal planner",
+    text: "Pick a parcels goal and a time. Add free sources, rent you convert and the challenge ladder, then see the gap and what closes it.",
+    cta: "Open the goal planner",
+  },
+  {
     href: SEASON_URL,
     icon: <Trophy />,
-    number: "03",
-    title: "Season pass rewards",
-    text: "The monthly challenge ladder, level by level, free and pass. Tick off rewards and watch the countdown.",
+    number: "04",
+    title: "Season pass",
+    text: "The season pass at a glance: rewards collected, challenge tickets and time left. Open the reward ladder or the challenges from one place.",
     cta: "Open the season pass",
   },
   {
     href: RATES_URL,
     icon: <Hash />,
-    number: "04",
+    number: "05",
     title: "Rates & tiers",
     text: "Every base rate, ad boost tier, passport bonus and Super Rent Boost rule, with your own tier marked.",
     cta: "Browse the rates",
@@ -486,7 +500,7 @@ const TOOLS: { href: string; icon: ReactNode; number: string; title: string; tex
   {
     href: MAP_URL,
     icon: <MapIcon />,
-    number: "05",
+    number: "06",
     title: "Parcel map",
     text: "Every owned parcel on an open map, with owners, totals and leaderboards. No sign-in needed.",
     cta: "Open the map",
@@ -502,7 +516,7 @@ export function ToolsSection() {
           label="Contents"
           title={
             <>
-              Five tools. <em className="italic text-accent">One place.</em>
+              Six tools. <em className="italic text-accent">One place.</em>
             </>
           }
           intro="Everything you need to understand your land, plan the next parcel and keep up with the season. Free, with no sign-up."
@@ -1424,7 +1438,7 @@ export function HowItWorksSection({ state, r }: { state: AppState; r: Results })
 const FAQ: { q: string; a: string }[] = [
   {
     q: "What is on this site?",
-    a: "Five tools for Atlas Earth in one app: a rent calculator, an Atlas Bucks planner, a season pass tracker, a page of every rate and tier, and an open parcel map.",
+    a: "Six tools for Atlas Earth in one app: a rent calculator, an Atlas Bucks planner, a goal planner, a season pass tracker, a page of every rate and tier, and an open parcel map.",
   },
   {
     q: "Are these the exact amounts I'll see in the game?",
@@ -1439,12 +1453,16 @@ const FAQ: { q: string; a: string }[] = [
     a: `It adds ${BUCKS_PER_AD} Atlas Bucks for each ad you watch, one every ${AD_INTERVAL_MINUTES} minutes, to the daily login bonus of the ${LOGIN_CYCLE_DAYS}-day cycle. Then it counts the days until your balance reaches your goal or amount.`,
   },
   {
+    q: "How does the goal planner work?",
+    a: `Pick a parcels goal (${PARCEL_PRICE_AB} Atlas Bucks each) and a time in months. It adds your banked Atlas Bucks and any rent you convert, then counts the daily login bonus of the ${LOGIN_CYCLE_DAYS}-day cycle plus the free sources you enter: ads, wheel spins, badge income, the challenge ladder and anything else. The total at the end is compared with the goal. If you are short, it shows what would close the gap: more ads, more rent converted, web packs, more free Atlas Bucks a day or more time.`,
+  },
+  {
     q: "What is a Super Rent Boost?",
     a: `During an SRB event a running ad boost pays ${formatMultiplier(SRB_MULTIPLIER)} instead of your normal boost, for ${SRB_EVENT_HOURS} hours. Only your first ${formatCount(SRB_PARCEL_CAP)} parcels earn ${formatMultiplier(SRB_MULTIPLIER)}; any beyond that keep your normal boost.`,
   },
   {
     q: "How does the season pass page work?",
-    a: "It lists all fifteen levels of the monthly challenge ladder with the free and season pass rewards. You tick each reward as you collect it in the game, and a countdown shows how long is left. Ticks are saved on your device and reset each month.",
+    a: "The Season pass page shows your month at a glance: rewards collected, challenge tickets and the countdown to the reset. Open the Reward ladder to tick the fifteen free and season pass rewards as you collect them, or Challenges to plan monthly challenges and count their tickets toward the 1,600-ticket goal. Ticks are saved on your device and reset each month.",
   },
   {
     q: "How up to date is the parcel map?",
@@ -1467,8 +1485,11 @@ const FAQ: { q: string; a: string }[] = [
 const FAQ_LINKS: { href: string; icon: ReactNode; label: string; note: string }[] = [
   { href: CALCULATOR_URL, icon: <Calculator />, label: "Rent calculator", note: "Every period, every digit" },
   { href: BUCKS_URL, icon: <Coins />, label: "Atlas Bucks planner", note: "Goals, ads and login bonuses" },
+  { href: PLANNER_URL, icon: <Target />, label: "Goal planner", note: "Parcels, free sources and the gap" },
   { href: RATES_URL, icon: <Hash />, label: "Rates & tiers", note: "Every rate, boost and bonus" },
-  { href: SEASON_URL, icon: <Trophy />, label: "Season pass rewards", note: "The monthly ladder, level by level" },
+  { href: SEASON_URL, icon: <Trophy />, label: "Season pass", note: "Rewards, tickets and time left at a glance" },
+  { href: LADDER_URL, icon: <Layers />, label: "Reward ladder", note: "Free and pass rewards, level by level" },
+  { href: CHALLENGES_URL, icon: <Ticket />, label: "Challenge tracker", note: "Plan challenges and count your tickets" },
   { href: MAP_URL, icon: <MapIcon />, label: "Parcel map", note: "Every owned parcel, no sign-in" },
 ];
 
@@ -1614,8 +1635,11 @@ export const KOFI_URL = "https://ko-fi.com/gregoryam";
 const FOOTER_TOOLS = [
   { href: CALCULATOR_URL, label: "Rent calculator", note: "Rent per second, day, month and year" },
   { href: BUCKS_URL, label: "Atlas Bucks calculator", note: "Goals, ads and login bonuses" },
+  { href: PLANNER_URL, label: "Goal planner", note: "A parcels goal over time, every source" },
   { href: RATES_URL, label: "Rates & tiers", note: "Base rates, boosts and passport" },
-  { href: SEASON_URL, label: "Season pass rewards", note: "The monthly challenge ladder" },
+  { href: SEASON_URL, label: "Season pass", note: "Rewards, tickets and time left at a glance" },
+  { href: LADDER_URL, label: "Reward ladder", note: "The monthly challenge ladder, level by level" },
+  { href: CHALLENGES_URL, label: "Challenges", note: "Plan challenges and count your tickets" },
   { href: MAP_URL, label: "Parcel map", note: "Every owned parcel, no sign-in" },
 ];
 

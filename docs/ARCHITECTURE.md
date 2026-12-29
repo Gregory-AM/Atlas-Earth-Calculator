@@ -8,6 +8,10 @@ Four static pages (React, TypeScript, Vite, Tailwind), all built by `vite build`
   three numbered steps; results are small tile groups, each with a one-line explanation.
 * `/bucks/` (`bucks/index.html` → `src/bucks-main.tsx` → `components/bucks.tsx`): the Atlas Bucks calculator, separate from rent: ads plus the
   90-day daily login bonus (free or Explorer Club), and how many days a chosen amount takes (`engine/bucks.ts`).
+* `/planner/` (`planner/index.html` → `src/planner-main.tsx` → `components/planner.tsx`): the goal planner: a parcels goal (100 AB each) over a
+  chosen number of months, adding banked Atlas Bucks, rent converted at 25/33/40 AB per $1, the daily login bonus, ads, wheel spins, badge income,
+  other free sources and the monthly challenge ladder, then the gap and what closes it (more ads, more rent, web packs, more free AB or more time)
+  (`engine/planner.ts`, saved inputs in `storage/planner.ts`; balance, ad time, account and login day come from the shared saved state).
 * `/rates/` (`rates/index.html` → `src/rates-main.tsx` → `components/rates.tsx`): base rates, ad
   boost tiers, passport bonuses and SRB rules, one topic per section, with the player's tier marked.
 

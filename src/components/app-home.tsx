@@ -14,7 +14,7 @@ import { savedPlayer } from "../storage/player";
 import { formatAmount, formatCount, formatMultiplier } from "../utilities/money";
 import { AppShell, ProfileButton, ThemeButton } from "./app-shell";
 import { BUCKS_URL, CALCULATOR_URL, MAP_URL, RATES_URL, SEASON_URL } from "./home";
-import { seasonSummary } from "./season";
+import { seasonSummary } from "./season-shared";
 import { Amount, Chip, cx } from "./ui";
 
 const Label = ({ children, className }: { children: ReactNode; className?: string }) => (

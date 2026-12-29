@@ -7,6 +7,8 @@ import { ArrowRight, ArrowUpRight, Calculator, Check, Layers, RotateCcw, Sliders
 import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
 import { RATES_URL } from "./components/home";
 import { AppShell, ProfileButton, ThemeButton } from "./components/app-shell";
+import { CALCULATOR_GUIDE } from "./components/guides";
+import { PageInfo } from "./components/page-info";
 import { Amount, Chip, InfoTip, Progress, Segmented, Stepper, Switch, cx } from "./components/ui";
 import { BOOST_REGIONS, MAX_PARCELS, MAX_SRB_EVENTS_PER_MONTH, PARCELS, PASSPORT_TIERS, RATES, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PARCEL_CAP, type ParcelId } from "./config/game";
 import { AVG_MONTH_DAYS, daysToReach, GOALS, MONTH_DAYS, MONTH_NOTE, PERIODS, SPANS, type PeriodId, type Results, type SpanId } from "./engine";
@@ -51,12 +53,15 @@ function Label({ children, className }: { children: ReactNode; className?: strin
 }
 
 /** A flat section: title and note on top, content below. No box around it. */
-function Section({ title, note, aside, children, className }: { title: string; note?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
+function Section({ title, note, info, aside, children, className }: { title: string; note?: ReactNode; info?: string; aside?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={className}>
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-fg">{title}</h2>
+          <div className="flex items-center gap-0.5">
+            <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-fg">{title}</h2>
+            {info ? <InfoTip text={info} /> : null}
+          </div>
           {note ? <p className="mt-1 text-[12px] leading-snug text-muted">{note}</p> : null}
         </div>
         {aside ? <div className="shrink-0 pb-0.5">{aside}</div> : null}
@@ -67,23 +72,29 @@ function Section({ title, note, aside, children, className }: { title: string; n
 }
 
 /** The title of one group inside the input panel. */
-function GroupTitle({ title, aside }: { title: string; aside?: ReactNode }) {
+function GroupTitle({ title, info, aside }: { title: string; info?: string; aside?: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 pb-1">
-      <h3 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{title}</h3>
+      <div className="flex items-center gap-0">
+        <h3 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{title}</h3>
+        {info ? <InfoTip text={info} /> : null}
+      </div>
       {aside ? <span className="font-mono text-[10px] text-subtle tabular">{aside}</span> : null}
     </div>
   );
 }
 
 /** One row in the input panel: label and note on the left, control on the right. */
-function InputRow({ label, note, lead, children }: { label: ReactNode; note?: ReactNode; lead?: ReactNode; children: ReactNode }) {
+function InputRow({ label, note, info, lead, children }: { label: ReactNode; note?: ReactNode; info?: string; lead?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex min-h-[52px] items-center justify-between gap-3 border-t border-line py-2 first:border-t-0">
       <div className="flex min-w-0 items-center gap-2.5">
         {lead}
         <div className="min-w-0">
-          <p className="truncate text-[12.5px] font-medium text-fg">{label}</p>
+          <p className="flex items-center text-[12.5px] font-medium text-fg">
+            <span className="truncate">{label}</span>
+            {info ? <InfoTip text={info} /> : null}
+          </p>
           {note ? <p className="mt-0.5 truncate text-[10.5px] text-subtle">{note}</p> : null}
         </div>
       </div>
@@ -164,7 +175,10 @@ function Result({ state, set, r, period, setPeriod, span, setSpan }: { state: Ap
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="inline-flex items-center gap-2">
             <span className="size-1.5 rounded-[2px] bg-[var(--tone)]" />
-            <Label className="text-muted">{srbMode ? "Super Rent Boost running" : boostOn ? "Boost running" : "No boost"}</Label>
+            <Label className="flex items-center gap-0 text-muted">
+              {srbMode ? "Super Rent Boost running" : boostOn ? "Boost running" : "No boost"}
+              <InfoTip text="Normal shows your usual rent with your ad boost. SRB shows the rent during a Super Rent Boost event, for an hour, a day or the whole event. Switch between them to compare." />
+            </Label>
           </span>
           {boostOn ? (
             <Segmented
@@ -274,9 +288,15 @@ function ParcelsGroup({ state, set, r }: { state: AppState; set: Set; r: Results
   const setCount = (id: ParcelId, value: number) => set({ counts: { ...state.counts, [id]: value } });
   return (
     <div>
-      <GroupTitle title="Parcels" aside={`${formatCount(r.totalParcels)} total`} />
+      <GroupTitle title="Parcels" info="Type how many parcels you own of each rarity. Every parcel earns rent every second, and rarer parcels earn more. Tap the + and − buttons or type the number." aside={`${formatCount(r.totalParcels)} total`} />
       {PARCELS.map((parcel) => (
-        <InputRow key={parcel.id} label={parcel.label} note={`$${RATES[parcel.id]}/s`} lead={<span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: parcel.color }} />}>
+        <InputRow
+          key={parcel.id}
+          label={parcel.label}
+          note={`$${RATES[parcel.id]}/s`}
+          info={`${parcel.label} parcels earn $${RATES[parcel.id]} a second each, before boosts and passport bonuses. Enter how many ${parcel.label} parcels you own.`}
+          lead={<span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: parcel.color }} />}
+        >
           <div className={STEP_WIDTH}>
             <Stepper label={`${parcel.label} parcels`} value={state.counts[parcel.id]} onChange={(value) => setCount(parcel.id, value)} max={MAX_PARCELS} compact />
           </div>
@@ -290,8 +310,12 @@ function PassportGroup({ state, set, r }: { state: AppState; set: Set; r: Result
   const next = r.nextPassport;
   return (
     <div>
-      <GroupTitle title="Passport" aside={r.passport > 0 ? `+${r.passport}%` : "No bonus yet"} />
-      <InputRow label="Badges owned" note={next ? `${formatCount(next.minBadges - state.badges)} more for +${next.percent}%` : "Top tier reached"}>
+      <GroupTitle title="Passport" info="City, state and country badges raise your passport tier. Each tier adds a bonus to all your rent." aside={r.passport > 0 ? `+${r.passport}%` : "No bonus yet"} />
+      <InputRow
+        label="Badges owned"
+        note={next ? `${formatCount(next.minBadges - state.badges)} more for +${next.percent}%` : "Top tier reached"}
+        info="Enter how many location badges you own. The bonus starts at +5% with 1 badge and reaches +25% at 101 badges. It multiplies your rent once on top of your boost."
+      >
         <div className={STEP_WIDTH}>
           <Stepper label="Location badges owned" value={state.badges} onChange={(badges) => set({ badges })} max={1_000_000} compact />
         </div>
@@ -314,8 +338,8 @@ function BoostGroup({ state, set, r }: { state: AppState; set: Set; r: Results }
 
   return (
     <div>
-      <GroupTitle title="Ad boost" aside={r.boostRegion.short} />
-      <InputRow label="Location" note="Sets the ad boost tier table">
+      <GroupTitle title="Ad boost" info="Watching an ad starts a rent boost. How big it is comes from how many parcels you own and where you are. Set how many hours a day you keep it running." aside={r.boostRegion.short} />
+      <InputRow label="Location" note="Sets the ad boost tier table" info="Pick the country group you play in. Each group has its own ad boost tiers. Your current tier is shown below.">
         <select
           aria-label="Location for the ad boost tiers"
           value={state.boostRegion}
@@ -329,22 +353,22 @@ function BoostGroup({ state, set, r }: { state: AppState; set: Set; r: Results }
           ))}
         </select>
       </InputRow>
-      <InputRow label="Rent boost" note={state.boostEnabled ? "Ads multiply your rent while one runs." : "Rent counts at 1× the whole time."}>
+      <InputRow label="Rent boost" note={state.boostEnabled ? "Ads multiply your rent while one runs." : "Rent counts at 1× the whole time."} info="Turn this off to see your rent with no ad boost at all. Leave it on to include the boost while you keep ads running.">
         <Switch checked={state.boostEnabled} onChange={(boostEnabled) => set({ boostEnabled })} label="Rent boost" />
       </InputRow>
       {state.boostEnabled ? (
         <>
-          <InputRow label="Your ad boost" note={`Set by your parcel count: ${tierText} parcels`}>
+          <InputRow label="Your ad boost" note={`Set by your parcel count: ${tierText} parcels`} info="This is the boost you get at your current parcel count and location. It changes by itself when your parcels change.">
             <span className="rounded-[6px] bg-accent-soft px-2.5 py-1 text-[12.5px] font-semibold text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_30%,transparent)] tabular">
               {formatMultiplier(r.regular.multiplier)}
             </span>
           </InputRow>
-          <InputRow label="Boosted hours a day" note="Each ad adds 1 hour">
+          <InputRow label="Boosted hours a day" note="Each ad adds 1 hour" info="How many hours a day you keep your boost running. One ad adds one hour, so the most is 24 hours (72 ads). Time without a boost counts at 1×.">
             <div className={STEP_WIDTH}>
               <Stepper label="Boosted hours a day" value={state.boostedHoursPerDay} onChange={(boostedHoursPerDay) => set({ boostedHoursPerDay })} min={0} max={24} decimals={1} suffix="h" compact />
             </div>
           </InputRow>
-          <InputRow label="SRB events a month" note={`${SRB_EVENT_HOURS} h each, fully boosted`}>
+          <InputRow label="SRB events a month" note={`${SRB_EVENT_HOURS} h each, fully boosted`} info={`Super Rent Boost events pay ${formatMultiplier(SRB_MULTIPLIER)} instead of your normal boost for ${SRB_EVENT_HOURS} hours each. Two a month is normal. Set 0 to leave them out of your year total.`}>
             <div className={STEP_WIDTH}>
               <Stepper label="SRB events a month" value={state.srbEventsPerMonth} onChange={(srbEventsPerMonth) => set({ srbEventsPerMonth })} min={0} max={MAX_SRB_EVENTS_PER_MONTH} compact />
             </div>
@@ -480,7 +504,10 @@ function SrbPanel({ state, r, span, setSpan, srbMode }: { state: AppState; r: Re
             <Sparkles className="size-4" />
           </span>
           <div className="min-w-0">
-            <h2 className="text-[14px] font-semibold tracking-[-0.015em] text-fg">Super Rent Boost</h2>
+            <h2 className="flex items-center gap-0 text-[14px] font-semibold tracking-[-0.015em] text-fg">
+              Super Rent Boost
+              <InfoTip text={`During a Super Rent Boost event, a running ad boost pays ${formatMultiplier(SRB_MULTIPLIER)} instead of your normal boost for ${SRB_EVENT_HOURS} hours. Only your first ${formatCount(SRB_PARCEL_CAP)} parcels earn ${formatMultiplier(SRB_MULTIPLIER)}. This panel shows what one event, an average month and a year pay.`} />
+            </h2>
             <p className="mt-1 text-[11.5px] leading-snug text-muted">
               {formatCount(state.srbEventsPerMonth)} a month, {SRB_EVENT_HOURS} hours each, at {srbBoost(r)}.
             </p>
@@ -563,7 +590,7 @@ function GoalsSection({ r }: { r: Results }) {
   const longest = Math.max(1e-9, ...rows.map((row) => row.result?.days ?? 0));
 
   return (
-    <Section title="Time to a goal" note={events ? "Long goals count your SRB events." : "Based on your daily rent."} className="tone-srb">
+    <Section title="Time to a goal" note={events ? "Long goals count your SRB events." : "Based on your daily rent."} info="Pick a dollar amount to see how long your daily rent takes to reach it. Tap a row to try that amount. Long goals count your SRB events." className="tone-srb">
       <div className="rounded-[6px] bg-inset p-4 shadow-[inset_0_0_0_1px_var(--c-line)]">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -629,7 +656,7 @@ function RaritySection({ state, r }: { state: AppState; r: Results }) {
   const pct = (share: number) => (share === 0 ? "0%" : share < 0.01 ? "<0.01%" : share < 1 ? `${share.toFixed(2)}%` : `${share.toFixed(1)}%`);
 
   return (
-    <Section title="Where your rent comes from" note="Each rarity's share of your daily rent.">
+    <Section title="Where your rent comes from" note="Each rarity's share of your daily rent." info="Each rarity's share of your daily rent. Boosts and badges raise every parcel by the same factor, so the shares follow how many parcels of each rarity you own.">
       <div className="flex h-2 gap-[2px] overflow-hidden rounded-[2px]">
         {rows
           .filter((row) => row.share > 0)
@@ -679,7 +706,7 @@ function HowItWorks({ state, r }: { state: AppState; r: Results }) {
   lines.push(`A month is the current one (${MONTH_DAYS} days) and a year is 365 days. Every digit is shown, never rounded to cents.`);
 
   return (
-    <Section title="How it's worked out" note="The steps behind the number above, with your current inputs.">
+    <Section title="How it's worked out" note="The steps behind the number above, with your current inputs." info="The same calculation as the answer at the top, written out step by step using your parcels and settings.">
       <ol className="rounded-[6px] bg-inset px-4 shadow-[inset_0_0_0_1px_var(--c-line)] sm:px-5">
         {lines.map((line, index) => (
           <li key={line} className="flex items-start gap-3.5 border-t border-line py-3.5 first:border-t-0">
@@ -881,6 +908,7 @@ export default function App() {
                       Passport <span className="font-semibold text-fg">+{r.passport}%</span>
                     </span>
                   </p>
+                  <PageInfo guide={CALCULATOR_GUIDE} />
                   <ProfileButton />
                   <ThemeButton dark={dark} onToggleTheme={toggleTheme} className="lg:hidden" />
                   <button
@@ -980,6 +1008,7 @@ export default function App() {
                     <Section
                       title="Rent by period"
                       note="Tap a period to show it in the answer."
+                      info="Your rent for each period with your current boost and badges. Tap a card to show that period in the big answer at the top."
                       aside={<Chip tone={state.boostEnabled ? "accent" : "neutral"}>{state.boostEnabled ? "Boost on" : "No boost"}</Chip>}
                     >
                       <PeriodsTable state={state} r={r} period={period} setPeriod={setPeriod} />
@@ -1025,7 +1054,7 @@ export default function App() {
                   {hasParcels ? (
                     <RaritySection state={state} r={r} />
                   ) : (
-                    <Section title="Where your rent comes from" note="Each rarity's share of your daily rent.">
+                    <Section title="Where your rent comes from" note="Each rarity's share of your daily rent." info="Each rarity's share of your daily rent. Boosts and badges raise every parcel by the same factor, so the shares follow how many parcels of each rarity you own.">
                       <p className="text-[12.5px] text-muted">Add your parcels under Your numbers to see rent by rarity.</p>
                     </Section>
                   )}

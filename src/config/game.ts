@@ -220,6 +220,12 @@ export const LOGIN_MILESTONES: { day: number; free: number; explorer: number }[]
 ];
 /** Atlas Bucks per $1: 25 normally, 33 after the last Thursday SRB event of a month, 40 after it in December. */
 export const BUCKS_RATE = { base: 25, monthEnd: 33, december: 40 } as const;
+/** A parcel costs 100 Atlas Bucks in the game. */
+export const PARCEL_PRICE_AB = 100;
+/** Long-run average Atlas Bucks per wheel spin (community-tracked data; a single spin is random). */
+export const WHEEL_SPIN_AB_AVG = 1.89;
+/** Atlas Bucks paid by one ad, by region: 2 in the United States, 1 elsewhere. */
+export const AD_BUCK_VALUE = { us: 2, international: 1 } as const;
 export const MAX_BUCKS_GOAL = 1_000_000;
 
 export interface BucksPack {

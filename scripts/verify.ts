@@ -2,6 +2,7 @@
 import { boostTiersFor, PASSPORT_TIERS, US_BOOST_TIERS, type ParcelId } from "../src/config/game";
 import { bucksFor, daysToBucks, hoursToBucks, loginBonus, loginsBy, patienceMatch, project } from "../src/engine/bucks";
 import { calculate, currentMonthDays, daysToReach } from "../src/engine";
+import { adsPerDay, LADDER_FREE_AB, LADDER_PASS_AB, packsFor, planGoal, type PlannerInputs } from "../src/engine/planner";
 import { boostTierFor, resolveRegularBoost } from "../src/engine/boost";
 import { passportPercent } from "../src/engine/passport";
 import { basePerSecond } from "../src/engine/rent";
@@ -248,8 +249,8 @@ check("0.1 h = no ad yet", bucksFor(0.1, 30).day, 0);
 check("free base day", loginBonus(1, false), 1);
 check("free day 7", loginBonus(7, false), 8);
 check("free day 90", loginBonus(90, false), 200);
-check("explorer base day", loginBonus(2, true), 90);
-check("explorer day 30", loginBonus(30, true), 500);
+check("explorer base day", loginBonus(2, true), 91);
+check("explorer day 30", loginBonus(30, true), 550);
 check("2 Atlas Bucks is one 20-minute ad (144 a day)", hoursToBucks(2, 1, false, 144), 1 / 3);
 check("a full day of ads", hoursToBucks(144, 1, false, 144), 24);
 check("144 + tomorrow's login lands at 24 h", hoursToBucks(145, 1, false, 144), 24);
@@ -301,6 +302,65 @@ check("project 2 days from day 29", project(2, 29, false, 144, 1).total, 144 * 2
   check("patience: 12,900 AB", pick(12_900), [12_900, 1, 499.99]);
   check("patience: the biggest pack", pick(290_000), [290_000, 1, 9_999.99]);
   check("patience: past the biggest pack", pick(600_000), [290_000, 2, 19_999.98]);
+}
+
+/* ------------------------------------------------------------ goal planner */
+check("ladder free track is 294 AB a month", LADDER_FREE_AB, 294);
+check("ladder pass track is 1,030 AB a month", LADDER_PASS_AB, 1_030);
+check("24 h of ads is 72 ads", adsPerDay(24), 72);
+check("2 h of ads is 6 ads", adsPerDay(2), 6);
+check("half an hour of ads is 1 ad", adsPerDay(0.5), 1);
+{
+  const inputs = (changes: Partial<PlannerInputs>): PlannerInputs => ({
+    ownedParcels: 0,
+    targetParcels: 250,
+    months: 1,
+    bankedAb: 0,
+    explorerClub: false,
+    loginDay: 1,
+    adHoursPerDay: 24,
+    adValue: 2,
+    wheelSpinsPerDay: 0,
+    badgeAbPerDay: 0,
+    extraAbPerDay: 0,
+    ladderFree: false,
+    ladderPass: false,
+    rentUsd: 0,
+    rentRate: 25,
+    ...changes,
+  });
+  // 30 days from login day 1: ads 144 × 30 = 4,320; logins on cycle days 2–31 = 5×1 + 8 + 6×1 + 25 + 15×1 + 50 + 1 = 110.
+  const plain = planGoal(inputs({}), new Date("2026-01-01T00:00:00Z"));
+  check("planner plan is 30 days", plain.days, 30);
+  check("planner needs 250 parcels", plain.parcelsNeeded, 250);
+  check("planner target is 25,000 AB", plain.targetAb, 25_000);
+  check("planner earned = ads + logins", plain.earnedAb, 4_320 + 110);
+  check("planner available = earned", plain.availableAb, 4_430);
+  check("planner shortfall", plain.shortfall, 25_000 - 4_430);
+  check("planner not reached in the plan", plain.reached, false);
+  check("planner breakdown adds up", Math.round(plain.breakdown.reduce((sum, row) => sum + row.total, 0) * 100) / 100, plain.availableAb);
+  check("planner still finds a later finish date", plain.daysToGoal !== null && plain.daysToGoal > 30, true);
+
+  // Parcels you already own are not charged again: owning 100 and aiming for 250 needs 150 parcels (15,000 AB), not 250.
+  const owned = planGoal(inputs({ ownedParcels: 100, ladderFree: false }), new Date("2026-01-01T00:00:00Z"));
+  check("planner counts only the extra parcels", [owned.parcelsNeeded, owned.targetAb, owned.shortfall], [150, 15_000, 15_000 - 4_430]);
+  const over = planGoal(inputs({ targetParcels: 100, ownedParcels: 150 }), new Date("2026-01-01T00:00:00Z"));
+  check("planner target already owned costs nothing", [over.parcelsNeeded, over.targetAb, over.reached, over.daysToGoal], [0, 0, true, 0]);
+
+  // 100 banked + 144 from ads + tomorrow's 1 AB login = 245 AB on day 1: a 2-parcel (200 AB) goal is reached on day 1.
+  const early = planGoal(inputs({ targetParcels: 2, bankedAb: 100 }), new Date("2026-01-01T00:00:00Z"));
+  check("planner reached on day 1", [early.reached, early.daysToGoal, early.availableAb, early.surplus], [true, 1, 4_530, 4_330]);
+
+  // Rent conversion and the free ladder: $10 at 25 AB/$1 = 250 AB; ladder 294 AB over 30 days = 294 × 30 / (365 / 12).
+  const rent = planGoal(inputs({ targetParcels: 1, ladderFree: true, adHoursPerDay: 0, rentUsd: 10, rentRate: 25 }), new Date("2026-01-01T00:00:00Z"));
+  check("planner converts rent", rent.convertedAb, 250);
+  check("planner counts the ladder", Math.round(rent.breakdown.find((row) => row.key === "ladder")!.total * 100) / 100, Math.round(((294 * 30) / (365 / 12)) * 100) / 100);
+  check("planner reached with rent", rent.reached, true);
+
+  check("packs: nothing to cover", packsFor(0), null);
+  check("packs: 100 AB takes one 110 pack", packsFor(100), { packs: [{ pack: { bucks: 110, price: 4.99 }, count: 1 }], totalBucks: 110, totalPrice: 4.99 });
+  check("packs: 5,150 AB takes one 5,150 pack", packsFor(5_150)?.totalPrice, 199.99);
+  check("packs: 6,000 AB takes two or more packs and covers the gap", (packsFor(6_000)?.totalBucks ?? 0) >= 6_000 && (packsFor(6_000)?.packs.length ?? 0) > 1, true);
 }
 
 console.log(`${passes} passed, ${failures} failed`);

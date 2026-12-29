@@ -10,7 +10,9 @@ import { AVG_MONTH_DAYS, MONTH_DAYS } from "../engine";
 import { bucksFor, bucksValue, daysToBucks, hoursToBucks, loginBonus, loginsBy, patienceMatch, project, ratePerDollar } from "../engine/bucks";
 import type { AppState } from "../models/types";
 import { formatCount, formatUsdNumber } from "../utilities/money";
-import { AppShell, ProfileButton, ThemeButton } from "./app-shell";
+import { AppShell, BucksToolsNav, ProfileButton, ThemeButton } from "./app-shell";
+import { BUCKS_GUIDE } from "./guides";
+import { PageInfo } from "./page-info";
 import { Chip, InfoTip, Segmented, Stepper, cx } from "./ui";
 
 type Set = (changes: Partial<AppState>) => void;
@@ -48,12 +50,15 @@ function Label({ children, className }: { children: ReactNode; className?: strin
 }
 
 /** A flat section: title and note on top, content below. No box around it. */
-function Section({ title, note, aside, children, className }: { title: ReactNode; note?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
+function Section({ title, note, info, aside, children, className }: { title: ReactNode; note?: ReactNode; info?: string; aside?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={className}>
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-fg">{title}</h2>
+          <div className="flex items-center gap-0.5">
+            <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-fg">{title}</h2>
+            {info ? <InfoTip text={info} /> : null}
+          </div>
           {note ? <p className="mt-1 text-[12px] leading-snug text-muted">{note}</p> : null}
         </div>
         {aside ? <div className="shrink-0 pb-0.5">{aside}</div> : null}
@@ -64,10 +69,13 @@ function Section({ title, note, aside, children, className }: { title: ReactNode
 }
 
 /** The title of one group inside the plan panel. */
-function GroupTitle({ title, aside }: { title: string; aside?: ReactNode }) {
+function GroupTitle({ title, info, aside }: { title: string; info?: string; aside?: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 pb-1">
-      <h3 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{title}</h3>
+      <div className="flex items-center gap-0">
+        <h3 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{title}</h3>
+        {info ? <InfoTip text={info} /> : null}
+      </div>
       {aside ? <span className="font-mono text-[10px] text-subtle tabular">{aside}</span> : null}
     </div>
   );
@@ -589,6 +597,7 @@ function Result({ state, mode }: { state: AppState; mode: Mode }) {
       <Section
         title={done ? "Your balance" : goalMode ? "Balance over time" : "Earnings over time"}
         note={done ? "Your target line and your balance today." : goalMode ? "Day by day, up to your goal." : "Your balance plus what you earn, day by day."}
+        info="Your Atlas Bucks day by day until you reach your goal. Big login days are marked. Point at or tap the chart to see your balance on any day."
         aside={<Chip tone="gold">{done ? (goalMode ? "Goal complete" : "Amount reached") : goalMode ? `${formatCount(state.bucksGoal)} goal` : `Earn ${formatCount(state.bucksGoal)} AB`}</Chip>}
       >
         <div className="rounded-[6px] bg-inset p-3 shadow-[inset_0_0_0_1px_var(--c-line)] sm:p-5">
@@ -605,6 +614,7 @@ function Result({ state, mode }: { state: AppState; mode: Mode }) {
           <Section
             title="Plan details"
             note="How your plan adds up."
+            info="What you still need, how many ads to watch, the big login days before your goal, and your pace each week and day."
             aside={<Chip tone="gold">{goalMode ? `${formatCount(state.bucksGoal)} AB goal` : `Earn ${formatCount(state.bucksGoal)} AB`}</Chip>}
           >
             <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[6px] bg-[var(--c-line)] shadow-[inset_0_0_0_1px_var(--c-line)] sm:grid-cols-3">
@@ -655,7 +665,10 @@ function PatienceCard({ state }: { state: AppState }) {
           </svg>
         </div>
         <div className="min-w-0">
-          <Label>Your patience just saved you</Label>
+          <Label className="flex items-center gap-0">
+            Your patience just saved you
+            <InfoTip text="This is what your Atlas Bucks goal would cost in web packs. By waiting and earning them, you get them for free instead." />
+          </Label>
           <p key={saved} className="animate-num mt-1 text-[30px] font-semibold leading-none tracking-[-0.045em] text-gold tabular sm:text-[38px]">
             {packMoney(saved)}
           </p>
@@ -748,7 +761,7 @@ function PlanPanel({ state, set, mode }: { state: AppState; set: Set; mode: Mode
       <div className="space-y-6 border-t border-line px-5 py-5 sm:px-6">
         {/* Balance and the two quick actions. */}
         <div>
-            <GroupTitle title="Balance" aside={`${formatCount(state.bucksOwned)} AB`} />
+            <GroupTitle title="Balance" info="The Atlas Bucks you have right now. It counts toward your goal. If it drifts from the game, fix it under Ad time and login." aside={`${formatCount(state.bucksOwned)} AB`} />
             <div className="flex items-end justify-between gap-3">
               <p key={state.bucksOwned} className="animate-num flex items-baseline gap-2 text-[28px] font-semibold leading-none tracking-[-0.045em] text-fg tabular">
                 {formatCount(state.bucksOwned)}
@@ -798,7 +811,7 @@ function PlanPanel({ state, set, mode }: { state: AppState; set: Set; mode: Mode
 
         {/* Account type. */}
         <div className="border-t border-line pt-5">
-          <GroupTitle title="Account" aside="Login bonus" />
+          <GroupTitle title="Account" info="Switch between the free plan and Explorer Club. Explorer Club pays a bigger daily login bonus, with bigger milestone days too." aside="Login bonus" />
           <Segmented
             label="Account type"
             value={state.explorerClub ? "explorer" : "free"}
@@ -812,7 +825,11 @@ function PlanPanel({ state, set, mode }: { state: AppState; set: Set; mode: Mode
 
         {/* Goal or amount to earn, with quick picks. */}
         <div className="border-t border-line pt-5">
-          <GroupTitle title={mode === "goal" ? "Goal" : "Amount to earn"} aside={`${formatCount(state.bucksGoal)} AB`} />
+          <GroupTitle
+            title={mode === "goal" ? "Goal" : "Amount to earn"}
+            info={mode === "goal" ? "The Atlas Bucks you want to have. Pick a quick number or type your own. The days until you reach it update as you change it." : "The amount of Atlas Bucks you want to earn. The days until your balance reaches it update as you change it."}
+            aside={`${formatCount(state.bucksGoal)} AB`}
+          />
           <div className="flex min-h-[48px] items-center justify-between gap-3 border-t border-line py-2 first:border-t-0">
             <p className="text-[12.5px] font-medium text-fg">{mode === "goal" ? "Target" : "Earn"}</p>
             <div className={STEP_WIDTH}>
@@ -830,14 +847,22 @@ function PlanPanel({ state, set, mode }: { state: AppState; set: Set; mode: Mode
 
         {/* Ad time and login day. */}
         <div className="border-t border-line pt-5">
-          <GroupTitle title="Ad time and login" aside={`${formatCount(ads.adsPerDay)} ads/day`} />
+          <GroupTitle title="Ad time and login" info="How many hours a day you keep watching ads, and where you are in the daily login bonus cycle." aside={`${formatCount(ads.adsPerDay)} ads/day`} />
           <div>
             <Line label="Balance" sub="Fix it if it drifts">
               <div className={STEP_WIDTH}>
                 <Stepper label="Atlas Bucks you have now" value={state.bucksOwned} onChange={(bucksOwned) => set({ bucksOwned })} min={0} max={MAX_BUCKS_GOAL} step={BUCKS_PER_AD} compact />
               </div>
             </Line>
-            <Line label="Ad time" sub={`${formatCount(ads.adsPerDay)} ads a day · 1 per ${AD_INTERVAL_MINUTES} min`}>
+            <Line
+              label={
+                <>
+                  Ad time
+                  <InfoTip text={`An ad is ready every ${AD_INTERVAL_MINUTES} minutes and pays ${BUCKS_PER_AD} AB. Set the hours a day you keep watching. 24 h is ${bucksFor(24, MONTH_DAYS).adsPerDay} ads a day.`} />
+                </>
+              }
+              sub={`${formatCount(ads.adsPerDay)} ads a day · 1 per ${AD_INTERVAL_MINUTES} min`}
+            >
               <div className={STEP_WIDTH}>
                 <Stepper label="Hours a day you watch the Atlas Bucks ad" value={state.bucksHoursPerDay} onChange={(bucksHoursPerDay) => set({ bucksHoursPerDay })} min={0} max={24} decimals={1} suffix="h" compact />
               </div>
@@ -909,7 +934,7 @@ function Levers({ state, mode }: { state: AppState; mode: Mode }) {
   const hidden = mode === "goal" && base.needed === 0;
   if (hidden || rows.length === 0) return null;
   return (
-    <Section title="What would get you there sooner" note="Small changes to your daily habit." aside={<Chip tone="gold">Speed it up</Chip>}>
+    <Section title="What would get you there sooner" note="Small changes to your daily habit." info="Shows how many days you save by watching ads for more hours a day. It uses the same plan, with only your ad time changed." aside={<Chip tone="gold">Speed it up</Chip>}>
       <div className="grid gap-3 sm:grid-cols-2">
         {rows.map((o) => (
           <div key={o.title} className="rounded-[6px] bg-surface-solid p-4 shadow-[inset_0_0_0_1px_var(--c-line)]">
@@ -942,6 +967,7 @@ function LoginCycle({ state }: { state: AppState }) {
     <Section
       title={`Day ${day} of ${LOGIN_CYCLE_DAYS}`}
       note="Login bonus · collected today"
+      info="The daily login bonus grows over a 90-day cycle and pays more on the big days. This shows where you are today and which big day comes next."
       aside={
         next ? (
           <div className="text-right">
@@ -1082,10 +1108,15 @@ export function BucksPage({ state, set, dark, onToggleTheme }: { state: AppState
                       { value: "period", label: "Earn over time" },
                     ]}
                   />
+                  <PageInfo guide={BUCKS_GUIDE} />
                   <ProfileButton />
                   <ThemeButton dark={dark} onToggleTheme={onToggleTheme} className="lg:hidden" />
                 </div>
               </header>
+            </div>
+
+            <div className="mx-auto -mt-1 w-full max-w-[1280px] px-4 pb-4 sm:px-6 lg:px-8">
+              <BucksToolsNav current="bucks" />
             </div>
 
             {/* Phones: three screens, like app tabs. Sticks to the top when you scroll. */}

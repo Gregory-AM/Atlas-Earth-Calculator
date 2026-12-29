@@ -10,7 +10,9 @@ import type { AppState } from "../models/types";
 import { formatAmount, formatCount, formatMultiplier, parseAtto } from "../utilities/money";
 import { CALCULATOR_URL } from "./home";
 import { AppShell, ProfileButton, ThemeButton } from "./app-shell";
-import { Chip, cx } from "./ui";
+import { RATES_GUIDE } from "./guides";
+import { PageInfo } from "./page-info";
+import { Chip, InfoTip, cx } from "./ui";
 
 const th = "px-3 py-3 text-left text-[10px] font-medium uppercase tracking-[0.14em] text-subtle xl:px-5";
 const td = "px-3 py-3.5 text-[12.5px] xl:px-5 xl:text-[13px]";
@@ -29,10 +31,13 @@ function Label({ children, className }: { children: ReactNode; className?: strin
 }
 
 /** The title of one group inside the side panel. */
-function GroupTitle({ title, aside }: { title: string; aside?: ReactNode }) {
+function GroupTitle({ title, info, aside }: { title: string; info?: string; aside?: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 pb-1">
-      <h3 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{title}</h3>
+      <div className="flex items-center gap-0">
+        <h3 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{title}</h3>
+        {info ? <InfoTip text={info} /> : null}
+      </div>
       {aside ? <span className="font-mono text-[10px] text-subtle tabular">{aside}</span> : null}
     </div>
   );
@@ -72,7 +77,7 @@ function useActiveSection() {
 }
 
 /** One topic as a flat section: a small tile, a number and title, a short lead, then the facts below. */
-function Section({ id, n, icon, title, lead, tone, aside, children }: { id: string; n: string; icon: ReactNode; title: string; lead: ReactNode; tone?: "gold"; aside?: ReactNode; children: ReactNode }) {
+function Section({ id, n, icon, title, lead, info, tone, aside, children }: { id: string; n: string; icon: ReactNode; title: string; lead: ReactNode; info?: string; tone?: "gold"; aside?: ReactNode; children: ReactNode }) {
   const gold = tone === "gold";
   return (
     <section id={id} className={cx("scroll-mt-24 lg:scroll-mt-6", gold && "tone-srb")}>
@@ -89,9 +94,10 @@ function Section({ id, n, icon, title, lead, tone, aside, children }: { id: stri
             {icon}
           </span>
           <div className="min-w-0">
-            <div className="flex items-baseline gap-2">
-              <span className="font-mono text-[10px] font-semibold tracking-[0.16em] text-subtle">{n}</span>
+            <div className="flex items-center gap-0.5">
+              <span className="mr-1.5 font-mono text-[10px] font-semibold tracking-[0.16em] text-subtle">{n}</span>
               <h2 className="text-[16px] font-semibold tracking-[-0.02em] text-fg">{title}</h2>
+              {info ? <InfoTip text={info} /> : null}
             </div>
             <p className="mt-1.5 max-w-[620px] text-[12.5px] leading-relaxed text-muted">{lead}</p>
           </div>
@@ -182,6 +188,7 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
                       SRB <span className="font-semibold text-gold">{srb}</span>
                     </span>
                   </p>
+                  <PageInfo guide={RATES_GUIDE} />
                   <a href={CALCULATOR_URL} className={cx(cta, "h-9 px-3.5")}>
                     Open the calculator <ArrowRight className="size-3.5" />
                   </a>
@@ -197,7 +204,10 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
                 <aside className="min-w-0 lg:sticky lg:top-0 lg:col-start-1 lg:row-start-1 lg:max-h-screen lg:self-start lg:overflow-y-auto">
                   <div className="sp-panel overflow-hidden">
                     <div className="flex items-center justify-between gap-3 px-5 py-4 sm:px-6">
-                      <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-fg">Your numbers</h2>
+                      <h2 className="flex items-center gap-0 text-[14px] font-semibold tracking-[-0.01em] text-fg">
+                        Your numbers
+                        <InfoTip text="Your parcels, badges and location from the rent calculator. The 'You' tags and highlights on this page come from these numbers." />
+                      </h2>
                       <span className="inline-flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.16em] text-subtle">
                         <span className="size-1.5 rounded-[2px] bg-gold" /> Live
                       </span>
@@ -205,7 +215,7 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
 
                     <div className="space-y-5 border-t border-line px-5 py-4 sm:px-6">
                       <div>
-                        <GroupTitle title="Your rent multiplier" aside="boost × passport" />
+                        <GroupTitle title="Your rent multiplier" info="Your ad boost tier times your passport bonus. Both multiply your base rent, so your rent is this many times the base rate while your boost runs." aside="boost × passport" />
                         <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[32px] font-semibold leading-none tracking-[-0.045em] text-fg tabular">
                           {formatMultiplier(r.boostedEffective)}
                         </p>
@@ -213,7 +223,7 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
                       </div>
 
                       <div className="border-t border-line pt-5">
-                        <GroupTitle title="Your tiers" />
+                        <GroupTitle title="Your tiers" info="Where your parcels and badges put you: your ad boost tier, your passport bonus, and how Super Rent Boost treats your parcels." />
                         <div className="flex min-h-[52px] items-center justify-between gap-3 border-t border-line py-2.5 first:border-t-0">
                           <div className="min-w-0">
                             <p className="text-[12.5px] font-medium text-fg">Your ad boost</p>
@@ -240,7 +250,7 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
                       </div>
 
                       <div className="border-t border-line pt-5">
-                        <GroupTitle title="How they combine" />
+                        <GroupTitle title="How they combine" info="Base rent times the ad boost, times the passport bonus, gives your rent while your boost runs." />
                         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[11.5px] text-muted">
                           <span className="rounded-[6px] bg-elevated px-2 py-1 font-medium text-fg">Base rent</span>
                           <span aria-hidden>×</span>
@@ -253,7 +263,7 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
                       </div>
 
                       <nav aria-label="Sections" className="border-t border-line pt-5">
-                        <GroupTitle title="On this page" />
+                        <GroupTitle title="On this page" info="Jump to a topic on this page. The link lights up for the part you are reading." />
                         <div className="mt-1 space-y-0.5">
                           {SECTIONS.map((s, i) => {
                             const isActive = active === s.id;
@@ -292,6 +302,7 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
                     n="01"
                     icon={<Hash />}
                     title="Base rent"
+                    info="The fixed rent each parcel pays every second, by rarity. This table shows the rates per parcel, before any boost or passport bonus."
                     aside={<Chip tone="accent">Your base {formatAmount(yourBase)}/s</Chip>}
                     lead="Each parcel earns a fixed rate every second, set by its rarity. Boosts and your passport then multiply the total."
                   >
@@ -368,6 +379,7 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
                     n="02"
                     icon={<Gauge />}
                     title="Ad boost"
+                    info="A boost you start by watching an ad. It adds one hour each time. The size of the boost depends on how many parcels you own and your region. Your tier is lit."
                     aside={<Chip tone="accent">Your tier · {formatMultiplier(r.regular.multiplier)}</Chip>}
                     lead={`Each ad adds an hour of boost. Fewer parcels means a bigger boost: ${formatMultiplier(r.tiers[0].multiplier)} up to ${formatCount((r.tiers[1]?.minParcels ?? 2) - 1)} parcels, down to ${formatMultiplier(r.tiers[r.tiers.length - 1].multiplier)} from ${formatCount(r.tiers[r.tiers.length - 1].minParcels)} (${r.boostRegion.label} tiers). Change your location in the calculator to switch tables.`}
                   >
@@ -381,6 +393,7 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
                     n="03"
                     icon={<Stamp />}
                     title="Passport bonus"
+                    info="Location badges raise your passport tier, and each tier adds a percent bonus to your rent. Your tier is lit."
                     aside={<Chip tone="accent">Your tier · +{r.passport}%</Chip>}
                     lead="Location badges raise your passport tier, and each tier adds a rent bonus. It multiplies your rent once: a 2× boost with +25% works out to 2.5×."
                   >
@@ -419,6 +432,7 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
                     icon={<Sparkles />}
                     tone="gold"
                     title="Super Rent Boost"
+                    info={`Super Rent Boost events pay ${formatMultiplier(SRB_MULTIPLIER)} instead of your normal ad boost for ${SRB_EVENT_HOURS} hours. Only your first ${formatCount(SRB_PARCEL_CAP)} parcels get it. Events do not stack with your ad boost.`}
                     aside={<Chip tone="gold">{formatMultiplier(SRB_MULTIPLIER)} during events</Chip>}
                     lead={`During an event, a running ad boost pays ${formatMultiplier(SRB_MULTIPLIER)} instead of your normal boost. The two never stack, so keep your boost running.`}
                   >

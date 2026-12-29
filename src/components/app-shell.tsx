@@ -3,9 +3,9 @@
  * moves like an installed app instead of a set of web pages. On phones the page's own header names the page, so
  * there is no top bar. The page itself fills the space beside the navigation.
  */
-import { Calculator, Coins, Hash, House, Map as MapIcon, Moon, Sun, Trophy } from "lucide-react";
+import { Calculator, Coins, Hash, House, Layers, Map as MapIcon, Moon, Sun, Target, Ticket, Trophy } from "lucide-react";
 import type { ReactNode } from "react";
-import { BUCKS_URL, CALCULATOR_URL, KOFI_URL, MAP_URL, RATES_URL, SEASON_URL, type Page } from "./home";
+import { BUCKS_URL, CALCULATOR_URL, CHALLENGES_URL, KOFI_URL, LADDER_URL, MAP_URL, PLANNER_URL, RATES_URL, SEASON_URL, type Page } from "./home";
 import { cx } from "./ui";
 
 type Item = { page: Page; href: string; label: string; short: string; icon: ReactNode; gold?: boolean; tab?: boolean };
@@ -45,6 +45,73 @@ export function ThemeButton({ dark, onToggleTheme, className }: { dark: boolean;
     >
       {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
     </button>
+  );
+}
+
+/**
+ * The Atlas Bucks calculator and the Goal planner share one navigation entry (Atlas Bucks).
+ * This switch sits at the top of both pages and links the two tools together.
+ */
+export function BucksToolsNav({ current, className }: { current: "bucks" | "planner"; className?: string }) {
+  const items = [
+    { page: "bucks" as const, href: BUCKS_URL, label: "Atlas Bucks calculator", short: "AB calculator", icon: <Coins className="size-3.5" strokeWidth={1.9} /> },
+    { page: "planner" as const, href: PLANNER_URL, label: "Goal planner", short: "Goal planner", icon: <Target className="size-3.5" strokeWidth={1.9} /> },
+  ];
+  return (
+    <nav aria-label="Atlas Bucks tools" className={cx("inline-flex max-w-full rounded-[6px] bg-inset p-1 shadow-[inset_0_0_0_1px_var(--c-line)]", className)}>
+      {items.map((item) => {
+        const active = item.page === current;
+        return (
+          <a
+            key={item.page}
+            href={item.href}
+            aria-current={active ? "page" : undefined}
+            className={cx(
+              "inline-flex h-9 min-w-0 items-center justify-center gap-1.5 rounded-[4px] px-3 text-[12px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+              active ? "bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_40%,transparent)]" : "text-muted hover:text-fg",
+            )}
+          >
+            {item.icon}
+            <span className="sm:hidden">{item.short}</span>
+            <span className="hidden sm:inline">{item.label}</span>
+          </a>
+        );
+      })}
+    </nav>
+  );
+}
+
+/**
+ * The Season pass, Reward ladder and Challenges pages share one navigation entry (Season pass).
+ * This switch sits at the top of all three pages and links them together.
+ */
+export function SeasonToolsNav({ current, className }: { current: "season" | "ladder" | "challenges"; className?: string }) {
+  const items = [
+    { page: "season" as const, href: SEASON_URL, label: "Season pass", short: "Season", icon: <Trophy className="size-3.5" strokeWidth={1.9} /> },
+    { page: "ladder" as const, href: LADDER_URL, label: "Reward ladder", short: "Ladder", icon: <Layers className="size-3.5" strokeWidth={1.9} /> },
+    { page: "challenges" as const, href: CHALLENGES_URL, label: "Challenges", short: "Challenges", icon: <Ticket className="size-3.5" strokeWidth={1.9} /> },
+  ];
+  return (
+    <nav aria-label="Season pass tools" className={cx("inline-flex max-w-full rounded-[6px] bg-inset p-1 shadow-[inset_0_0_0_1px_var(--c-line)]", className)}>
+      {items.map((item) => {
+        const active = item.page === current;
+        return (
+          <a
+            key={item.page}
+            href={item.href}
+            aria-current={active ? "page" : undefined}
+            className={cx(
+              "inline-flex h-9 min-w-0 items-center justify-center gap-1.5 rounded-[4px] px-3 text-[12px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+              active ? "bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_40%,transparent)]" : "text-muted hover:text-fg",
+            )}
+          >
+            {item.icon}
+            <span className="sm:hidden">{item.short}</span>
+            <span className="hidden sm:inline">{item.label}</span>
+          </a>
+        );
+      })}
+    </nav>
   );
 }
 
