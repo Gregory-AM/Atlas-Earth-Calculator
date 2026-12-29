@@ -184,10 +184,10 @@ export function Stepper({
     onChange(clamp(decimals === 0 ? Math.round(raw) : Number(raw.toFixed(decimals)), min, max));
   };
 
-  const stepButton = cx(compact ? "size-7" : "size-8", "grid shrink-0 place-items-center rounded-[4px] text-muted transition-all hover:bg-elevated hover:text-fg active:scale-90 disabled:pointer-events-none disabled:opacity-30");
+  const stepButton = cx(compact ? "size-10 sm:size-7" : "size-10 sm:size-8", "grid shrink-0 place-items-center rounded-[5px] text-muted transition-all hover:bg-elevated hover:text-fg active:scale-90 disabled:pointer-events-none disabled:opacity-30");
 
   return (
-    <div className={cx("flex items-center rounded-[7px]", compact ? "h-9 w-full" : "h-10", " bg-surface-solid/70 p-1 shadow-[inset_0_0_0_1px_var(--c-line)] transition-shadow focus-within:shadow-[inset_0_0_0_1px_var(--c-accent),0_0_0_4px_var(--c-accent-soft)]")}>
+    <div className={cx("flex items-center rounded-[8px]", compact ? "h-11 w-full sm:h-9" : "h-11 sm:h-10", " bg-surface-solid/70 p-0.5 shadow-[inset_0_0_0_1px_var(--c-line)] transition-shadow focus-within:shadow-[inset_0_0_0_1px_var(--c-accent),0_0_0_4px_var(--c-accent-soft)] sm:p-1")}>
       <button type="button" onClick={() => nudge(-1)} disabled={value <= min} aria-label={`Decrease ${label}`} className={stepButton}>
         <Minus className="size-3.5" strokeWidth={2.25} />
       </button>
@@ -208,7 +208,7 @@ export function Stepper({
             if (event.key === "Enter") event.currentTarget.blur();
           }}
           size={suffix ? Math.max(1, shown.length) : undefined}
-          className={cx("tabular min-w-0 bg-transparent text-center text-[14.5px] font-semibold text-fg outline-none", suffix ? "w-auto" : "w-full")}
+          className={cx("tabular min-w-0 bg-transparent text-center text-[16px] font-semibold text-fg outline-none sm:text-[14.5px]", suffix ? "w-auto" : "w-full")}
         />
         {suffix ? <span className="text-[11.5px] font-medium text-subtle">{suffix}</span> : null}
       </label>
@@ -221,11 +221,8 @@ export function Stepper({
 
 export function Progress({ value, className }: { value: number; className?: string }) {
   return (
-    <div className={cx("h-1 w-full overflow-hidden rounded-[1px] bg-elevated", className)}>
-      <div
-        className="h-full rounded-[1px] bg-gradient-to-r from-[var(--c-accent)] to-[var(--c-accent-2)] shadow-[0_0_12px_var(--c-accent)] transition-[width] duration-700 ease-out"
-        style={{ width: `${clamp(value, 0, 1) * 100}%` }}
-      />
+    <div className={cx("h-1.5 w-full overflow-hidden rounded-full bg-[var(--c-line-strong)]", className)}>
+      <div className="h-full rounded-full bg-gold transition-[width] duration-700 ease-out" style={{ width: `${clamp(value, 0, 1) * 100}%` }} />
     </div>
   );
 }
@@ -313,7 +310,7 @@ export function InfoTip({ text }: { text: string }) {
             toggle();
           }
         }}
-        className="ml-1 inline-flex size-4 shrink-0 translate-y-[2px] cursor-pointer items-center justify-center rounded-full align-baseline text-subtle hover:text-fg focus-visible:text-fg"
+        className="ml-0.5 inline-flex size-6 shrink-0 translate-y-[1px] cursor-pointer items-center justify-center rounded-full align-baseline text-subtle hover:text-fg focus-visible:text-fg sm:ml-1 sm:size-4 sm:translate-y-[2px]"
       >
         <Info className="size-3.5" />
       </span>

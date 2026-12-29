@@ -117,7 +117,7 @@ function MapSearch({ onGo }: { onGo: (lat: number, lng: number, zoom: number) =>
           aria-label="Search for an address, place or coordinates"
           placeholder="Search a place or coordinates"
           autoComplete="off"
-          className="h-9 w-full rounded-[7px] bg-inset pl-9 pr-9 text-[12.5px] text-fg shadow-[inset_0_0_0_1px_var(--c-line)] transition-shadow placeholder:text-subtle focus:shadow-[inset_0_0_0_1px_var(--c-accent)] focus:outline-none"
+          className="h-9 w-full rounded-[10px] bg-inset pl-9 pr-9 text-[12.5px] text-fg shadow-[inset_0_0_0_1px_var(--c-line)] transition-shadow placeholder:text-subtle focus:shadow-[inset_0_0_0_1px_var(--c-accent)] focus:outline-none"
         />
         {busy ? (
           <Loader2 className="absolute right-3 top-1/2 size-3.5 -translate-y-1/2 animate-spin text-muted" />
@@ -130,7 +130,7 @@ function MapSearch({ onGo }: { onGo: (lat: number, lng: number, zoom: number) =>
               setPlaces(null);
               setError(null);
             }}
-            className="absolute right-1.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-[5px] text-muted transition-colors hover:bg-elevated hover:text-fg"
+            className="absolute right-1.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-[8px] text-muted transition-colors hover:bg-elevated hover:text-fg"
           >
             <X className="size-3.5" />
           </button>
@@ -144,7 +144,7 @@ function MapSearch({ onGo }: { onGo: (lat: number, lng: number, zoom: number) =>
               key={`${place.lat},${place.lng},${place.name}`}
               type="button"
               onClick={() => pick(place)}
-              className="flex w-full items-start gap-2.5 rounded-[6px] px-2.5 py-2 text-left transition-colors hover:bg-elevated"
+              className="flex w-full items-start gap-2.5 rounded-[10px] px-2.5 py-2 text-left transition-colors hover:bg-elevated"
             >
               <MapPin className="mt-0.5 size-3.5 shrink-0 text-subtle" />
               <span className="text-[12.5px] leading-snug text-fg">{place.name}</span>
@@ -170,7 +170,7 @@ export function MapTopBar({
   onToggleTheme: () => void;
 }) {
   return (
-    <header className="map-glass absolute inset-x-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-30 flex h-12 items-center gap-2 px-2 sm:h-14 sm:gap-2.5 sm:px-2.5">
+    <header className="map-glass absolute inset-x-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-30 flex h-13 items-center gap-2 px-2.5 sm:h-14 sm:gap-2.5 sm:px-3">
       <MapSearch onGo={onGo} />
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         <ThemeButton dark={dark} onToggleTheme={onToggleTheme} className="lg:hidden" />
@@ -180,8 +180,10 @@ export function MapTopBar({
           aria-label="Leaderboard"
           aria-pressed={leaderboardOpen}
           className={cx(
-            "inline-flex h-9 items-center gap-1.5 rounded-[7px] px-2.5 text-[12.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none",
-            leaderboardOpen ? "bg-elevated text-fg shadow-[inset_0_0_0_1px_var(--c-line-strong)]" : "text-muted shadow-[inset_0_0_0_1px_var(--c-line)] hover:text-fg",
+            "inline-flex h-9 items-center gap-1.5 rounded-[10px] px-2.5 text-[12.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none",
+            leaderboardOpen
+              ? "bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_34%,transparent)]"
+              : "text-muted shadow-[inset_0_0_0_1px_var(--c-line)] hover:text-fg",
           )}
         >
           <Trophy className="size-3.5" /> <span className="hidden lg:inline">Leaderboard</span>

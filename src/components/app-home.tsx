@@ -37,7 +37,7 @@ function Todo({ href, icon, tone, title, text, value }: { href: string; icon: Re
   return (
     <a
       href={href}
-      className="group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-elevated/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 sm:px-5"
+      className="group flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-elevated/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 sm:px-6"
     >
       <span
         className={cx(
@@ -60,7 +60,7 @@ function Todo({ href, icon, tone, title, text, value }: { href: string; icon: Re
 function Bar({ pct, gold }: { pct: number; gold?: boolean }) {
   return (
     <span className="block h-1.5 overflow-hidden rounded-full bg-[var(--c-line-strong)]">
-      <span className={cx("block h-full rounded-full bg-gradient-to-r transition-[width] duration-500", gold ? "from-[var(--c-gold)] to-[var(--c-gold-2)]" : "from-[var(--c-accent)] to-[var(--c-accent-2)]")} style={{ width: `${Math.max(2, Math.min(100, pct))}%` }} />
+      <span className={cx("block h-full rounded-full transition-[width] duration-500", gold ? "bg-gold" : "bg-accent")} style={{ width: `${Math.max(2, Math.min(100, pct))}%` }} />
     </span>
   );
 }
@@ -157,12 +157,13 @@ export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r:
               <div className="grid grid-cols-1 gap-x-7 gap-y-8 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start xl:gap-x-9">
                 {/* Your rent and the periods. Phones show this first, right under the header. */}
                 <div className="order-1 min-w-0 space-y-8 lg:col-start-2 lg:row-start-1 lg:space-y-9">
-                  <section className="rc-hero tone-normal p-4 sm:p-7 lg:p-8">
-                    <div className="relative z-10">
+                  <section className="sp-panel tone-normal p-5 sm:p-7 lg:p-8">
+                    <div>
                       <div className="flex flex-wrap items-center justify-between gap-3">
-                        <Label className="flex items-center gap-2">
-                          <span className="live-dot" /> {empty ? "Example · 150 parcels" : "Your rent"}
-                        </Label>
+                        <span className="inline-flex items-center gap-2">
+                          <span className="size-1.5 rounded-full bg-[var(--tone)]" />
+                          <Label className="text-muted">{empty ? "Example · 150 parcels" : "Your rent"}</Label>
+                        </span>
                         <Chip tone="accent">{PERIOD_TABS.find((t) => t.id === period)?.label}</Chip>
                       </div>
 
@@ -171,7 +172,7 @@ export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r:
                       </div>
                       <p
                         key={`${period}-${shown.withBoosts[period].toString()}`}
-                        className="tone-text animate-num -mb-[0.1em] mt-2.5 w-fit max-w-full break-all pb-[0.1em] text-[44px] font-semibold leading-[0.86] tracking-[-0.055em] tabular sm:text-[78px] xl:text-[86px]"
+                        className="animate-num -mb-[0.1em] mt-2.5 w-fit max-w-full break-all pb-[0.1em] text-[44px] font-semibold leading-[0.86] tracking-[-0.055em] text-fg tabular sm:text-[78px] xl:text-[86px]"
                       >
                         {formatAmount(shown.withBoosts[period])}
                       </p>
@@ -214,12 +215,12 @@ export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r:
                   </section>
 
                   {/* Every period at a glance: no tapping needed to compare them. Tap one to show it above. */}
-                  <section aria-label="Rent at a glance" className="rc-surface overflow-hidden">
-                    <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 sm:px-5">
-                      <Label>Rent at a glance</Label>
+                  <section aria-label="Rent at a glance">
+                    <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                      <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-fg">Rent at a glance</h2>
                       <span className="text-[11px] text-subtle">{empty ? "Example numbers · tap a period" : "Tap a period to show it above"}</span>
                     </header>
-                    <div className="grid grid-cols-3 gap-px bg-[var(--c-line)]">
+                    <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
                       {PERIOD_TABS.map((p) => {
                         const active = period === p.id;
                         const showSrb = p.id === "year" && shown.schedule.srbEnabled;
@@ -231,16 +232,27 @@ export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r:
                             aria-pressed={active}
                             onClick={() => setPeriod(p.id)}
                             className={cx(
-                              "relative min-w-0 px-3 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 sm:px-4 sm:py-3.5",
-                              active ? "bg-[color-mix(in_oklab,var(--c-accent)_8%,var(--c-surface-solid))]" : "bg-[var(--c-surface-solid)] hover:bg-elevated/60",
+                              "group flex min-h-[76px] flex-col justify-between gap-2 rounded-[14px] p-3.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 active:scale-[0.98] sm:p-4",
+                              active
+                                ? "bg-accent-soft shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_45%,transparent)]"
+                                : "bg-surface-solid shadow-[inset_0_0_0_1px_var(--c-line),inset_0_1px_0_var(--c-edge-top)] hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)]",
                             )}
                           >
-                            {active ? <span aria-hidden className="absolute inset-y-0 left-0 w-[2px] bg-accent" /> : null}
-                            <span className="flex items-center justify-between gap-1">
-                              <span className={cx("font-mono text-[9px] uppercase tracking-[0.14em]", active ? "text-accent" : "text-subtle")}>{p.label}</span>
-                              {showSrb ? <span className="rounded-[3px] bg-gold-soft px-1 py-px font-mono text-[8px] uppercase tracking-[0.06em] text-gold">SRB</span> : null}
+                            <span className="flex w-full items-center justify-between gap-2">
+                              <span className="flex items-center gap-1.5">
+                                <span className={cx("font-mono text-[9px] uppercase tracking-[0.14em]", active ? "text-accent" : "text-subtle")}>{p.label}</span>
+                                {showSrb ? <span className="rounded-[3px] bg-gold-soft px-1 py-px font-mono text-[8px] uppercase tracking-[0.06em] text-gold">SRB</span> : null}
+                              </span>
+                              <span
+                                className={cx(
+                                  "grid size-4 shrink-0 place-items-center rounded-full transition-colors",
+                                  active ? "bg-accent text-on-tone" : "shadow-[inset_0_0_0_1px_var(--c-line-strong)]",
+                                )}
+                              >
+                                {active ? <Check className="size-2.5" strokeWidth={3.2} /> : null}
+                              </span>
                             </span>
-                            <span className={cx("mt-1.5 block break-all text-[12px] font-semibold leading-tight tracking-[-0.02em] tabular sm:text-[14px]", active ? "text-accent" : "text-fg")}>
+                            <span className={cx("block break-all text-[13px] font-semibold leading-tight tracking-[-0.02em] tabular sm:text-[15px]", active ? "text-accent" : "text-fg")}>
                               <Amount value={formatAmount(value)} />
                             </span>
                           </button>
@@ -252,24 +264,24 @@ export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r:
 
                 {/* What to do now: under the summary on phones, in the left panel on desktop. */}
                 <aside className="dl-scroll order-2 min-w-0 space-y-4 lg:sticky lg:top-0 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:max-h-screen lg:self-start lg:overflow-y-auto">
-                  <div className="rc-surface overflow-hidden">
-                    <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-5">
+                  <div className="sp-panel overflow-hidden">
+                    <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-6 sm:py-5">
                       <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-fg">What to do now</h2>
-                      <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-subtle tabular">{empty ? `${setupDone}/3 set up` : "Up next"}</span>
+                      <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-subtle tabular">{empty ? `${setupDone}/3 set up` : "Up next"}</span>
                     </div>
                     <div className="divide-y divide-line">
                       {todos.length > 0 ? todos.map((t) => <div key={t.key}>{t.node}</div>) : (
-                        <p className="flex items-center gap-2 px-4 py-5 text-[12.5px] text-muted sm:px-5">
+                        <p className="flex items-center gap-2 px-5 py-5 text-[12.5px] text-muted sm:px-6">
                           <Check className="size-4 text-accent" /> You are all caught up.
                         </p>
                       )}
                     </div>
                     {empty ? (
-                      <ul className="border-t border-line px-4 py-3.5 sm:px-5">
+                      <ul className="border-t border-line px-5 py-4 sm:px-6">
                         {setup.map((s) => (
                           <li key={s.label}>
                             <a href={s.href} className="flex items-center gap-3 py-1.5 text-[12px] text-muted transition-colors hover:text-fg">
-                              <span className={cx("grid size-4 place-items-center rounded-full", s.done ? "bg-accent text-[#04140f]" : "shadow-[inset_0_0_0_1.5px_var(--c-line-strong)]")}>{s.done ? <Check className="size-2.5" strokeWidth={3.5} /> : null}</span>
+                              <span className={cx("grid size-4 place-items-center rounded-full", s.done ? "bg-accent text-on-tone" : "shadow-[inset_0_0_0_1.5px_var(--c-line-strong)]")}>{s.done ? <Check className="size-2.5" strokeWidth={3.5} /> : null}</span>
                               {s.label}
                             </a>
                           </li>
@@ -281,7 +293,7 @@ export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r:
                   <div className="grid gap-2">
                     <a
                       href={CALCULATOR_URL}
-                      className="inline-flex h-11 items-center justify-center gap-2 rounded-[12px] bg-fg px-4 text-[12.5px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-[12px] bg-fg px-4 text-[12.5px] font-semibold text-[var(--c-canvas)] transition-all hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                     >
                       <Calculator className="size-4 shrink-0" strokeWidth={1.8} /> {empty ? "Add your parcels" : "Update my numbers"}
                     </a>
@@ -299,7 +311,7 @@ export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r:
                   <div className="grid gap-4 md:grid-cols-2">
                     <a
                       href={BUCKS_URL}
-                      className="rc-surface tone-srb group block p-5 transition-shadow hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:p-6"
+                      className="sp-panel tone-srb group block p-5 transition-shadow hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:p-6"
                     >
                       <div className="flex items-center justify-between gap-3">
                         <span className="flex items-center gap-3">
@@ -334,7 +346,7 @@ export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r:
 
                     <a
                       href={SEASON_URL}
-                      className="rc-surface tone-srb group block p-5 transition-shadow hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:p-6"
+                      className="sp-panel tone-srb group block p-5 transition-shadow hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:p-6"
                     >
                       <div className="flex items-center justify-between gap-3">
                         <span className="flex items-center gap-3">
@@ -369,7 +381,7 @@ export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r:
 
                     <a
                       href={RATES_URL}
-                      className="rc-surface tone-normal group block p-5 transition-shadow hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 md:col-span-2 sm:p-6"
+                      className="sp-panel tone-normal group block p-5 transition-shadow hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 md:col-span-2 sm:p-6"
                     >
                       <div className="flex items-center justify-between gap-3">
                         <span className="flex items-center gap-3">

@@ -8,12 +8,14 @@ import { PARCELS, PASSPORT_TIERS, RATES, SRB_EVENT_HOURS, SRB_MULTIPLIER, SRB_PA
 import type { Results } from "../engine";
 import type { AppState } from "../models/types";
 import { formatAmount, formatCount, formatMultiplier, parseAtto } from "../utilities/money";
-import { CALCULATOR_URL, PrimaryLink } from "./home";
+import { CALCULATOR_URL } from "./home";
 import { AppShell, ProfileButton, ThemeButton } from "./app-shell";
 import { Chip, cx } from "./ui";
 
 const th = "px-3 py-3 text-left text-[10px] font-medium uppercase tracking-[0.14em] text-subtle xl:px-5";
 const td = "px-3 py-3.5 text-[12.5px] xl:px-5 xl:text-[13px]";
+const cta = "inline-flex items-center justify-center gap-1.5 rounded-[10px] bg-fg text-[12.5px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
+const tile = "rounded-[14px] bg-surface-solid shadow-[inset_0_0_0_1px_var(--c-line),inset_0_1px_0_var(--c-edge-top)]";
 
 const SECTIONS = [
   { id: "base-rent", label: "Base rent" },
@@ -104,7 +106,7 @@ function Section({ id, n, icon, title, lead, tone, aside, children }: { id: stri
 /** A figure cell in a band. */
 function Stat({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "gold" | "accent" }) {
   return (
-    <div className="min-w-0 bg-[var(--c-surface-solid)] px-4 py-4">
+    <div className="min-w-0 rounded-[14px] bg-surface-solid px-4 py-4 shadow-[inset_0_0_0_1px_var(--c-line),inset_0_1px_0_var(--c-edge-top)]">
       <p className="font-mono text-[9px] uppercase tracking-[0.15em] text-subtle">{label}</p>
       <p className={cx("tabular mt-2 text-[26px] font-semibold leading-none tracking-[-0.04em] sm:text-[28px]", tone === "gold" ? "text-gold" : tone === "accent" ? "text-accent" : "text-fg")}>{value}</p>
       {sub ? <p className="mt-2.5 text-[11px] leading-snug text-muted">{sub}</p> : null}
@@ -131,7 +133,7 @@ function BoostLadder({ r }: { r: Results }) {
             <span className={cx("tabular w-[108px] shrink-0 text-[13px] sm:w-[112px]", current ? "font-semibold text-fg" : "text-muted")}>{range(tier.minParcels, next)}</span>
             <span className="relative h-2 min-w-0 flex-1 overflow-hidden rounded-[3px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)]">
               <span
-                className={cx("absolute inset-y-0 left-0 rounded-[3px]", current ? "bg-gradient-to-r from-[var(--c-accent-2)] to-[var(--c-accent)]" : "bg-[var(--c-line-strong)]")}
+                className={cx("absolute inset-y-0 left-0 rounded-[3px]", current ? "bg-accent" : "bg-[var(--c-line-strong)]")}
                 style={{ width: `${Math.max(6, (tier.multiplier / top) * 100)}%` }}
               />
             </span>
@@ -180,9 +182,9 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
                       SRB <span className="font-semibold text-gold">{srb}</span>
                     </span>
                   </p>
-                  <PrimaryLink href={CALCULATOR_URL} className="h-9 gap-1.5 px-3.5 text-[12.5px]">
+                  <a href={CALCULATOR_URL} className={cx(cta, "h-9 px-3.5")}>
                     Open the calculator <ArrowRight className="size-3.5" />
-                  </PrimaryLink>
+                  </a>
                   <ProfileButton />
                   <ThemeButton dark={dark} onToggleTheme={onToggleTheme} className="lg:hidden" />
                 </div>
@@ -193,13 +195,15 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
               <div className="grid grid-cols-1 gap-x-7 gap-y-8 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start xl:gap-x-9">
                 {/* The side panel: your numbers, your tiers, how they combine and the page links. */}
                 <aside className="min-w-0 lg:sticky lg:top-0 lg:col-start-1 lg:row-start-1 lg:max-h-screen lg:self-start lg:overflow-y-auto">
-                  <div className="rc-surface overflow-hidden max-sm:-mx-4 max-sm:rounded-none max-sm:border-y max-sm:border-line max-sm:shadow-none">
-                    <div className="flex items-center justify-between gap-3 px-4 py-4 sm:px-5">
+                  <div className="sp-panel overflow-hidden">
+                    <div className="flex items-center justify-between gap-3 px-5 py-4 sm:px-6">
                       <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-fg">Your numbers</h2>
-                      <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-subtle">Live</span>
+                      <span className="inline-flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.16em] text-subtle">
+                        <span className="size-1.5 rounded-full bg-gold" /> Live
+                      </span>
                     </div>
 
-                    <div className="space-y-5 border-t border-line px-4 py-4 sm:px-5">
+                    <div className="space-y-5 border-t border-line px-5 py-4 sm:px-6">
                       <div>
                         <GroupTitle title="Your rent multiplier" aside="boost × passport" />
                         <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[32px] font-semibold leading-none tracking-[-0.045em] text-fg tabular">
@@ -302,7 +306,7 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
                           ["You own", formatCount(state.counts[parcel.id])],
                         ];
                         return (
-                          <div key={parcel.id} className="rounded-[14px] bg-surface-solid p-4 shadow-[inset_0_0_0_1px_var(--c-line)]">
+                          <div key={parcel.id} className={cx(tile, "p-4")}>
                             <p className="flex items-center gap-2.5 text-[14px] font-semibold text-fg">
                               <span className="size-2.5 rounded-[2px]" style={{ background: parcel.color }} />
                               {parcel.label}
@@ -319,10 +323,10 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
                         );
                       })}
                     </div>
-                    <div className="rc-surface hidden overflow-hidden lg:block">
+                    <div className="hidden overflow-hidden rounded-[12px] bg-inset shadow-[inset_0_0_0_1px_var(--c-line)] lg:block">
                       {/* Fixed columns, so every figure fits on one line at every width. */}
                       <table className="w-full table-fixed">
-                        <thead className="border-b border-line bg-inset">
+                        <thead className="border-b border-line">
                           <tr>
                             <th className={th}>Rarity</th>
                             <th className={cx(th, "w-[124px] text-right xl:w-[140px]")}>Per second</th>
@@ -367,7 +371,7 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
                     aside={<Chip tone="accent">Your tier · {formatMultiplier(r.regular.multiplier)}</Chip>}
                     lead={`Each ad adds an hour of boost. Fewer parcels means a bigger boost: ${formatMultiplier(r.tiers[0].multiplier)} up to ${formatCount((r.tiers[1]?.minParcels ?? 2) - 1)} parcels, down to ${formatMultiplier(r.tiers[r.tiers.length - 1].multiplier)} from ${formatCount(r.tiers[r.tiers.length - 1].minParcels)} (${r.boostRegion.label} tiers). Change your location in the calculator to switch tables.`}
                   >
-                    <div className="rc-surface p-2 sm:p-3">
+                    <div className="sp-panel p-2.5 sm:p-3.5">
                       <BoostLadder r={r} />
                     </div>
                   </Section>
@@ -388,12 +392,10 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
                           <li
                             key={tier.minBadges}
                             className={cx(
-                              "rounded-[14px] px-4 py-4 sm:py-5",
-                              current
-                                ? "bg-accent-soft shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_45%,transparent)]"
-                                : reached
-                                  ? "bg-surface-solid shadow-[inset_0_0_0_1px_var(--c-line)]"
-                                  : "bg-surface-solid opacity-55 shadow-[inset_0_0_0_1px_var(--c-line)]",
+                              "px-4 py-4 sm:py-5",
+                              tile,
+                              current && "bg-accent-soft shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-accent)_45%,transparent)]",
+                              !reached && "opacity-55",
                             )}
                           >
                             <div className="flex items-center justify-between gap-2">
@@ -420,21 +422,21 @@ export function RatesPage({ state, r, dark, onToggleTheme }: { state: AppState; 
                     aside={<Chip tone="gold">{formatMultiplier(SRB_MULTIPLIER)} during events</Chip>}
                     lead={`During an event, a running ad boost pays ${formatMultiplier(SRB_MULTIPLIER)} instead of your normal boost. The two never stack, so keep your boost running.`}
                   >
-                    <div className="grid gap-px overflow-hidden rounded-[14px] bg-[var(--c-line)] shadow-[inset_0_0_0_1px_var(--c-line)] sm:grid-cols-3">
+                    <div className="grid gap-2.5 sm:grid-cols-3">
                       <Stat label="Boost during an event" value={formatMultiplier(SRB_MULTIPLIER)} tone="gold" sub="In place of your normal ad boost" />
                       <Stat label="Length of an event" value={`${SRB_EVENT_HOURS} h`} sub={`Two events a month is ${SRB_EVENT_HOURS * 2} boosted hours`} />
                       <Stat label="Parcel cap" value={formatCount(SRB_PARCEL_CAP)} sub="Parcels beyond this keep your normal boost" />
                     </div>
                   </Section>
 
-                  <section className="rc-hero tone-normal flex flex-col items-start justify-between gap-5 p-5 sm:flex-row sm:items-center sm:p-8">
-                    <div className="relative z-10">
+                  <section className="sp-panel tone-normal flex flex-col items-start justify-between gap-5 p-5 sm:flex-row sm:items-center sm:p-8">
+                    <div>
                       <h2 className="text-[18px] font-semibold tracking-[-0.025em] text-fg sm:text-[22px]">See what these mean for your land.</h2>
                       <p className="mt-1.5 text-[12.5px] text-muted sm:text-[13px]">Your numbers are already saved in the calculator.</p>
                     </div>
-                    <PrimaryLink href={CALCULATOR_URL} className="relative z-10 h-10 shrink-0 gap-1.5 px-4 text-[13px]">
+                    <a href={CALCULATOR_URL} className={cx(cta, "h-10 shrink-0 px-4 text-[13px]")}>
                       Open the calculator <ArrowRight className="size-4" />
-                    </PrimaryLink>
+                    </a>
                   </section>
                 </div>
               </div>

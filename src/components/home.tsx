@@ -464,7 +464,7 @@ const TOOLS: { href: string; icon: ReactNode; number: string; title: string; tex
     icon: <Coins />,
     number: "02",
     title: "Atlas Bucks planner",
-    text: "Turn your ad time and daily login bonus into a date. See the Atlas Bucks to any goal, or what you earn over time.",
+    text: "Turn your ad time and daily login bonus into a date. See the days until your balance reaches any goal or amount.",
     cta: "Open the planner",
   },
   {
@@ -686,7 +686,7 @@ export function RentSection({ state, r }: { state: AppState; r: Results }) {
 
 const BUCKS_POINTS = [
   { title: "Days to any goal", text: "100, 500 or 10,000 Atlas Bucks, or a goal of your own." },
-  { title: "Earn over time", text: "Look ahead 7, 30 or 90 days and see the balance still to come." },
+  { title: "Earn over time", text: "Set an amount to earn and see the days until your balance reaches it." },
   { title: "Login bonuses", text: `A bonus each day of the ${LOGIN_CYCLE_DAYS}-day cycle.` },
   { title: "What patience saves", text: "The Atlas Bucks a pack would cost, earned for free instead." },
 ];
@@ -1436,7 +1436,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "How does the Atlas Bucks calculator work?",
-    a: `It adds ${BUCKS_PER_AD} Atlas Bucks for each ad you watch, one every ${AD_INTERVAL_MINUTES} minutes, to the daily login bonus of the ${LOGIN_CYCLE_DAYS}-day cycle. Then it counts the days until your goal, or the Atlas Bucks you earn in the days you choose.`,
+    a: `It adds ${BUCKS_PER_AD} Atlas Bucks for each ad you watch, one every ${AD_INTERVAL_MINUTES} minutes, to the daily login bonus of the ${LOGIN_CYCLE_DAYS}-day cycle. Then it counts the days until your balance reaches your goal or amount.`,
   },
   {
     q: "What is a Super Rent Boost?",

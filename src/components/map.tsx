@@ -198,7 +198,7 @@ function OwnerRows({ id, owner: { name, avatar, parcels, rarities, loading, fail
   return (
     <>
       <div className="flex items-center justify-between gap-3 py-2.5">
-        <dt className="font-mono text-[9px] uppercase tracking-[0.14em] text-subtle">Owner</dt>
+        <dt className="font-mono text-[9px] uppercase tracking-[0.16em] text-subtle">Owner</dt>
         <dd className="flex min-w-0 items-center gap-2">
           {avatar ? <img src={avatar} alt="" width={20} height={20} loading="lazy" className="size-5 shrink-0 rounded-full object-cover" /> : null}
           <span className={cx("truncate text-[12px] font-medium", name ? "text-fg" : "text-subtle")}>
@@ -238,8 +238,10 @@ function DockToggle({ on, onClick, icon, children }: { on: boolean; onClick: () 
       aria-pressed={on}
       onClick={onClick}
       className={cx(
-        "flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[6px] px-1.5 text-[11.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none sm:h-8 sm:flex-none sm:px-2.5",
-        on ? "bg-elevated text-fg shadow-[inset_0_0_0_1px_var(--c-line)]" : "text-subtle hover:text-muted",
+        "flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] px-1.5 text-[11.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none sm:h-8 sm:flex-none sm:px-2.5",
+        on
+          ? "bg-gold-soft text-gold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--c-gold)_34%,transparent)]"
+          : "text-muted shadow-[inset_0_0_0_1px_transparent] hover:text-fg",
       )}
     >
       {icon}
@@ -255,8 +257,8 @@ function RarityChip({ on, color, label, onClick }: { on: boolean; color: string;
       aria-pressed={on}
       onClick={onClick}
       className={cx(
-        "flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[6px] px-1.5 text-[11.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none sm:h-8 sm:flex-none sm:px-2.5",
-        on ? "text-fg hover:bg-elevated" : "text-subtle hover:text-muted",
+        "flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] px-1.5 text-[11.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none sm:h-8 sm:flex-none sm:px-2.5",
+        on ? "bg-elevated/70 text-fg shadow-[inset_0_0_0_1px_var(--c-line)]" : "text-subtle hover:text-muted",
       )}
     >
       <span className={cx("size-2 shrink-0 rounded-[1px] transition-opacity", !on && "opacity-30")} style={{ backgroundColor: color }} />
@@ -265,7 +267,7 @@ function RarityChip({ on, color, label, onClick }: { on: boolean; color: string;
   );
 }
 
-const roundButton = "grid size-9 place-items-center text-muted transition-colors hover:bg-elevated hover:text-fg disabled:opacity-40";
+const roundButton = "grid size-10 place-items-center text-muted transition-colors hover:bg-elevated hover:text-fg disabled:opacity-40";
 
 const NOTE_KEY = "ae-map-delay-note";
 
@@ -280,7 +282,7 @@ function DelayNote() {
   });
   if (!shown) return null;
   return (
-    <div role="note" className="map-glass pointer-events-auto flex max-w-full items-center gap-2 py-1 pl-3 pr-1.5 text-[11px] text-muted animate-fade-in">
+    <div role="note" className="map-glass pointer-events-auto flex max-w-full items-center gap-2 py-1.5 pl-3.5 pr-2 text-[11px] text-muted animate-fade-in">
       <Info className="size-3.5 shrink-0 text-subtle" />
       <p>Parcel data may be delayed up to an hour. Owner totals update daily.</p>
       <button
@@ -294,7 +296,7 @@ function DelayNote() {
             // Storage blocked: it comes back next visit.
           }
         }}
-        className="grid size-6 shrink-0 place-items-center rounded-[4px] text-subtle transition-colors hover:bg-elevated hover:text-fg"
+        className="grid size-6 shrink-0 place-items-center rounded-[8px] text-subtle transition-colors hover:bg-elevated hover:text-fg"
       >
         <X className="size-3" />
       </button>
@@ -639,7 +641,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
                     <button
                       type="button"
                       onClick={zoomToGrid}
-                      className="inline-flex h-7 items-center gap-1.5 rounded-[6px] bg-fg px-2.5 text-[11.5px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-88"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-[10px] bg-fg px-3 text-[11.5px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-88"
                     >
                       <ZoomIn className="size-3.5" /> Zoom in
                     </button>
@@ -663,7 +665,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
       {/* What needs saying, under the top bar: anything wrong or worth knowing now, then the standing note about delays. */}
       <div className={cx("pointer-events-none absolute inset-x-3 top-[calc(4.25rem+env(safe-area-inset-top))] z-20 flex flex-col items-center gap-2 sm:top-[calc(4.75rem+env(safe-area-inset-top))]", lbOpen && "lg:right-[22.25rem]")}>
         {notice ? (
-          <div role={notice.warn ? "alert" : "status"} className="map-glass pointer-events-auto flex max-w-[600px] flex-wrap items-center justify-center gap-x-3 gap-y-2 px-3.5 py-2 text-[12px] text-fg animate-fade-in">
+          <div role={notice.warn ? "alert" : "status"} className="map-glass pointer-events-auto flex max-w-[600px] flex-wrap items-center justify-center gap-x-3 gap-y-2 px-4 py-2 text-[12px] text-fg animate-fade-in">
             <span className="inline-flex items-center gap-2">
               <MapPin className={cx("size-3.5 shrink-0", notice.warn ? "text-gold" : "text-subtle")} /> {notice.text}
             </span>
@@ -696,7 +698,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
       {/* The parcel that was clicked. */}
       {picked ? (
         <section aria-label="Parcel details" className="map-glass absolute bottom-[calc(190px+env(safe-area-inset-bottom))] left-[3.75rem] right-3 z-20 animate-fade-in overflow-hidden sm:bottom-[calc(140px+env(safe-area-inset-bottom))] sm:right-auto sm:w-[306px] lg:bottom-[4.25rem]">
-          <div className="flex items-start justify-between gap-3 px-3.5 pb-3 pt-3.5">
+          <div className="flex items-start justify-between gap-3 px-4 pb-3.5 pt-4">
             <div className="min-w-0">
               <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-subtle">Parcel</p>
               <h2 className="mt-1.5 flex items-center gap-2 text-[14px] font-semibold tracking-[-0.02em] text-fg">
@@ -708,12 +710,12 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
               type="button"
               onClick={() => setPicked(null)}
               aria-label="Close parcel details"
-              className="-mr-1 -mt-1 grid size-8 shrink-0 place-items-center rounded-[6px] text-muted transition-colors hover:bg-elevated hover:text-fg"
+              className="-mr-1 -mt-1 grid size-8 shrink-0 place-items-center rounded-[8px] text-muted transition-colors hover:bg-elevated hover:text-fg"
             >
               <X className="size-4" />
             </button>
           </div>
-          <dl className="divide-y divide-line border-t border-line px-3.5">
+          <dl className="divide-y divide-line border-t border-line px-4">
             {rarity ? <OwnerRows id={picked.owner} owner={owner} /> : null}
             {picked.place.length ? (
               <div className="flex items-baseline justify-between gap-3 py-2.5">
@@ -734,9 +736,9 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
               </dd>
             </div>
           </dl>
-          {!rarity ? <p className="border-t border-line px-3.5 py-2.5 text-[11px] text-subtle">No parcel placed here.</p> : null}
+          {!rarity ? <p className="border-t border-line px-4 py-2.5 text-[11px] text-subtle">No parcel placed here.</p> : null}
           {owner.parcels && owner.rarities ? (
-            <div className="border-t border-line p-1.5">
+            <div className="border-t border-line p-2">
               <button
                 type="button"
                 onClick={() => {
@@ -753,17 +755,17 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
                   });
                   window.location.href = "/calculator/";
                 }}
-                className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[6px] bg-fg text-[12px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-88 sm:h-8 sm:text-[11.5px]"
+                className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[10px] bg-fg text-[12px] font-semibold text-[var(--c-canvas)] transition-opacity hover:opacity-88 sm:h-9 sm:text-[11.5px]"
               >
                 <Calculator className="size-3.5" /> Use in calculator
               </button>
             </div>
           ) : null}
-          <div className="grid grid-cols-2 gap-1.5 border-t border-line p-1.5">
+          <div className="grid grid-cols-2 gap-2 border-t border-line p-2">
             <button
               type="button"
               onClick={copy}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[6px] text-[11.5px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] sm:h-8"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] text-[11.5px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)]"
             >
               {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />} {copied ? "Copied" : "Copy"}
             </button>
@@ -771,7 +773,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
               href={`https://www.google.com/maps?q=${picked.lat.toFixed(6)},${picked.lng.toFixed(6)}`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[6px] text-[11.5px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)] sm:h-8"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] text-[11.5px] font-medium text-muted shadow-[inset_0_0_0_1px_var(--c-line)] transition-colors hover:text-fg hover:shadow-[inset_0_0_0_1px_var(--c-line-strong)]"
             >
               <ExternalLink className="size-3.5" /> Open in Maps
             </a>
@@ -780,8 +782,8 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
       ) : null}
 
       {/* Bottom: what is drawn on the map. */}
-      <div className="map-glass absolute bottom-[calc(84px+env(safe-area-inset-bottom))] left-3 right-3 z-10 flex flex-wrap items-center gap-1 p-1 sm:right-auto sm:max-w-[calc(100%-1.5rem)] sm:flex-nowrap sm:overflow-x-auto lg:bottom-3">
-        <div className="flex min-w-0 flex-1 items-center gap-1 sm:contents">
+      <div className="map-glass absolute bottom-[calc(84px+env(safe-area-inset-bottom))] left-3 right-3 z-10 flex flex-wrap items-center gap-1.5 p-1.5 sm:right-auto sm:max-w-[calc(100%-1.5rem)] sm:flex-nowrap sm:overflow-x-auto lg:bottom-3">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:contents">
           <DockToggle on={showParcels} onClick={() => setShowParcels(!showParcels)} icon={<Layers className="size-3.5" />}>
             Parcels
           </DockToggle>
@@ -793,7 +795,7 @@ export function MapPage({ dark, onToggleTheme }: { dark: boolean; onToggleTheme:
           </DockToggle>
           <span aria-hidden className="mx-1 hidden h-6 w-px shrink-0 bg-line sm:block" />
         </div>
-        <div className="flex w-full min-w-0 items-center gap-1 border-t border-line pt-1 sm:contents">
+        <div className="flex w-full min-w-0 items-center gap-1.5 border-t border-line pt-1.5 sm:contents">
           {PARCELS.map((parcel, i) => (
             <RarityChip key={parcel.id} on={active.includes(i)} color={parcel.color} label={parcel.label} onClick={() => toggleRarity(i)} />
           ))}
