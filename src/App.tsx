@@ -1052,7 +1052,9 @@ export default function App() {
       >
         <span className="min-w-0">
           <span className="block font-mono text-[9px] uppercase tracking-[0.14em] text-subtle">{barLabel}</span>
-          <span className="mt-0.5 block truncate text-[16px] font-semibold tracking-[-0.02em] text-gold tabular">{money(barValue)}</span>
+          <span className="mt-0.5 block truncate text-[16px] font-semibold tracking-[-0.02em] text-gold tabular">
+            <Amount value={money(barValue)} dimClass="opacity-40" />
+          </span>
         </span>
         <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-gold px-3.5 text-[12px] font-semibold text-on-tone">
           Rent <ArrowRight className="size-4" strokeWidth={2.4} />

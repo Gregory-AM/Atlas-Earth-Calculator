@@ -174,7 +174,7 @@ export function AppHome({ state, r, dark, onToggleTheme }: { state: AppState; r:
                         key={`${period}-${shown.withBoosts[period].toString()}`}
                         className="animate-num -mb-[0.1em] mt-2.5 w-fit max-w-full break-all pb-[0.1em] text-[44px] font-semibold leading-[0.86] tracking-[-0.055em] text-fg tabular sm:text-[78px] xl:text-[86px]"
                       >
-                        {formatAmount(shown.withBoosts[period])}
+                        <Amount value={formatAmount(shown.withBoosts[period])} dimClass="opacity-40" />
                       </p>
                       <p className="mt-3.5 text-[12.5px] text-muted sm:mt-4 sm:text-[14px]">
                         {PERIOD_TABS.find((t) => t.id === period)?.word}
